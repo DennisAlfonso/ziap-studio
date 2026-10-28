@@ -18,6 +18,7 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         FusionBossDocumentViewModel? fusionBoss = null,
         FusionWorldDocumentViewModel? fusionWorld = null,
         FusionStoryDocumentViewModel? fusionStory = null,
+        FusionSkillDocumentViewModel? fusionSkill = null,
         DocumentEditSession? editSession = null,
         FusionBossEditSession? fusionBossEditSession = null)
     {
@@ -30,6 +31,7 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         FusionBoss = fusionBoss;
         FusionWorld = fusionWorld;
         FusionStory = fusionStory;
+        FusionSkill = fusionSkill;
         EditSession = editSession;
         FusionBossEditSession = fusionBossEditSession;
         if (EditSession is not null)
@@ -72,6 +74,8 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
 
     public bool IsFusionStory => FusionStory is not null;
 
+    public bool IsFusionSkill => FusionSkill is not null;
+
     public RpgMakerDatabaseDocumentViewModel? Database { get; }
 
     public RemoteLocalizationDocumentViewModel? RemoteLocalization { get; }
@@ -87,6 +91,8 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
     public FusionWorldDocumentViewModel? FusionWorld { get; }
 
     public FusionStoryDocumentViewModel? FusionStory { get; }
+
+    public FusionSkillDocumentViewModel? FusionSkill { get; }
 
     public DocumentEditSession? EditSession { get; }
 
@@ -174,6 +180,13 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         document.Descriptor,
         database: null,
         fusionStory: fusionStory);
+
+    public static DocumentTabViewModel CreateFusionSkill(
+        FusionSkillWorkspaceDocument document,
+        FusionSkillDocumentViewModel fusionSkill) => new(
+        document.Descriptor,
+        database: null,
+        fusionSkill: fusionSkill);
 
     public void ReplaceFusionBoss(
         FusionBossDocumentViewModel fusionBoss,

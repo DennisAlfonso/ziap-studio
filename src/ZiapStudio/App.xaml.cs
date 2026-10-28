@@ -10,6 +10,7 @@ using ZiapStudio.Services.Fusion.Audio;
 using ZiapStudio.Services.Fusion.Bosses;
 using ZiapStudio.Services.Fusion.Puzzles;
 using ZiapStudio.Services.Fusion.World;
+using ZiapStudio.Services.Fusion.Skills;
 using ZiapStudio.Services.Fusion.Story;
 using ZiapStudio.Services.Localization;
 using ZiapStudio.Services.Fusion.Preflight.Audio;
@@ -59,6 +60,7 @@ public partial class App : Application
         var fusionPuzzleIntegrationProvider = new FusionPuzzleIntegrationProvider(pluginRegistry);
         var fusionWorldIntegrationProvider = new FusionWorldIntegrationProvider(fileSystem);
         var fusionStoryIntegrationProvider = new FusionStoryIntegrationProvider(fileSystem);
+        var fusionSkillIntegrationProvider = new FusionSkillIntegrationProvider(fileSystem);
         var projectIntegrationService = new ProjectIntegrationService(
         [
             fusionAudioIntegrationProvider,
@@ -66,6 +68,7 @@ public partial class App : Application
             fusionPuzzleIntegrationProvider,
             fusionWorldIntegrationProvider,
             fusionStoryIntegrationProvider,
+            fusionSkillIntegrationProvider,
         ]);
         var fusionAudioCatalogService = new FusionAudioCatalogService(
             fileSystem,
@@ -88,6 +91,9 @@ public partial class App : Application
             fileSystem,
             new RpgMakerStoryCommandParser(
                 new CompositeLocalizationTextResolver(localizationService)));
+        var fusionSkillWorkspaceService = new FusionSkillWorkspaceService(
+            fileSystem,
+            new CompositeLocalizationTextResolver(localizationService));
         var documentResolver = new DocumentResolver(
         [
             new RpgMakerDatabaseDocumentProvider(fileSystem),
@@ -96,6 +102,7 @@ public partial class App : Application
             new FusionPuzzleDocumentProvider(fusionPuzzleWorkspaceService),
             new FusionWorldDocumentProvider(fusionWorldWorkspaceService),
             new FusionStoryDocumentProvider(fusionStoryWorkspaceService),
+            new FusionSkillDocumentProvider(fusionSkillWorkspaceService),
         ]);
         var assetPreviewService = new AssetPreviewService(
             new AssetResolver(new RpgMakerAssetProvider(fileSystem)),

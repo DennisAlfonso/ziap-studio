@@ -26,6 +26,7 @@ public sealed class ProjectProviderService
             new FusionPuzzleIntegrationProvider(pluginRegistry),
             new FusionWorldIntegrationProvider(fileSystem),
             new FusionStoryIntegrationProvider(fileSystem),
+            new FusionSkillIntegrationProvider(fileSystem),
         ]);
     }
 

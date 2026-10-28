@@ -274,6 +274,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(IsFusionBossDocumentSelected));
                 OnPropertyChanged(nameof(IsFusionWorldDocumentSelected));
                 OnPropertyChanged(nameof(IsFusionStoryDocumentSelected));
+                OnPropertyChanged(nameof(IsFusionSkillDocumentSelected));
                 OnPropertyChanged(nameof(IsDatabaseDocumentSelected));
                 OnPropertyChanged(nameof(IsEditingDocumentSelected));
                 OnPropertyChanged(nameof(ActiveDatabaseDocument));
@@ -282,6 +283,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(ActiveFusionBossDocument));
                 OnPropertyChanged(nameof(ActiveFusionWorldDocument));
                 OnPropertyChanged(nameof(ActiveFusionStoryDocument));
+                OnPropertyChanged(nameof(ActiveFusionSkillDocument));
                 NotifyEditingPropertiesChanged();
             }
         }
@@ -304,6 +306,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
 
     public bool IsFusionStoryDocumentSelected => SelectedDocument?.IsFusionStory == true;
 
+    public bool IsFusionSkillDocumentSelected => SelectedDocument?.IsFusionSkill == true;
+
     public bool IsDatabaseDocumentSelected => ActiveDatabaseDocument is not null;
 
     public bool IsEditingDocumentSelected =>
@@ -312,7 +316,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         IsFusionPuzzleDocumentSelected ||
         IsFusionBossDocumentSelected ||
         IsFusionWorldDocumentSelected ||
-        IsFusionStoryDocumentSelected;
+        IsFusionStoryDocumentSelected ||
+        IsFusionSkillDocumentSelected;
 
     public RpgMakerDatabaseDocumentViewModel? ActiveDatabaseDocument => SelectedDocument?.Database;
 
@@ -330,6 +335,9 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
 
     public FusionStoryDocumentViewModel? ActiveFusionStoryDocument =>
         SelectedDocument?.FusionStory;
+
+    public FusionSkillDocumentViewModel? ActiveFusionSkillDocument =>
+        SelectedDocument?.FusionSkill;
 
     public bool CanSaveDocument => CanInteract && SelectedDocument?.IsDirty == true &&
         !(SelectedDocument.EditSession is not null &&
@@ -1240,6 +1248,12 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 tab = DocumentTabViewModel.CreateFusionWorld(
                     fusionWorldDocument,
                     new FusionWorldDocumentViewModel(fusionWorldDocument));
+            }
+            else if (document is FusionSkillWorkspaceDocument fusionSkillDocument)
+            {
+                tab = DocumentTabViewModel.CreateFusionSkill(
+                    fusionSkillDocument,
+                    new FusionSkillDocumentViewModel(fusionSkillDocument));
             }
             else if (document is FusionStoryWorkspaceDocument fusionStoryDocument)
             {

@@ -104,6 +104,10 @@ Studio in un editor tecnico di eventi RPG Maker.
 - nomenclatura remota esplicita: Allineato, Differente, Solo locale e Solo remoto;
 - filtri per categoria nella surface di confronto JSON;
 - definizioni dichiarative di colonne, campi e sezioni degli inspector;
+- `Arsenale abilità` read-only sotto `Database`, subito dopo `Abilità`: inventario di Skills.json
+  diviso in Yato · Hex, Yato · Classe, Armi fisiche, Nemici e Albero abilità, con classe e slot,
+  statistiche RPG Maker MZ, parametri Fusion (FHD_SkillData, FHD_ClassData, SRD_TPUpgrade, Alpha ABS,
+  DoT/Spirito FusionCombat), stati collegati con DoT effettivo, controlli di completezza e diagnostica;
 - editor dichiarativo per Armi; Attori, Nemici e fallback generico restano read-only;
 - quick-create `+ Nuova arma` che raccoglie identità, classificazione, riferimenti RPG Maker e progressione, quindi apre il Weapon Editor;
 - schema autorevole per spada, stocco, pugnale, doppia lama, ascia e arma da fuoco;

@@ -67,7 +67,33 @@ public sealed class ProjectIntegrationService
                 };
             }
         }
-        var pluginDocuments = documents.Except(storyDocuments).ToArray();
+        var skillDocuments = documents.Where(document =>
+            document.ResourceId.Scheme.Equals("fusionskills", StringComparison.OrdinalIgnoreCase) &&
+            document.ResourceId.Host.Equals("workspace", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (skillDocuments.Length > 0)
+        {
+            var databaseIndex = result.FindIndex(node =>
+                node.Name.Equals("Database", StringComparison.OrdinalIgnoreCase));
+            if (databaseIndex >= 0)
+            {
+                var database = result[databaseIndex];
+                var children = database.Children.ToList();
+                // Subito dopo la tabella RPG Maker "Abilità", di cui è la vista semantica.
+                var skillsIndex = children.FindIndex(node =>
+                    node.Document?.ResourceId.AbsoluteUri == "rpgmaker://database/skills");
+                children.InsertRange(
+                    skillsIndex >= 0 ? skillsIndex + 1 : children.Count,
+                    skillDocuments.Select(document => new ProjectExplorerNode
+                    {
+                        Name = document.DisplayName,
+                        Kind = ProjectExplorerNodeKind.Integration,
+                        Path = document.SourcePath ?? project.Path,
+                        Document = document,
+                    }));
+                result[databaseIndex] = database with { Children = children };
+            }
+        }
+        var pluginDocuments = documents.Except(storyDocuments).Except(skillDocuments).ToArray();
         if (pluginDocuments.Length == 0)
         {
             return result;
@@ -76,7 +102,7 @@ public sealed class ProjectIntegrationService
             node.Name.Equals("System", StringComparison.OrdinalIgnoreCase));
         if (systemIndex < 0)
         {
-            return roots;
+            return result;
         }
 
         var system = result[systemIndex];
