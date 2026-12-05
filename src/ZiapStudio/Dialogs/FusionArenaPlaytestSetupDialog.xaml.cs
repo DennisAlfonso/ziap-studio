@@ -44,7 +44,7 @@ public sealed partial class FusionArenaPlaytestSetupDialog : ContentDialog
             Armor8ComboBox,
         ];
 
-        Title = profile is null ? "Setup primo avvio" : "Configura playtest arena";
+        Title = profile is null ? "Come vuoi provare lo scontro?" : "Opzioni della prova";
         PrimaryButtonText = launchAfterSave ? "Salva e avvia" : "Salva";
         ArenaTextBlock.Text = arenaDisplayName;
 
@@ -52,6 +52,8 @@ public sealed partial class FusionArenaPlaytestSetupDialog : ContentDialog
         RuntimeComboBox.Text = string.IsNullOrWhiteSpace(settings.RuntimeExecutable)
             ? runtimeExecutables.FirstOrDefault() ?? string.Empty
             : settings.RuntimeExecutable;
+        // Il programma di avvio resta nascosto finché è valido; se manca lo si mostra subito.
+        RuntimeExpander.IsExpanded = !File.Exists(RuntimeComboBox.Text);
 
         ModeComboBox.ItemsSource = ModeOptions;
         MapComboBox.ItemsSource = maps;
@@ -94,15 +96,15 @@ public sealed partial class FusionArenaPlaytestSetupDialog : ContentDialog
         new(
             FusionArenaPlaytestLaunchMode.Direct,
             "Battaglia diretta (consigliata)",
-            "Trasferisce Yato nell'arena e avvia FusionArena direttamente. Salta dialoghi, switch e lock narrativi, ma conserva plugin, encounter, spawn e trace runtime reali."),
+            "Ti porta subito nell'arena e fa partire lo scontro. Salta dialoghi e blocchi della storia, ma usa i plugin, le fasi e il punto di partenza reali, e registra la prova."),
         new(
             FusionArenaPlaytestLaunchMode.Narrative,
             "Ingresso narrativo",
-            "Trasferisce Yato sulla mappa senza evocare il boss. Autorun e interazioni della mappa restano responsabili dell'avvio; puoi prenotare un evento comune d'ingresso."),
+            "Ti porta sulla mappa senza far comparire il boss: l'inizio dello scontro dipende dagli eventi della mappa, come nel gioco vero. Puoi scegliere un evento comune da avviare all'ingresso."),
         new(
             FusionArenaPlaytestLaunchMode.MapOnly,
             "Sola mappa",
-            "Carica la mappa e il loadout senza avviare encounter o sequenze narrative. Utile per controllare marker, collisioni e setup fisico."),
+            "Carica la mappa e l'equipaggiamento senza far partire lo scontro. Utile per controllare posizioni, collisioni e punti di riferimento."),
     ];
 
     private static IReadOnlyList<DirectionOption> DirectionOptions { get; } =
@@ -143,7 +145,7 @@ public sealed partial class FusionArenaPlaytestSetupDialog : ContentDialog
         PlayerXNumberBox.Maximum = Math.Max(0, map.Width - 1);
         PlayerYNumberBox.Maximum = Math.Max(0, map.Height - 1);
         MapHintTextBlock.Text =
-            $"Mappa {map.Width}×{map.Height} tile · punto sicuro suggerito ({map.SuggestedX}, {map.SuggestedY}), calcolato sotto il bossSpawn quando disponibile.";
+            $"La mappa è di {map.Width} × {map.Height} caselle. Punto sicuro suggerito: ({map.SuggestedX}, {map.SuggestedY}), calcolato sotto il punto di partenza del boss quando c'è.";
     }
 
     private void UseSuggestedPosition(FusionArenaPlaytestMapOption map)
@@ -165,26 +167,37 @@ public sealed partial class FusionArenaPlaytestSetupDialog : ContentDialog
         var loadout = BuildLoadout();
         var jumpValue = Math.Max(0, ToInteger(JumpNumberBox.Value));
 
+        // Se un dato non valido sta in una sezione chiusa, la si apre: l'errore va visto dove si corregge.
         string? validationMessage = null;
+        Expander? expanderToOpen = null;
         if (!File.Exists(runtimePath) || !runtimePath.EndsWith("nw.exe", StringComparison.OrdinalIgnoreCase))
         {
             validationMessage = "Seleziona il file nw.exe incluso in RPG Maker MZ.";
+            expanderToOpen = RuntimeExpander;
         }
-        else if (map is null || mode is null || direction is null)
+        else if (map is null || mode is null)
         {
-            validationMessage = "Completa metodo d'ingresso, mappa e direzione.";
+            validationMessage = "Scegli come inizia la prova e su quale mappa.";
+        }
+        else if (direction is null)
+        {
+            validationMessage = "Scegli verso dove guarda il giocatore all'inizio.";
+            expanderToOpen = StartPointExpander;
         }
         else if (playerX < 0 || playerY < 0 || playerX >= map.Width || playerY >= map.Height)
         {
-            validationMessage = $"Lo spawn deve rientrare nella mappa: X 0–{map.Width - 1}, Y 0–{map.Height - 1}.";
+            validationMessage = $"Il punto di partenza deve stare dentro la mappa: X da 0 a {map.Width - 1}, Y da 0 a {map.Height - 1}.";
+            expanderToOpen = StartPointExpander;
         }
         else if (loadout.ActorId <= 0 || loadout.WeaponId <= 0)
         {
-            validationMessage = "Completa attore iniziale e arma iniziale.";
+            validationMessage = "Scegli il personaggio e l'arma con cui iniziare.";
+            expanderToOpen = LoadoutExpander;
         }
         else if (loadout.Level <= 0)
         {
             validationMessage = "Il livello iniziale deve essere almeno 1.";
+            expanderToOpen = LoadoutExpander;
         }
 
         if (validationMessage is not null)
@@ -192,6 +205,10 @@ public sealed partial class FusionArenaPlaytestSetupDialog : ContentDialog
             args.Cancel = true;
             ValidationInfoBar.Message = validationMessage;
             ValidationInfoBar.IsOpen = true;
+            if (expanderToOpen is not null)
+            {
+                expanderToOpen.IsExpanded = true;
+            }
             return;
         }
 

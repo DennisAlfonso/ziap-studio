@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -19,20 +20,53 @@ public sealed class FusionBossAuthoringService
     private readonly ExternalModificationDetector _externalModificationDetector;
     private readonly AtomicJsonFileWriter _writer;
     private readonly DocumentSnapshotService _snapshotService;
+    private readonly FileSystemService _fileSystem;
 
     public FusionBossAuthoringService(
         ExternalModificationDetector externalModificationDetector,
         AtomicJsonFileWriter writer,
-        DocumentSnapshotService snapshotService)
+        DocumentSnapshotService snapshotService,
+        FileSystemService? fileSystem = null)
     {
         _externalModificationDetector = externalModificationDetector;
         _writer = writer;
         _snapshotService = snapshotService;
+        _fileSystem = fileSystem ?? new FileSystemService();
     }
 
-    public DocumentValidationResult Validate(FusionBossEditSession session)
+    /// <summary>
+    /// Controlla tutti i file modificabili: gli scontri per intero, boss e nemici solo per i
+    /// problemi introdotti dalle modifiche.
+    /// </summary>
+    public DocumentValidationResult Validate(FusionBossEditSession session) =>
+        Validate(session, onlyDirtySources: false);
+
+    private DocumentValidationResult Validate(FusionBossEditSession session, bool onlyDirtySources)
     {
         ArgumentNullException.ThrowIfNull(session);
+        var issues = new List<DocumentValidationIssue>();
+        if (!onlyDirtySources || session.IsSourceDirty(FusionBossDataSource.Encounters))
+        {
+            issues.AddRange(ValidateEncounters(session).Issues);
+        }
+        if (session.HasSource(FusionBossDataSource.Combat) || session.HasSource(FusionBossDataSource.Enemies))
+        {
+            var combatDirty = session.IsSourceDirty(FusionBossDataSource.Combat);
+            var enemiesDirty = session.IsSourceDirty(FusionBossDataSource.Enemies);
+            if (!onlyDirtySources || combatDirty || enemiesDirty)
+            {
+                issues.AddRange(FusionBossCombatValidator.ValidateNewIssues(
+                    session.OriginalStateOf(FusionBossDataSource.Combat),
+                    session.OriginalStateOf(FusionBossDataSource.Enemies),
+                    session.WorkingStateOf(FusionBossDataSource.Combat),
+                    session.WorkingStateOf(FusionBossDataSource.Enemies)));
+            }
+        }
+        return new DocumentValidationResult { Issues = issues };
+    }
+
+    private static DocumentValidationResult ValidateEncounters(FusionBossEditSession session)
+    {
         var issues = new List<DocumentValidationIssue>();
         if (session.WorkingState is not JsonObject root)
         {
@@ -75,6 +109,11 @@ public sealed class FusionBossAuthoringService
         return new DocumentValidationResult { Issues = issues };
     }
 
+    /// <summary>
+    /// Salva tutti i file modificati. Prima di scrivere il primo si controllano tutti: le modifiche
+    /// devono essere valide e nessun file deve essere cambiato sul disco nel frattempo; così un
+    /// conflitto o un errore di dati non lascia il progetto a metà.
+    /// </summary>
     public async Task<DocumentSaveResult> SaveAsync(
         FusionBossEditSession session,
         CancellationToken cancellationToken = default)
@@ -84,45 +123,35 @@ public sealed class FusionBossAuthoringService
         {
             return new DocumentSaveResult { Status = DocumentSaveStatus.NoChanges };
         }
-        var validation = Validate(session);
+        var validation = Validate(session, onlyDirtySources: true);
         if (!validation.CanSave)
         {
             return new DocumentSaveResult
             {
                 Status = DocumentSaveStatus.ValidationFailed,
                 Validation = validation,
-                Message = "FusionEncounters.json contiene errori che impediscono il salvataggio.",
+                Message = "Le modifiche contengono errori che impediscono il salvataggio.",
             };
         }
+
+        var dirtySources = session.DirtySources;
+        var prepared = new List<(FusionBossDataSource Source, DocumentSourceSnapshot Snapshot, byte[] Bytes)>();
         try
         {
-            if (await _externalModificationDetector.HasChangedAsync(
-                session.SourceSnapshot,
-                cancellationToken))
+            foreach (var source in dirtySources)
             {
-                return new DocumentSaveResult
+                var snapshot = session.SnapshotOf(source)!;
+                if (await _externalModificationDetector.HasChangedAsync(snapshot, cancellationToken))
                 {
-                    Status = DocumentSaveStatus.ExternalModification,
-                    Validation = validation,
-                    Message = "FusionEncounters.json è stato modificato esternamente.",
-                };
+                    return new DocumentSaveResult
+                    {
+                        Status = DocumentSaveStatus.ExternalModification,
+                        Validation = validation,
+                        Message = $"{Path.GetFileName(snapshot.SourcePath)} è stato modificato esternamente.",
+                    };
+                }
+                prepared.Add((source, snapshot, await SerializeAsync(session, source, snapshot, cancellationToken)));
             }
-            var json = session.WorkingState.ToJsonString(SaveOptions) + Environment.NewLine;
-            var bytes = Encoding.UTF8.GetBytes(json);
-            await _writer.WriteAsync(
-                session.SourceSnapshot.SourcePath,
-                bytes,
-                session.SourceSnapshot.ContentHash,
-                cancellationToken);
-            var snapshot = await _snapshotService.CaptureAsync(
-                session.SourceSnapshot.SourcePath,
-                cancellationToken);
-            session.AcceptSavedSnapshot(snapshot);
-            return new DocumentSaveResult
-            {
-                Status = DocumentSaveStatus.Saved,
-                Validation = validation,
-            };
         }
         catch (ExternalDocumentModificationException exception)
         {
@@ -134,30 +163,111 @@ public sealed class FusionBossAuthoringService
                 Exception = exception,
             };
         }
-        catch (ProjectWriteException exception)
-        {
-            return new DocumentSaveResult
-            {
-                Status = exception.Failure == ProjectWriteFailure.ExternalModification
-                    ? DocumentSaveStatus.ExternalModification
-                    : DocumentSaveStatus.Failed,
-                Validation = validation,
-                Message = exception.Message,
-                Exception = exception,
-            };
-        }
         catch (Exception exception) when (
-            exception is IOException or UnauthorizedAccessException or JsonException)
+            exception is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
             return new DocumentSaveResult
             {
                 Status = DocumentSaveStatus.Failed,
                 Validation = validation,
-                Message = "Il salvataggio atomico non è riuscito; le modifiche restano in memoria.",
+                Message = $"Non riesco a preparare il salvataggio: {exception.Message}",
                 Exception = exception,
             };
         }
+
+        var saved = new List<string>();
+        foreach (var (source, snapshot, bytes) in prepared)
+        {
+            var fileName = Path.GetFileName(snapshot.SourcePath);
+            try
+            {
+                await _writer.WriteAsync(snapshot.SourcePath, bytes, snapshot.ContentHash, cancellationToken);
+                var savedSnapshot = await _snapshotService.CaptureAsync(snapshot.SourcePath, cancellationToken);
+                session.AcceptSavedSnapshot(source, savedSnapshot);
+                saved.Add(fileName);
+            }
+            catch (ExternalDocumentModificationException exception)
+            {
+                return Interrupted(DocumentSaveStatus.ExternalModification, validation, exception, saved, exception.Message);
+            }
+            catch (ProjectWriteException exception)
+            {
+                return Interrupted(
+                    exception.Failure == ProjectWriteFailure.ExternalModification
+                        ? DocumentSaveStatus.ExternalModification
+                        : DocumentSaveStatus.Failed,
+                    validation,
+                    exception,
+                    saved,
+                    exception.Message);
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException or JsonException)
+            {
+                return Interrupted(
+                    DocumentSaveStatus.Failed,
+                    validation,
+                    exception,
+                    saved,
+                    saved.Count == 0
+                        ? "Il salvataggio atomico non è riuscito; le modifiche restano in memoria."
+                        : $"Il salvataggio di {fileName} non è riuscito; le modifiche restano in memoria.");
+            }
+        }
+        return new DocumentSaveResult
+        {
+            Status = DocumentSaveStatus.Saved,
+            Validation = validation,
+        };
     }
+
+    private async Task<byte[]> SerializeAsync(
+        FusionBossEditSession session,
+        FusionBossDataSource source,
+        DocumentSourceSnapshot snapshot,
+        CancellationToken cancellationToken)
+    {
+        if (source != FusionBossDataSource.Enemies)
+        {
+            var working = session.WorkingStateOf(source) ??
+                throw new InvalidOperationException($"{Path.GetFileName(snapshot.SourcePath)} non è caricato.");
+            return Encoding.UTF8.GetBytes(working.ToJsonString(SaveOptions) + Environment.NewLine);
+        }
+
+        // Enemies.json è il database di RPG Maker: si cambiano solo i valori toccati, lasciando il
+        // resto del testo (una riga per nemico) com'è, così il diff del progetto resta minimo.
+        var original = session.OriginalStateOf(source);
+        var changed = session.WorkingStateOf(source);
+        if (original is null || changed is null)
+        {
+            throw new InvalidOperationException("Enemies.json non è caricato.");
+        }
+        var sourceBytes = await _fileSystem.ReadAllBytesAsync(snapshot.SourcePath, cancellationToken);
+        if (!string.Equals(
+            Convert.ToHexString(SHA256.HashData(sourceBytes)),
+            snapshot.ContentHash,
+            StringComparison.Ordinal))
+        {
+            throw new ExternalDocumentModificationException(
+                $"{Path.GetFileName(snapshot.SourcePath)} è stato modificato esternamente.");
+        }
+        return JsonTextPatchSerializer.ApplyChanges(sourceBytes, FusionBossEnemyChanges.Build(original, changed));
+    }
+
+    private static DocumentSaveResult Interrupted(
+        DocumentSaveStatus status,
+        DocumentValidationResult validation,
+        Exception exception,
+        IReadOnlyList<string> alreadySaved,
+        string message) => new()
+    {
+        Status = status,
+        Validation = validation,
+        Exception = exception,
+        Message = alreadySaved.Count == 0
+            ? message
+            : $"{message} Già salvati: {string.Join(", ", alreadySaved)}; il resto è ancora in memoria.",
+    };
 
     private static void ValidatePhase(
         string encounterId,

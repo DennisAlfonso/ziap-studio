@@ -12,12 +12,12 @@ public sealed class WindowsFolderPickerService
         _windowId = windowId;
     }
 
-    public async Task<string?> PickProjectFolderAsync()
+    public async Task<string?> PickProjectFolderAsync(string commitButtonText = "Apri progetto")
     {
         var picker = new FolderPicker(_windowId)
         {
             SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
-            CommitButtonText = "Apri progetto",
+            CommitButtonText = commitButtonText,
             ViewMode = PickerViewMode.List,
         };
 

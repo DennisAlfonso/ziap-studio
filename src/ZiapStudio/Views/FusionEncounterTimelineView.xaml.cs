@@ -136,10 +136,10 @@ public sealed partial class FusionEncounterTimelineView : UserControl
     private void DrawTicks()
     {
         var maximum = _viewModel?.TimelineMaximumFrame ?? 1;
-        const int divisions = 8;
-        for (var index = 0; index <= divisions; index++)
+        // Tacche su valori tondi (1 s, 2 s, 5 s…) invece di ottavi di frame.
+        var step = FusionBossLanguage.NiceTickFrames(maximum);
+        for (var frame = 0d; frame <= maximum + 0.01; frame += step)
         {
-            var frame = maximum * index / divisions;
             var x = FrameToX(frame);
             TimelineCanvas.Children.Add(new Line
             {
@@ -150,15 +150,27 @@ public sealed partial class FusionEncounterTimelineView : UserControl
                 Stroke = ResolveBrush("DividerStrokeColorDefaultBrush", Colors.DimGray),
                 StrokeThickness = 1,
             });
+            // Guida tenue fino all'etichetta: i secondi stanno sotto le icone, non dietro.
+            TimelineCanvas.Children.Add(new Line
+            {
+                X1 = x,
+                X2 = x,
+                Y1 = TrackY + 6,
+                Y2 = TrackY + 46,
+                Stroke = ResolveBrush("DividerStrokeColorDefaultBrush", Colors.DimGray),
+                StrokeThickness = 1,
+                Opacity = 0.35,
+                IsHitTestVisible = false,
+            });
             var label = new TextBlock
             {
-                Text = $"{frame:0}f",
-                FontFamily = new FontFamily("Consolas"),
-                FontSize = 9,
-                Foreground = ResolveBrush("TextFillColorTertiaryBrush", Colors.Gray),
+                Text = FusionBossLanguage.FormatSeconds(frame),
+                FontSize = 11,
+                Foreground = ResolveBrush("TextFillColorSecondaryBrush", Colors.Gray),
+                IsHitTestVisible = false,
             };
-            Canvas.SetLeft(label, Math.Clamp(x - 14, 2, Math.Max(2, ActualWidth - 34)));
-            Canvas.SetTop(label, TrackY + 10);
+            Canvas.SetLeft(label, Math.Clamp(x - 14, 2, Math.Max(2, ActualWidth - 44)));
+            Canvas.SetTop(label, TrackY + 48);
             TimelineCanvas.Children.Add(label);
         }
     }
@@ -297,8 +309,10 @@ public sealed partial class FusionEncounterTimelineView : UserControl
             CornerRadius = new CornerRadius(4),
             Child = new TextBlock
             {
-                FontFamily = new FontFamily("Consolas"),
-                FontSize = 10,
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                // Lo sfondo dell'etichetta è sempre scuro: il testo deve restare chiaro in ogni tema.
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 240, 205)),
             },
             IsHitTestVisible = false,
         };
@@ -316,7 +330,7 @@ public sealed partial class FusionEncounterTimelineView : UserControl
         _cursor.X2 = x;
         if (_cursorLabel.Child is TextBlock label)
         {
-            label.Text = _viewModel.PreviewFrameText;
+            label.Text = _viewModel.PreviewTimeText;
         }
         _cursorLabel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         Canvas.SetLeft(_cursorLabel, Math.Clamp(
@@ -465,45 +479,37 @@ public sealed partial class FusionEncounterTimelineView : UserControl
         };
         panel.Children.Add(new TextBlock
         {
-            Text = $"{step.TimeText} · {step.Label}",
+            Text = $"{step.StartDisplayText}, {step.TitleText}",
             FontWeight = FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap,
         });
         panel.Children.Add(new TextBlock
         {
             Text = step.Detail,
-            FontSize = 11,
+            FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-        });
-        panel.Children.Add(new TextBlock
-        {
-            Text = step.TechnicalId,
-            FontFamily = new FontFamily("Consolas"),
-            FontSize = 10,
-            Foreground = ResolveBrush("TextFillColorTertiaryBrush", Colors.Gray),
         });
         if (step.HasDataFlow)
         {
             panel.Children.Add(new TextBlock
             {
-                Text = step.DataFlowText,
-                FontSize = 10,
-                Foreground = ResolveBrush("AccentTextFillColorPrimaryBrush", Colors.DeepSkyBlue),
+                Text = step.DataFlowDisplayText,
+                FontSize = 12,
+                Foreground = ResolveBrush("TextFillColorSecondaryBrush", Colors.Gray),
                 TextWrapping = TextWrapping.Wrap,
             });
         }
         if (step.AttackGeometry is { } attack)
         {
             var targetCount = Math.Max(1, step.AttackTargets.Count);
-            var geometryText = attack.Kind == FusionBossAttackGeometryKind.DirectionalInstantChain
-                ? $" · catena {attack.ChainCount}×r{attack.RadiusTiles:0.##}, passo {attack.ChainSpacingTiles:0.##}"
-                : string.Empty;
+            var targetText = targetCount == 1 ? "1 bersaglio" : $"{targetCount} bersagli";
+            var repeatText = attack.RepeatOnUseCount > 1 ? $", ripetuto {attack.RepeatOnUseCount} volte" : string.Empty;
             panel.Children.Add(new TextBlock
             {
                 Text = step.Step.AttackLifecycleStage.Equals("prepare", StringComparison.OrdinalIgnoreCase)
-                    ? $"Telegraph mantenuto fino a “{step.Step.AttackLifecycleId}” · impatto allo step {step.Step.LinkedAttackStepIndex.GetValueOrDefault() + 1:00} · {targetCount} target{geometryText}"
-                    : $"Telegraph {attack.TelegraphDurationFrames}f · esecuzione +{attack.ExecutionDelayFrames}f · {targetCount} target · avvii ×{attack.RepeatOnUseCount}{geometryText}",
-                FontSize = 11,
+                    ? $"L'avviso resta visibile fino a «{step.Step.AttackLifecycleId}», poi il colpo parte (azione {step.Step.LinkedAttackStepIndex.GetValueOrDefault() + 1}). {targetText}."
+                    : $"Avviso di {FusionBossLanguage.FormatSeconds(attack.TelegraphDurationFrames)}, colpisce dopo {FusionBossLanguage.FormatSeconds(attack.ExecutionDelayFrames)}. {targetText}{repeatText}.",
+                FontSize = 12,
                 Foreground = ResolveBrush("AccentTextFillColorPrimaryBrush", Colors.DeepSkyBlue),
                 TextWrapping = TextWrapping.Wrap,
             });
@@ -512,11 +518,17 @@ public sealed partial class FusionEncounterTimelineView : UserControl
         {
             panel.Children.Add(new TextBlock
             {
-                Text = $"Da F {step.Step.EarliestStartFrame} a F {step.Step.EarliestStartFrame + duration}",
-                FontFamily = new FontFamily("Consolas"),
-                FontSize = 10,
+                Text = $"Dura {FusionBossLanguage.FormatSeconds(duration)}.",
+                FontSize = 12,
             });
         }
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"{step.TechnicalId} · frame {step.Step.EarliestStartFrame}",
+            FontFamily = new FontFamily("Consolas"),
+            FontSize = 11,
+            Foreground = ResolveBrush("TextFillColorTertiaryBrush", Colors.Gray),
+        });
         return panel;
     }
 

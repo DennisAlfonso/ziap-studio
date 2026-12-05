@@ -11,6 +11,10 @@ Studio in un editor tecnico di eventi RPG Maker.
 
 ## Funzionalità attuali
 
+- `Database → Sintocasse e premi` e `Oggetti → Tabella Sintocassa`: editor a tabella del master `data/FHD_DropTables.json`, premi con icone, quantità variabili, tabelle collegate, pesi e probabilità effettive senza estrazioni vuote; salvataggio protetto, cronologia e Pre-Flight (vedi [Sintocasse e premi](docs/DropTables.md)).
+
+- `Database → Convertitore Prismatico`: editor condiviso con il gioco per `data/FHD_PrismaticConverter.json`, con ricette, categorie, gruppi materiali, condizioni di sblocco, quantità, risultati e testi IT/EN; cronologia, salvataggio protetto e diagnostica Pre-Flight (vedi [Convertitore Prismatico](docs/PrismaticConverter.md)).
+
 - folder picker nativo Windows;
 - risoluzione metadata con precedenza `.ziap → engine → package → cartella`;
 - lettura di `data/System.json` e rilevamento automatico di RPG Maker MZ/MV;
@@ -66,7 +70,13 @@ Studio in un editor tecnico di eventi RPG Maker.
 - Region Registry read-only: scansione del layer Region delle `MapXXX.json`, conteggio per mappa/cella e metadata opzionali in `.ziap/world/regions.json`;
 - diagnostica Region nel Pre-Flight per registry non valido, ID fuori intervallo, layer dati incompleti e Region usate senza metadata;
 - Map Inspector con Tilemap MZ reale, selezione della mappa e overlay di griglia, Region e passabilità RPG Maker;
+- `World → Mappe → Illuminazione`: editor live di Community Lighting con plugin e parametri originali,
+  tag e comandi sorgente, ambiente, scenari di stato, annulla/ripeti, salvataggio conservativo e confronto
+  con il runtime completo del gioco (vedi [Illuminazione delle mappe](docs/LightingWorkspace.md));
 - workspace Boss Battle con inventario di `FusionCombat`, `FusionEncounters`, `FusionArenas` e `FusionPuzzles`;
+- interfaccia Boss Battle a percorso (`Panoramica`, `Boss`, `Sequenze`, `Arena`, `Controlli`, `Avanzate`)
+  con testi in linguaggio semplice, tempi in secondi e i dettagli tecnici raccolti in `Avanzate`
+  (vedi «Interfaccia del workspace»);
 - browser degli encounter con selezione sincronizzata di fase e sequenza;
 - grafo interattivo delle fasi con transizioni e condizioni;
 - timeline visuale di azioni, attese, sincronizzazioni, sequenze annidate e loop;
@@ -108,7 +118,16 @@ Studio in un editor tecnico di eventi RPG Maker.
   diviso in Yato · Hex, Yato · Classe, Armi fisiche, Nemici e Albero abilità, con classe e slot,
   statistiche RPG Maker MZ, parametri Fusion (FHD_SkillData, FHD_ClassData, SRD_TPUpgrade, Alpha ABS,
   DoT/Spirito FusionCombat), stati collegati con DoT effettivo, controlli di completezza e diagnostica;
-- editor dichiarativo per Armi; Attori, Nemici e fallback generico restano read-only;
+- editor dell'Arsenale abilità (tab `Modifica`): campi RPG Maker, danno, classe Fusion, presentazione,
+  costo Hex, blocco `<ABS>` e DoT/Spirito, sulla stessa `DocumentEditSession` delle tabelle database
+  (salva, annulla/ripeti, protezione con RPG Maker aperto); la nota è patchata riga per riga e i notetag
+  vuoti vengono rimossi, lasciando invariato il resto di Skills.json;
+- ogni notetag e chiave `<ABS>` resta modificabile: quelli fuori catalogo compaiono in `Altri notetag`,
+  i flag senza valore come interruttori, e `Aggiungi notetag` crea nuovi tag o chiavi ABS; il marchio
+  Spirito segue `<FHD_SPIRIT_DATA>` e i tag FHD_SPIRIT_* dello stato, con avviso sui tag precedenti;
+- editor dichiarativo per Armi; Attori e fallback generico restano read-only;
+- `Database → Nemici` è un workspace completo: scheda RPG Maker, voce FusionCombat, prefab e
+  ricompense condivise in una sola pagina, con creazione guidata (vedi «Nemici»);
 - quick-create `+ Nuova arma` che raccoglie identità, classificazione, riferimenti RPG Maker e progressione, quindi apre il Weapon Editor;
 - schema autorevole per spada, stocco, pugnale, doppia lama, ascia e arma da fuoco;
 - Weapon Editor a schede (`Panoramica`, `Combattimento`, profilo famiglia, `Progressione`, `Perk`, `Recupero`, `Avanzate`);
@@ -542,22 +561,91 @@ analizzare il sorgente JavaScript dei plugin e controlla i riferimenti fra i rel
 record. Per ogni arena verifica inoltre l'esistenza delle mappe dichiarate e confronta
 gli anchor richiesti con i notetag presenti negli eventi della mappa.
 
-La surface resta intenzionalmente read-only, ma proietta già gli encounter in un grafo
-interattivo delle fasi e in una timeline per sequenza. Le attese deterministiche
+Il workspace permette di modificare i dati del boss e i testi dello scontro, e proietta
+gli encounter in un grafo interattivo delle fasi e in una timeline per sequenza. Le attese deterministiche
 contribuiscono al tempo minimo; dopo `waitUntil`, chiamate a sequenze annidate o loop,
 gli step successivi sono marcati con `≥` perché il frame assoluto dipende dal runtime.
 Questa distinzione evita che l'editor presenti come esatto un timing che non può
 conoscere staticamente.
 
-Il workspace separa ora il lavoro in quattro modalità focalizzate: `Panoramica` mostra
-soltanto struttura e transizioni dell'encounter, `Sequenza` concentra timeline e step
-selezionato, `Runtime` isola gli scostamenti osservati durante il playtest, mentre
-`Arena` rende espliciti fase, sequenza, trace, arena e mappa nello stesso contesto.
-L'elenco tecnico completo degli step è chiuso per impostazione
-predefinita e il comando `Focus` può nascondere il selettore degli encounter per
-ampliare la superficie attiva. Nel grafo le condizioni non sono più etichette sempre
-visibili: le connessioni della fase selezionata vengono evidenziate e il dettaglio
-resta disponibile nel riepilogo contestuale e tramite tooltip.
+### Interfaccia del workspace
+
+Il workspace è organizzato come un percorso di lavoro per chi disegna lo scontro, non
+come un elenco di strumenti tecnici. La testata raccoglie ciò che serve sempre: il nome
+dello scontro (un clic apre l'elenco degli altri), lo stato di salute (`Tutto a posto`,
+`N avvisi`, `N errori`, che porta ai Controlli), `Modifica`, `Salva` quando ci sono
+modifiche e `Prova in gioco`, con le opzioni di avvio accanto. Sotto, sei sezioni
+(`Ctrl+1…6`, nello stesso ordine):
+
+- `Panoramica`: il grafo delle fasi come racconto dello scontro e, per la fase scelta,
+  riassunto, obiettivo del giocatore, sequenze che il boss esegue e come finisce la fase,
+  scritto a frasi («Quando il boss viene sconfitto → Vittoria»).
+- `Boss`: statistiche con nomi del gioco e sigle RPG Maker, barre di vita (1–99) e
+  colori, scudo, Esperienza, Rod e oggetti con probabilità. Permette di scegliere
+  anche lo scudo e i nemici evocati dello scontro. In `Dettagli avanzati` si trovano
+  nomi interni, note del database, tag, sfere bonus, livello e musica.
+- `Sequenze`: l'elenco delle sequenze della fase, la linea del tempo in secondi e le
+  azioni in ordine, con un pannello che spiega l'azione scelta. Gli *automatismi* (flow
+  interni senza nome né descrizione che ripetono o sorvegliano altre sequenze) restano
+  nascosti finché non si chiede di vederli.
+- `Arena`: l'anteprima a tutto schermo con soli tre selettori (arena, mappa, prova
+  registrata); fase e sequenza arrivano dalla barra comune, scelte una volta sola.
+- `Controlli`: lo stato dello scontro, i problemi con il pulsante `Mostra` che porta
+  all'elemento e l'esito dell'ultima prova in gioco in parole semplici.
+- `Avanzate`: grafo di esecuzione, JSON grezzo dell'azione, confronto frame per frame con
+  il runtime, file Fusion e plugin, documentazione del motore. Ogni dettaglio tecnico
+  (ID, frame, parametri) sta qui o dietro un'espansione `Dettagli tecnici`.
+
+I tempi sono mostrati in secondi di gioco (60 frame = 1 s); i frame restano nei dettagli
+tecnici. Le fasi e le sequenze senza `displayName` ricevono un nome leggibile derivato
+dall'ID (`darkRayFlow` → «Dark ray flow»; `victory` → «Vittoria»).
+
+Con `Modifica` attiva, nome, riassunto, obiettivo e note di design si modificano dove si
+leggono. Le modifiche entrano nella sessione mentre si scrive (si salvano con `Salva` o
+`Ctrl+S`; `Annulla` e `Ripristina` funzionano come altrove). Un campo mai compilato e
+lasciato vuoto non viene scritto come `""` nel file, e le modifiche pendenti vengono sempre
+riscritte nella fase da cui sono state caricate, anche se nel frattempo cambia la
+selezione. Dopo il salvataggio sezione, scontro, fase, sequenza e azione scelti vengono
+ripristinati.
+
+I campi della sezione `Boss` sono modificabili direttamente. Le modifiche a
+`FusionEncounters.json`, `FusionCombat.json` ed `Enemies.json` condividono la
+cronologia di annulla/ripeti e il comando Salva; il pallino accanto a un campo indica
+una differenza rispetto al valore salvato e permette di ripristinare quel valore.
+Prima della scrittura vengono controllati validazione, modifiche esterne e RPG Maker
+aperto. `Enemies.json` viene aggiornato con patch dei soli valori cambiati, conservando
+il formato originale. Esperienza e Rod vengono aggiornati anche in RPG Maker quando
+i valori delle due sorgenti coincidono; una differenza preesistente viene segnalata.
+Raggio di vista e aggressività sono informativi: contano le impostazioni del prefab.
+Profilo di livello e musica restano modificabili, con un avviso che i plugin attuali
+non li applicano.
+
+Le barre sono numerate per livello: `Barra 1` è l'ultima a svuotarsi, e i livelli più
+alti si consumano prima. Aumentare o ridurre il numero di barre conserva i colori
+dei livelli inferiori. Il formato del gioco resta in ordine di consumo, quindi i
+dati esistenti non vengono riscritti solo aprendo il documento.
+
+`Configura le barre universali` apre il catalogo condiviso fra tutti i progetti di
+Studio, salvato in `%LOCALAPPDATA%\Zenkaiverse\ZIAP Studio\boss-bars.json`. Il menu
+permette di creare, rinominare, documentare e rimuovere configurazioni. Parte con
+`Barra 1` (rosso `#8f1327 → #f04b55`), `Barra 2` (arancione
+`#a84b0f → #ff9f35`), `Barra 3` (blu `#123e96 → #3f87f5`) e `Barra scudo`
+(`#5f6972 → #c6d0d6`). Ogni livello e lo scudo hanno un selettore dal catalogo;
+i campi colore e il color picker permettono sempre una configurazione manuale.
+Scegliere un preset applica entrambi i colori con un solo passo di annulla. Le
+modifiche al catalogo non riscrivono i boss già salvati: occorre applicare di nuovo
+la configurazione desiderata. Per nuovi livelli oltre il terzo si parte dal preset
+blu, poi si può scegliere qualsiasi configurazione o impostare i colori a mano.
+
+I tipi di rilievo (`FusionBossLanguage`, `FusionBossConditionDescriber`) non dipendono dalla
+UI: traducono condizioni (`any`, `all`, `not`, `bossHpBelow`, `signal`, `sequenceFailed`…)
+e durate in frasi italiane e sono coperti da test. I colori e i corpi del testo vengono da
+`Styles/ZiapDesign.xaml` e dai pennelli di tema WinUI, quindi tema chiaro, scuro e contrasto
+elevato funzionano senza varianti; il testo più piccolo è 12 px.
+
+In Esplora progetto gli strumenti Fusion (`Fusion Boss Battle`, `Fusion Audio`,
+`Fusion Puzzle`, `World & Navigation`) compaiono in cima a `System → Plugin`, prima
+dell'elenco dei file di plugin.
 
 Una semantic layer evita che il designer debba conoscere a memoria gli ID del runtime.
 Fasi e sequenze possono dichiarare facoltativamente `displayName`, `summary`,
@@ -656,6 +744,56 @@ finale può comunque dipendere dalla hurtbox del giocatore e dallo stato dinamic
 del runtime. Le sequenze che attraversano condizioni dinamiche mantengono quindi
 il prefisso `≥`: lo scheduler rappresenta il tempo minimo, non spaccia una stima
 statica per un frame assoluto.
+
+## Nemici
+
+`Database → Nemici` non apre più la tabella in sola lettura: apre il workspace Nemici, che unisce
+i tre pezzi di cui è fatto un nemico nel gioco.
+
+- **Scheda di RPG Maker** (`data/Enemies.json`): nome, statistiche, tasso di colpo ed evasione,
+  elemento d'attacco, abilità con priorità, parametri Alpha ABS del blocco `<ABS>` della nota.
+- **Voce Fusion** (`data/FusionCombat.json`, `enemies.*`): tag, ricompense personali, profilo di
+  livello, tag per missioni e statistiche, enciclopedia.
+- **Prefab**: l'evento con il commento `<ABS:n>` sulla mappa di evocazione (quella dichiarata più
+  spesso in `spawn.sourceMapId`, di norma Map021).
+
+L'elenco segue i titoli che il progetto usa già in RPG Maker («--> Umbrexella (RA)») e mostra
+per ogni nemico lo stato: `Solo RPG Maker`, `Fusion · non evocabile`, `Fusion · evocabile`. Si
+cerca per nome, chiave, tag o numero e si filtra per stato, boss, problemi e slot liberi. Sotto
+gli 820 px di larghezza elenco e scheda si alternano a tutto schermo.
+
+La scheda dice anche ciò che i file da soli non dicono: dove il nemico è usato (eventi nelle
+mappe, ondate, arene, boss), quali parametri sono sovrascritti sull'evento prefab, quali
+ricompense eredita dalle regole condivise e quali dati il gioco oggi non legge (tag `<Level>` con
+il plugin dei livelli disattivato, profilo di livello non ancora applicato, vecchio
+`bonusOnDeadIds`). Un nemico solo RPG Maker si collega a Fusion con `Collega a Fusion`.
+
+`Nuovo nemico` parte sempre da un nemico esistente e crea, in un solo passo di annulla, la scheda
+nel primo slot libero, la voce Fusion e il prefab (copia di quello del modello, con il nuovo
+`<ABS:n>` e una casella libera della mappa). Uno slot è libero solo se ha nome vuoto e nulla lo
+usa: né voci Fusion, né prefab, né eventi nelle mappe.
+
+`Ricompense condivise` modifica `rewardRules.global` e `rewardRules.tags.*`; ogni regola elenca
+prima i nemici a cui si applica, perché una modifica lì cambia i drop di tutti.
+
+### Sicurezza dei dati
+
+- Tutto resta nella sessione multi-file finché non si salva; `Annulla` e `Ripeti` attraversano i
+  tre file. Le modifiche ritrovano il loro posto dal percorso, quindi annullare e ripetere la
+  creazione di un nemico non perde le modifiche fatte al suo interno.
+- Al salvataggio i file vengono prima preparati e controllati tutti (validazione delle regole del
+  gioco, hash invariato sul disco); se uno è cambiato fuori da Studio non si scrive nulla.
+- Ordine di scrittura: mappa dei prefab, `Enemies.json`, `FusionCombat.json`. Un'interruzione
+  lascia al più un prefab inutilizzato, mai una voce Fusion che punta a un prefab inesistente.
+- `Enemies.json` e la mappa non vengono riscritti: cambiano solo i valori toccati e il prefab è
+  una riga aggiunta in coda. Studio non modifica né elimina eventi esistenti e, prima di scrivere,
+  rilegge il testo prodotto per verificare che corrisponda alle modifiche.
+- Con RPG Maker aperto il salvataggio è bloccato come per gli altri file `data/*.json`.
+
+Limiti attuali: non si eliminano nemici, non si rinomina la chiave Fusion (è usata da ondate e
+arene) e il prefab esistente si modifica ancora in RPG Maker. Il workspace Boss Battle modifica
+gli stessi file con una sessione propria: se entrambe le schede hanno modifiche, la seconda a
+salvare riceve l'avviso di modifica esterna e va riaperta.
 
 ## Project Pre-Flight
 

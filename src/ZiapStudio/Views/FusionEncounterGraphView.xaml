@@ -10,6 +10,9 @@
         VerticalScrollBarVisibility="Auto"
         VerticalScrollMode="Enabled"
         ZoomMode="Disabled">
-        <Canvas x:Name="GraphCanvas" MinHeight="220" MinWidth="600" />
+        <Canvas
+            x:Name="GraphCanvas"
+            MinHeight="200"
+            HorizontalAlignment="Center" />
     </ScrollViewer>
 </UserControl>

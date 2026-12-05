@@ -12,16 +12,17 @@
     </ContentDialog.Resources>
 
     <ScrollViewer MaxHeight="720" VerticalScrollBarVisibility="Auto">
-        <StackPanel Width="660" Spacing="16">
-            <TextBlock
-                x:Name="ArenaTextBlock"
-                FontSize="16"
-                FontWeight="SemiBold"
-                TextWrapping="Wrap" />
-            <TextBlock
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="Il profilo viene ricordato per questa arena e per questo progetto. Ogni avvio crea una nuova partita: salvataggi e progressione storia non vengono usati."
-                TextWrapping="Wrap" />
+        <StackPanel Width="660" Padding="0,0,12,0" Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock
+                    x:Name="ArenaTextBlock"
+                    FontSize="16"
+                    FontWeight="SemiBold"
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    Style="{StaticResource ZCaptionStyle}"
+                    Text="Ogni prova parte da una nuova partita: salvataggi e progressi della storia non vengono usati. Le scelte si ricordano per questa arena." />
+            </StackPanel>
 
             <InfoBar
                 x:Name="ValidationInfoBar"
@@ -29,169 +30,167 @@
                 IsOpen="False"
                 Severity="Error" />
 
-            <ComboBox
-                x:Name="RuntimeComboBox"
+            <!-- L'essenziale: come inizia la prova e su quale mappa -->
+            <Border Style="{StaticResource ZCardStyle}">
+                <StackPanel Spacing="12">
+                    <ComboBox
+                        x:Name="ModeComboBox"
+                        HorizontalAlignment="Stretch"
+                        DisplayMemberPath="DisplayName"
+                        Header="Come inizia la prova"
+                        SelectionChanged="ModeComboBox_SelectionChanged" />
+                    <TextBlock
+                        x:Name="ModeDescriptionTextBlock"
+                        Style="{StaticResource ZCaptionStyle}"
+                        TextWrapping="Wrap" />
+                    <ComboBox
+                        x:Name="MapComboBox"
+                        HorizontalAlignment="Stretch"
+                        DisplayMemberPath="DisplayName"
+                        Header="Mappa"
+                        SelectionChanged="MapComboBox_SelectionChanged" />
+                </StackPanel>
+            </Border>
+
+            <!-- Il resto: serve di rado, quindi sta chiuso -->
+            <Expander
+                x:Name="StartPointExpander"
                 HorizontalAlignment="Stretch"
-                Header="Runtime RPG Maker MZ"
-                IsEditable="True"
-                PlaceholderText="Percorso di nw.exe"
-                ToolTipService.ToolTip="Runtime NW.js incluso in RPG Maker MZ. Puoi incollare manualmente un altro percorso." />
-
-            <TabView>
-                <TabViewItem Header="Ingresso arena">
-                    <StackPanel Padding="0,12,0,0" Spacing="16">
-                        <Border
-                            Padding="14"
-                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8">
-                            <StackPanel Spacing="12">
-                                <ComboBox
-                                    x:Name="ModeComboBox"
-                                    HorizontalAlignment="Stretch"
-                                    DisplayMemberPath="DisplayName"
-                                    Header="Metodo d'ingresso"
-                                    SelectionChanged="ModeComboBox_SelectionChanged" />
-                                <TextBlock
-                                    x:Name="ModeDescriptionTextBlock"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
-
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="2*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <ComboBox
-                                x:Name="MapComboBox"
-                                HorizontalAlignment="Stretch"
-                                DisplayMemberPath="DisplayName"
-                                Header="Mappa"
-                                SelectionChanged="MapComboBox_SelectionChanged" />
-                            <NumberBox
-                                x:Name="PlayerXNumberBox"
-                                Grid.Column="1"
-                                Header="Spawn X"
-                                Minimum="0"
-                                SpinButtonPlacementMode="Compact" />
-                            <NumberBox
-                                x:Name="PlayerYNumberBox"
-                                Grid.Column="2"
-                                Header="Spawn Y"
-                                Minimum="0"
-                                SpinButtonPlacementMode="Compact" />
-                        </Grid>
-
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <ComboBox
-                                x:Name="DirectionComboBox"
-                                HorizontalAlignment="Stretch"
-                                DisplayMemberPath="DisplayName"
-                                Header="Direzione iniziale" />
-                            <NumberBox
-                                x:Name="CommonEventNumberBox"
-                                Grid.Column="1"
-                                Header="Evento comune d'ingresso (opzionale)"
-                                Minimum="0"
-                                SpinButtonPlacementMode="Compact" />
-                        </Grid>
-
-                        <TextBlock
-                            x:Name="MapHintTextBlock"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            FontSize="12"
-                            TextWrapping="Wrap" />
-                    </StackPanel>
-                </TabViewItem>
-
-                <TabViewItem Header="Equipaggiamento iniziale">
-                    <StackPanel Padding="0,12,0,0" Spacing="16">
-                        <Border
-                            Padding="14"
-                            Background="#142333"
-                            BorderBrush="#31506C"
-                            BorderThickness="1"
-                            CornerRadius="8">
-                            <StackPanel Spacing="5">
-                                <TextBlock FontWeight="SemiBold" Text="Preset di testing predefinito" />
-                                <TextBlock Text="Yato · livello 50 · arma #132" />
-                                <TextBlock
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Text="Armature: #1, #2, #3, #4, #26, #24, #24, #28 · Skill apprese: #7, #15, #61 · Salto (var 11): 12"
-                                    TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
-
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="2*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <ComboBox
-                                x:Name="ActorComboBox"
-                                HorizontalAlignment="Stretch"
-                                Header="Attore"
-                                DisplayMemberPath="DisplayName" />
-                            <NumberBox
-                                x:Name="LevelNumberBox"
-                                Grid.Column="1"
-                                Header="Livello"
-                                Minimum="1"
-                                SpinButtonPlacementMode="Compact" />
-                        </Grid>
-
-                        <ComboBox
-                            x:Name="WeaponComboBox"
-                            HorizontalAlignment="Stretch"
-                            Header="Arma"
-                            DisplayMemberPath="DisplayName" />
-
-                        <Grid ColumnSpacing="12" RowSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <ComboBox x:Name="Armor1ComboBox" Header="Armatura slot 1" DisplayMemberPath="DisplayName" />
-                            <ComboBox x:Name="Armor2ComboBox" Grid.Column="1" Header="Armatura slot 2" DisplayMemberPath="DisplayName" />
-                            <ComboBox x:Name="Armor3ComboBox" Grid.Row="1" Header="Armatura slot 3" DisplayMemberPath="DisplayName" />
-                            <ComboBox x:Name="Armor4ComboBox" Grid.Row="1" Grid.Column="1" Header="Armatura slot 4" DisplayMemberPath="DisplayName" />
-                            <ComboBox x:Name="Armor5ComboBox" Grid.Row="2" Header="Armatura slot 5" DisplayMemberPath="DisplayName" />
-                            <ComboBox x:Name="Armor6ComboBox" Grid.Row="2" Grid.Column="1" Header="Armatura slot 6" DisplayMemberPath="DisplayName" />
-                            <ComboBox x:Name="Armor7ComboBox" Grid.Row="3" Header="Armatura slot 7" DisplayMemberPath="DisplayName" />
-                            <ComboBox x:Name="Armor8ComboBox" Grid.Row="3" Grid.Column="1" Header="Armatura slot 8" DisplayMemberPath="DisplayName" />
-                        </Grid>
-
-                        <StackPanel Spacing="8">
-                            <TextBlock FontWeight="SemiBold" Text="Skill apprese" />
-                            <ListView
-                                x:Name="SkillsListView"
-                                Height="180"
-                                SelectionMode="Multiple"
-                                DisplayMemberPath="DisplayName" />
-                        </StackPanel>
-
+                HorizontalContentAlignment="Stretch"
+                Header="Punto di partenza del giocatore">
+                <StackPanel Padding="0,4,0,4" Spacing="12">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
                         <NumberBox
-                            x:Name="JumpNumberBox"
-                            Header="Salto (var 11)"
+                            x:Name="PlayerXNumberBox"
+                            Header="Casella X"
                             Minimum="0"
                             SpinButtonPlacementMode="Compact" />
+                        <NumberBox
+                            x:Name="PlayerYNumberBox"
+                            Grid.Column="1"
+                            Header="Casella Y"
+                            Minimum="0"
+                            SpinButtonPlacementMode="Compact" />
+                        <ComboBox
+                            x:Name="DirectionComboBox"
+                            Grid.Column="2"
+                            HorizontalAlignment="Stretch"
+                            DisplayMemberPath="DisplayName"
+                            Header="Guarda verso" />
+                    </Grid>
+                    <NumberBox
+                        x:Name="CommonEventNumberBox"
+                        Header="Evento comune d'ingresso (solo con ingresso narrativo, facoltativo)"
+                        Minimum="0"
+                        SpinButtonPlacementMode="Compact" />
+                    <TextBlock
+                        x:Name="MapHintTextBlock"
+                        Style="{StaticResource ZCaptionStyle}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Expander>
+
+            <Expander
+                x:Name="LoadoutExpander"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                Header="Equipaggiamento del personaggio di prova">
+                <StackPanel Padding="0,4,0,4" Spacing="16">
+                    <Border Style="{StaticResource ZInsetStyle}">
+                        <StackPanel Spacing="4">
+                            <TextBlock FontWeight="SemiBold" Text="Preset di prova predefinito" />
+                            <TextBlock Text="Yato, livello 50, arma #132" />
+                            <TextBlock
+                                Style="{StaticResource ZCaptionStyle}"
+                                Text="Armature #1, #2, #3, #4, #26, #24, #24, #28. Skill apprese #7, #15, #61. Salto (variabile 11): 12." />
+                        </StackPanel>
+                    </Border>
+
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox
+                            x:Name="ActorComboBox"
+                            HorizontalAlignment="Stretch"
+                            DisplayMemberPath="DisplayName"
+                            Header="Personaggio" />
+                        <NumberBox
+                            x:Name="LevelNumberBox"
+                            Grid.Column="1"
+                            Header="Livello"
+                            Minimum="1"
+                            SpinButtonPlacementMode="Compact" />
+                    </Grid>
+
+                    <ComboBox
+                        x:Name="WeaponComboBox"
+                        HorizontalAlignment="Stretch"
+                        DisplayMemberPath="DisplayName"
+                        Header="Arma" />
+
+                    <Grid ColumnSpacing="12" RowSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <ComboBox x:Name="Armor1ComboBox" HorizontalAlignment="Stretch" DisplayMemberPath="DisplayName" Header="Armatura, slot 1" />
+                        <ComboBox x:Name="Armor2ComboBox" Grid.Column="1" HorizontalAlignment="Stretch" DisplayMemberPath="DisplayName" Header="Armatura, slot 2" />
+                        <ComboBox x:Name="Armor3ComboBox" Grid.Row="1" HorizontalAlignment="Stretch" DisplayMemberPath="DisplayName" Header="Armatura, slot 3" />
+                        <ComboBox x:Name="Armor4ComboBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" DisplayMemberPath="DisplayName" Header="Armatura, slot 4" />
+                        <ComboBox x:Name="Armor5ComboBox" Grid.Row="2" HorizontalAlignment="Stretch" DisplayMemberPath="DisplayName" Header="Armatura, slot 5" />
+                        <ComboBox x:Name="Armor6ComboBox" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" DisplayMemberPath="DisplayName" Header="Armatura, slot 6" />
+                        <ComboBox x:Name="Armor7ComboBox" Grid.Row="3" HorizontalAlignment="Stretch" DisplayMemberPath="DisplayName" Header="Armatura, slot 7" />
+                        <ComboBox x:Name="Armor8ComboBox" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Stretch" DisplayMemberPath="DisplayName" Header="Armatura, slot 8" />
+                    </Grid>
+
+                    <StackPanel Spacing="8">
+                        <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Skill apprese" />
+                        <ListView
+                            x:Name="SkillsListView"
+                            Height="180"
+                            DisplayMemberPath="DisplayName"
+                            SelectionMode="Multiple" />
                     </StackPanel>
-                </TabViewItem>
-            </TabView>
+
+                    <NumberBox
+                        x:Name="JumpNumberBox"
+                        Header="Salto (variabile 11)"
+                        Minimum="0"
+                        SpinButtonPlacementMode="Compact" />
+                </StackPanel>
+            </Expander>
+
+            <Expander
+                x:Name="RuntimeExpander"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                Header="Programma che avvia il gioco">
+                <StackPanel Padding="0,4,0,4" Spacing="8">
+                    <ComboBox
+                        x:Name="RuntimeComboBox"
+                        HorizontalAlignment="Stretch"
+                        Header="Percorso di nw.exe di RPG Maker MZ"
+                        IsEditable="True"
+                        PlaceholderText="C:\...\nw.exe"
+                        ToolTipService.ToolTip="È il runtime NW.js incluso in RPG Maker MZ. Di solito viene trovato da solo; se serve puoi incollare un altro percorso." />
+                    <TextBlock
+                        Style="{StaticResource ZCaptionStyle}"
+                        Text="Di solito viene trovato in automatico. Cambialo solo se usi un'installazione di RPG Maker diversa." />
+                </StackPanel>
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </ContentDialog>

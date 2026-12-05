@@ -3,7 +3,8 @@
     x:Class="ZiapStudio.Views.FusionSkillDocumentView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:skills="using:ZiapStudio.Core.Fusion.Skills">
+    xmlns:skills="using:ZiapStudio.Core.Fusion.Skills"
+    xmlns:vm="using:ZiapStudio.ViewModels">
 
     <UserControl.Resources>
         <Style x:Key="SkillCardStyle" TargetType="Border">
@@ -66,6 +67,61 @@
             </StackPanel>
         </DataTemplate>
 
+        <DataTemplate x:Key="SkillEditorFieldTemplate" x:DataType="vm:FusionSkillEditorFieldViewModel">
+            <Grid Padding="0,5" ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="190" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Padding="0,6,0,0" Spacing="1">
+                    <TextBlock Text="{x:Bind Label}" TextWrapping="Wrap" />
+                    <TextBlock FontFamily="Consolas" FontSize="10" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Text="{x:Bind SourceText}" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="3">
+                    <TextBox
+                        Text="{x:Bind Text, Mode=TwoWay}"
+                        Visibility="{x:Bind IsText, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <TextBox
+                        MinHeight="72"
+                        AcceptsReturn="True"
+                        Text="{x:Bind Text, Mode=TwoWay}"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind IsMultiline, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <NumberBox
+                        HorizontalAlignment="Left"
+                        MinWidth="180"
+                        Maximum="{x:Bind Maximum}"
+                        Minimum="{x:Bind Minimum}"
+                        PlaceholderText="{x:Bind NumberPlaceholder}"
+                        SmallChange="{x:Bind SmallChange}"
+                        SpinButtonPlacementMode="Inline"
+                        ValidationMode="InvalidInputOverwritten"
+                        Value="{x:Bind NumberValue, Mode=TwoWay}"
+                        Visibility="{x:Bind IsNumber, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <ComboBox
+                        MinWidth="240"
+                        ItemsSource="{x:Bind Options, Mode=OneWay}"
+                        SelectedItem="{x:Bind SelectedOption, Mode=TwoWay}"
+                        Visibility="{x:Bind IsChoice, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <ToggleSwitch
+                        IsOn="{x:Bind IsOn, Mode=TwoWay}"
+                        Visibility="{x:Bind IsToggle, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <TextBlock
+                        FontSize="11"
+                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                        Text="{x:Bind Error, Mode=OneWay}"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind HasError, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <TextBlock
+                        FontSize="10"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{x:Bind HintText}"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind HasHint, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
         <DataTemplate x:Key="SkillDiagnosticTemplate" x:DataType="skills:FusionSkillDiagnostic">
             <StackPanel Padding="4,7" Spacing="3">
                 <StackPanel Orientation="Horizontal" Spacing="9">
@@ -97,12 +153,13 @@
                         VerticalAlignment="Center"
                         Background="{ThemeResource AccentFillColorSecondaryBrush}"
                         CornerRadius="5">
-                        <TextBlock FontSize="10" FontWeight="SemiBold" Text="READ ONLY" />
+                        <TextBlock FontSize="10" FontWeight="SemiBold" Text="{Binding ModeBadgeText}" />
                     </Border>
                 </StackPanel>
                 <TextBlock
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text="Abilità Hex e di Classe di Yato, armi fisiche e nemici: statistiche RPG Maker MZ e parametri Fusion da Skills.json e States.json." />
+                    Text="{Binding ModeDescriptionText}"
+                    TextWrapping="Wrap" />
             </StackPanel>
             <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="3">
                 <TextBlock HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding WorkspaceStatusText}" />
@@ -159,7 +216,7 @@
                                 Grid.Row="4"
                                 HorizontalContentAlignment="Stretch"
                                 ItemsSource="{Binding FilteredSkills}"
-                                SelectedItem="{Binding SelectedSkill, Mode=TwoWay}"
+                                SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
                                 SelectionMode="Single">
                                 <ListView.ItemContainerStyle>
                                     <Style TargetType="ListViewItem">
@@ -167,7 +224,7 @@
                                     </Style>
                                 </ListView.ItemContainerStyle>
                                 <ListView.ItemTemplate>
-                                    <DataTemplate x:DataType="skills:FusionSkill">
+                                    <DataTemplate x:DataType="vm:FusionSkillListItem">
                                         <Grid Padding="2,7" ColumnSpacing="10">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -175,10 +232,10 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Spacing="2">
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <TextBlock FontFamily="Consolas" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind IdText}" VerticalAlignment="Center" />
-                                                    <TextBlock FontWeight="SemiBold" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock FontFamily="Consolas" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind IdText, Mode=OneWay}" VerticalAlignment="Center" />
+                                                    <TextBlock FontWeight="SemiBold" Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
                                                 </StackPanel>
-                                                <TextBlock FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind ListSubtitle}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind ListSubtitle, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </Grid>
                                     </DataTemplate>
@@ -195,12 +252,14 @@
                         Text="Nessuna abilità corrisponde ai filtri."
                         Visibility="{Binding HasNoSelectedSkill, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
-                    <ScrollViewer
+                    <Grid
                         Grid.Column="1"
-                        Padding="0,0,14,0"
-                        VerticalScrollBarVisibility="Auto"
+                        RowSpacing="8"
                         Visibility="{Binding HasSelectedSkill, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <StackPanel Spacing="14">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
                             <Border Style="{StaticResource SkillCardStyle}">
                                 <StackPanel Spacing="6">
                                     <Grid ColumnSpacing="12">
@@ -222,9 +281,83 @@
                                             <TextBlock FontSize="11" FontWeight="SemiBold" Text="{Binding SelectedSkill.ReadinessText}" />
                                         </Border>
                                     </Grid>
-                                    <TextBlock IsTextSelectionEnabled="True" Text="{Binding SelectedSkill.Description}" TextWrapping="Wrap" />
+                                    <TextBlock IsTextSelectionEnabled="True" MaxLines="3" Text="{Binding SelectedSkill.Description}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
+
+                        <Pivot Grid.Row="1">
+                            <PivotItem Header="Modifica">
+                                <ScrollViewer Padding="0,0,14,0" VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Margin="0,8,0,0" Spacing="14">
+                                        <InfoBar
+                                            IsClosable="False"
+                                            IsOpen="{Binding HasEditorStatus}"
+                                            Message="{Binding EditorStatus}"
+                                            Severity="Error" />
+                                        <TextBlock
+                                            Style="{StaticResource SkillCaptionStyle}"
+                                            Text="I campi aggiornano subito l'inventario. I notetag lasciati vuoti vengono rimossi dalla nota; il resto della nota resta invariato." />
+                                        <ItemsControl ItemsSource="{Binding EditorGroups}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:FusionSkillEditorGroupViewModel">
+                                                    <Border Margin="0,0,0,14" Style="{StaticResource SkillCardStyle}">
+                                                        <StackPanel Spacing="6">
+                                                            <TextBlock Style="{StaticResource SkillCardTitleStyle}" Text="{x:Bind Title}" />
+                                                            <ItemsControl ItemTemplate="{StaticResource SkillEditorFieldTemplate}" ItemsSource="{x:Bind Fields}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Border Style="{StaticResource SkillCardStyle}">
+                                            <StackPanel Spacing="8">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock Style="{StaticResource SkillCardTitleStyle}" Text="Aggiungi notetag" />
+                                                    <TextBlock Style="{StaticResource SkillCaptionStyle}" Text="Per tag non presenti nel form. Un notetag senza valore diventa un flag (&lt;Nome&gt;); una chiave ABS viene aggiunta al blocco &lt;ABS&gt;." />
+                                                </StackPanel>
+                                                <Grid ColumnSpacing="10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <ToggleSwitch
+                                                        VerticalAlignment="Bottom"
+                                                        IsOn="{Binding NewTagIsAbs, Mode=TwoWay}"
+                                                        OffContent="Notetag"
+                                                        OnContent="Chiave ABS" />
+                                                    <TextBox
+                                                        Grid.Column="1"
+                                                        Header="Nome"
+                                                        PlaceholderText="es. SkillSubtype"
+                                                        Text="{Binding NewTagName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                    <TextBox
+                                                        Grid.Column="2"
+                                                        Header="Valore"
+                                                        PlaceholderText="vuoto = flag"
+                                                        Text="{Binding NewTagValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                    <Button
+                                                        Grid.Column="3"
+                                                        VerticalAlignment="Bottom"
+                                                        Click="AddNoteTag_Click"
+                                                        Content="Aggiungi"
+                                                        Style="{StaticResource AccentButtonStyle}" />
+                                                </Grid>
+                                                <TextBlock
+                                                    FontSize="11"
+                                                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                                    Text="{Binding NewTagError}"
+                                                    TextWrapping="Wrap"
+                                                    Visibility="{Binding HasNewTagError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </PivotItem>
+                            <PivotItem Header="Dettagli">
+                                <ScrollViewer Padding="0,0,14,0" VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Margin="0,8,0,0" Spacing="14">
 
                             <Border Style="{StaticResource SkillCardStyle}">
                                 <StackPanel Spacing="8">
@@ -362,8 +495,11 @@
                                     </StackPanel>
                                 </Expander>
                             </Border>
-                        </StackPanel>
-                    </ScrollViewer>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </PivotItem>
+                        </Pivot>
+                    </Grid>
                 </Grid>
             </TabViewItem>
 

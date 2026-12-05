@@ -20,9 +20,29 @@ public sealed record FusionBossWorkspaceDocument : StudioDocument
 
     public string ProjectPath { get; init; } = string.Empty;
 
+    /// <summary>FusionEncounters.json, la base della modifica di fasi e sequenze.</summary>
     public JsonNode? EncounterSourceRoot { get; init; }
 
     public DocumentSourceSnapshot? EncounterSourceSnapshot { get; init; }
+
+    /// <summary>FusionCombat.json: boss, entità nemiche e ricompense.</summary>
+    public JsonNode? CombatSourceRoot { get; init; }
+
+    public DocumentSourceSnapshot? CombatSourceSnapshot { get; init; }
+
+    /// <summary>Enemies.json: le statistiche del database nemici di RPG Maker.</summary>
+    public JsonNode? EnemySourceRoot { get; init; }
+
+    public DocumentSourceSnapshot? EnemySourceSnapshot { get; init; }
+
+    /// <summary>Nomi di oggetti, armi, armature e nemici, per mostrare gli ID in modo leggibile.</summary>
+    public FusionBossLookups Lookups { get; init; } = FusionBossLookups.Empty;
+
+    /// <summary>Quali nemici partecipano a ciascuno scontro (boss, scudo, nemici evocati).</summary>
+    public IReadOnlyList<FusionBossEncounterEntityLink> EncounterEntities { get; init; } = [];
+
+    /// <summary>Si possono modificare boss e nemici solo se FusionCombat.json è disponibile.</summary>
+    public bool CanEditCombat => CombatSourceRoot is not null && CombatSourceSnapshot is not null;
 
     public bool PluginIsActive => Plugins.Any(plugin => plugin.IsActive);
 

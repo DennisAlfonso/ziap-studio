@@ -33,3 +33,6 @@ publish/
 _ReSharper*/
 *.DotSettings.user
 .idea/
+
+## Scratch di altri strumenti
+.codex-temp/

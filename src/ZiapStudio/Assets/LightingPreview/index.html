@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Illuminazione · ZIAP Studio</title>
+<link rel="stylesheet" href="lighting.css">
+</head>
+<body>
+<header><div><span class="eyebrow">MAPS</span><h1>Illuminazione</h1></div><div id="identity" class="muted">Caricamento del progetto…</div><span class="grow"></span><button id="detach" disabled>Sgancia da ZIAP Studio</button><button id="undo" title="Annulla (Ctrl+Z)" disabled>↶</button><button id="redo" title="Ripeti (Ctrl+Y)" disabled>↷</button><button id="discard" disabled>Ripristina mappa</button><button id="save" class="primary" disabled>Salva</button></header>
+<main>
+<aside class="navigator">
+ <label class="search"><input id="map-search" type="search" placeholder="Cerca una mappa…" aria-label="Cerca mappa"></label>
+ <select id="maps" size="9" aria-label="Mappe del progetto"></select>
+ <div class="section-title"><h2>Sorgenti luce</h2><button id="add-light" title="Crea un evento luce nella posizione scelta">＋</button></div>
+ <button id="attach-event" disabled>Aggiungi evento esistente</button>
+ <input id="light-search" type="search" placeholder="Cerca evento o tag…" aria-label="Cerca luce">
+ <div id="sources" class="sources"></div>
+ <p class="muted small">Seleziona una sorgente sulla mappa. Trascina il bordo del cerchio per il raggio o il centro per l’offset.</p>
+</aside>
+<section class="preview">
+ <div class="preview-toolbar"><button id="fit" title="Adatta l’area visibile alla finestra">Adatta</button><button id="center-map" title="Porta la vista al centro della mappa">Centra mappa</button><button id="one">1:1</button><button id="zoom-out">−</button><span id="zoom">100%</span><button id="zoom-in">＋</button><span class="divider"></span><label><input id="grid" type="checkbox"> Griglia</label><label><input id="markers" type="checkbox" checked> Sorgenti</label><label><input id="map-bounds" type="checkbox" checked> Confini</label><span class="grow"></span><button id="play" title="Riproduci tremolio, transizioni e cicli colore">Ⅱ Pausa</button><button id="step" title="Avanza di un frame">＋1 frame</button></div>
+ <div class="navigation-help">Rotellina: zoom sul cursore · Maiusc + rotellina: ↔ · Alt + rotellina: ↕ · Trascina o premi la rotellina per spostarti</div>
+ <div id="viewport"><canvas id="stage"></canvas><div id="loading">Avvio del runtime RPG Maker MZ…</div><div id="scene-badge"></div><div id="comparison-badge" hidden></div><div id="map-overview" hidden><div id="map-size"></div><svg id="map-navigator" tabindex="0" role="img" aria-label="Navigatore mappa: clicca o trascina per spostare la vista; usa le frecce per muoverti e Home per centrare"></svg><div id="map-visible"></div></div></div>
+ <div class="preview-bottom"><span id="scene-status">Nessuna mappa selezionata</span><span class="grow"></span><button id="capture">Esporta PNG</button><label class="button">Confronta PNG<input id="compare" type="file" accept="image/png" hidden></label><button id="clear-comparison" hidden>Chiudi confronto</button><button id="reference" title="Riproduce lo stato corrente in una scena ferma con tutti i plugin del gioco">Confronto nel gioco</button><button id="playtest" title="Avvia gli eventi della mappa nel runtime completo. F7 acquisisce lo stato reale.">Prova nel gioco</button></div>
+ <div id="notice" role="status" aria-live="polite"></div>
+</section>
+<aside class="inspector">
+ <nav aria-label="Proprietà"><button data-tab="light" class="active">Luce</button><button data-tab="tile">Tile</button><button data-tab="environment">Ambiente</button><button data-tab="state">Stato</button><button data-tab="project">Progetto</button></nav>
+ <div class="inspector-scroll">
+ <section data-panel="light">
+  <h2 id="source-title">Seleziona una luce</h2><p id="source-origin" class="muted small"></p><p id="source-state" class="status"></p>
+  <div class="source-actions"><button id="copy-light" disabled title="Copia solo la luce, poi clicca una casella della mappa (Ctrl+C)">Copia</button><button id="delete-light" disabled title="Elimina evento fonte luce (Delete)">Elimina evento fonte luce</button></div>
+  <p id="source-actions-hint" class="muted small"></p>
+  <label class="check"><input id="pin-page" type="checkbox"> Isola questa sorgente nell’anteprima</label>
+  <fieldset id="light-fields" disabled>
+   <label>Tipo<select id="type"><option value="light">Luce fissa</option><option value="fire">Fuoco / tremolio</option><option value="flashlight">Fascio di luce</option></select></label>
+   <div id="radial-fields"><label>Raggio <span class="unit">pixel</span><input id="radius" type="number" min="0" max="20000" step="1"></label><label>Nucleo luminoso B <output id="brightness-value"></output><input id="brightness" type="range" min="0" max="100" step="1"></label><p class="muted small">B regola il gradiente bianco al centro, come nel plugin.</p><label>Muri / taglio<select id="direction"><option value="0">D0 · Tutte le direzioni</option><option value="1">D1 · Muro in alto</option><option value="2">D2 · Muro a destra</option><option value="3">D3 · Muro in basso</option><option value="4">D4 · Muro a sinistra</option><option value="5">D5 · Alto e destra</option><option value="6">D6 · Basso e destra</option><option value="7">D7 · Basso e sinistra</option><option value="8">D8 · Alto e sinistra</option><option value="9">D9 · Angolo alto-destra</option><option value="10">D10 · Angolo basso-destra</option><option value="11">D11 · Angolo basso-sinistra</option><option value="12">D12 · Angolo alto-sinistra</option></select></label></div>
+   <div id="beam-fields" hidden><div class="two"><label>Lunghezza L<input id="beam-length" type="number" min="0" step="1"></label><label>Larghezza W<input id="beam-width" type="number" min="0" step="1"></label></div><label>Direzione del fascio<select id="beam-direction"><option value="0">Segui l’evento</option><option value="1">Alto</option><option value="2">Destra</option><option value="3">Basso</option><option value="4">Sinistra</option></select></label><label class="check"><input id="beam-on" type="checkbox"> Acceso all’inizio</label></div>
+   <label>Colore<div class="color-row"><input id="color" type="color" value="#ffe599" aria-label="Colore luce"><input id="color-hex" type="text" value="#ffe599" spellcheck="false" aria-label="Colore esadecimale luce"></div></label>
+   <div class="two"><label>Offset X <span class="unit">tile</span><input id="offset-x" type="number" step="0.05"></label><label>Offset Y <span class="unit">tile</span><input id="offset-y" type="number" step="0.05"></label></div>
+   <label>Quando<select id="period"><option value="">Sempre</option><option value="day">Solo di giorno</option><option value="night">Solo di notte</option></select></label>
+   <div id="when-conditions"><p id="when-hint" class="muted small"></p><div id="when-rules"></div><button id="add-condition" type="button">+ Condizione</button></div>
+   <label>ID luce<input id="light-id" type="text" placeholder="Facoltativo" spellcheck="false"></label>
+   <details><summary>Ciclo colore</summary><label>Coppie colore + durata in frame<input id="cycle" placeholder="#ff0000 60 #00ff00 60" spellcheck="false"></label><button id="apply-cycle">Applica ciclo</button><button id="remove-cycle">Colore fisso</button></details>
+   <label>Tag effettivo<textarea id="raw-tag" rows="3" spellcheck="false"></textarea></label><button id="apply-tag">Applica tag</button>
+  </fieldset>
+ </section>
+ <section data-panel="tile" hidden>
+  <div class="tile-heading"><h2>Luci dei tile</h2><button id="tile-new">＋ Nuova regola</button></div>
+  <p id="tile-total" class="muted small"></p>
+  <button id="tile-inspect" class="active">Seleziona una casella</button>
+  <p id="tile-cell" class="muted small">Clicca una casella della mappa per leggere Regione, Terrain Tag e luci applicate.</p>
+  <div class="tile-actions"><button id="tile-from-region">Luce da Regione</button><button id="tile-from-terrain" disabled>Luce da Terrain</button></div>
+  <label class="check"><input id="tile-highlight" type="checkbox" checked> Evidenzia le caselle della regola</label>
+  <div id="tile-rule-list" class="tile-rule-list"></div>
+  <div id="tile-properties" hidden>
+   <p id="tile-origin" class="muted small"></p><p id="tile-status" class="status"></p>
+   <fieldset id="tile-fields" disabled>
+    <label class="check"><input id="tile-enabled" type="checkbox"> Accesa</label>
+    <div class="two"><label>Destinatari<select id="tile-type"><option value="region">Regione</option><option value="terrain">Terrain Tag</option></select></label><label>Tipo luce<select id="tile-light-type"><option value="light">Luce fissa</option><option value="fire">Fuoco</option><option value="glow">Pulsazione</option></select></label></div>
+    <label>ID e caselle coinvolte<select id="tile-id"></select></label>
+    <label>Colore<div class="color-row"><input id="tile-color" type="color" aria-label="Colore luce tile"><input id="tile-color-hex" type="text" spellcheck="false" aria-label="Colore esadecimale tile"></div></label>
+    <label>Raggio <span class="unit">pixel</span><input id="tile-radius-range" type="range" min="0" max="600" step="1"><input id="tile-radius" type="number" min="0" max="999999" step="1"></label>
+    <p id="tile-brightness" class="muted small"></p>
+   </fieldset>
+   <div class="tile-actions"><button id="tile-preview">Prova regola</button><button id="tile-preview-clear" hidden>Termina prova</button><button id="tile-remove" disabled>Elimina regola ZIAP</button><button id="tile-migrate" hidden>Converti in MZ</button><button id="tile-local-copy" hidden>Crea regola locale</button></div>
+   <h3>Dipingi sulla mappa</h3><div class="tile-actions"><button id="tile-brush" disabled>Pennello Regione</button><button id="tile-erase" disabled>Gomma Regione</button></div>
+   <label class="check"><input id="tile-replace" type="checkbox"> Sostituisci Regioni già assegnate</label>
+   <p id="tile-brush-note" class="muted small"></p>
+  </div>
+  <p class="muted small">Le regole tile restano nello stato della partita tra una mappa e l’altra. Colori e animazioni sono calcolati dal plugin originale. Per spostare la vista usa il tasto centrale o Spazio + trascinamento.</p>
+ </section>
+ <section data-panel="environment" hidden><h2>Ambiente della mappa</h2><p class="muted small">La tinta CL si combina con le luci. La tonalità schermo RPG Maker viene applicata dal suo filtro originale.</p>
+  <label class="check"><input id="daynight" type="checkbox"> Ciclo giorno / notte nella nota mappa</label>
+  <label>Comando sorgente<select id="ambient-sources"></select></label><p id="ambient-origin" class="muted small"></p>
+  <div class="color-row"><input id="ambient-color" type="color" value="#594d41" aria-label="Colore ambientale"><input id="ambient-hex" type="text" value="#594d41" spellcheck="false" aria-label="Colore esadecimale ambiente"></div>
+  <label>Velocità transizione<input id="ambient-fade" type="number" min="0" max="20" step="1" value="0"></label>
+  <button id="create-ambient">Crea inizializzazione ambiente</button>
+  <h3>Altri comandi luce</h3><select id="commands" aria-label="Comando luce"></select><div id="command-fields"></div><button id="preview-command">Esegui nell’anteprima</button><p class="muted small">Eseguire un comando qui modifica solo lo stato di prova. I campi modificano il comando sorgente.</p>
+  <details><summary>Eventi comuni richiamati</summary><div id="common-sources" class="muted small"></div></details>
+ </section>
+ <section data-panel="state" hidden><h2>Stato dell’anteprima</h2><p class="muted small">Questo stato serve a riprodurre una situazione di gioco e non modifica switch o variabili della mappa.</p>
+  <label>Ora<input id="hour" type="range" min="0" max="23.983333" step="0.016667" value="0"><output id="hour-value">00:00</output></label>
+  <div class="two"><label>Giocatore X<input id="player-x" type="number" min="0" step="1" value="0"></label><label>Giocatore Y<input id="player-y" type="number" min="0" step="1" value="0"></label></div>
+  <label>Direzione giocatore<select id="player-direction"><option value="2">Basso</option><option value="4">Sinistra</option><option value="6">Destra</option><option value="8">Alto</option></select></label>
+  <label class="check"><input id="lighting-enabled" type="checkbox" checked> Effetti luce attivi nelle opzioni</label>
+  <details open><summary>Switch, variabili e luci condizionali</summary><label>Switch (ID → booleano)<textarea id="switches" rows="2" spellcheck="false">{}</textarea></label><label>Variabili (ID → valore)<textarea id="variables" rows="2" spellcheck="false">{}</textarea></label><label>Self Switch (“evento,lettera” → booleano)<textarea id="self-switches" rows="2" spellcheck="false">{}</textarea></label><label>ID luci accese/spente<textarea id="light-states" rows="2" spellcheck="false">{}</textarea></label></details>
+  <button id="apply-state" class="primary">Applica stato</button><button id="save-scenario">Salva scenario</button><button id="reset-state">Stato iniziale</button>
+  <label>Importa stato da playtest<textarea id="runtime-state" rows="3" placeholder="Incolla qui il JSON esportato dal playtest" spellcheck="false"></textarea></label><button id="import-state">Importa stato</button>
+  <h3>Risoluzione degli eventi</h3><div id="diagnostics" class="muted small"></div>
+ </section>
+ <section data-panel="project" hidden><h2>Configurazione del progetto</h2><p id="plugin-version"></p><p class="muted small">Valori letti da js/plugins.js. Le unità e i valori di fallback sono gestiti dal plugin originale.</p><dl id="parameters"></dl><h3>Altri effetti visivi attivi</h3><p id="visual-plugins" class="muted small"></p><p class="muted small">“Prova nel gioco” usa tutti i plugin del progetto. Il confronto PNG verifica anche gli effetti aggiunti dagli altri plugin.</p><p id="hash" class="muted small mono"></p></section>
+ </div>
+</aside>
+</main>
+<dialog id="discard-dialog"><h2>Ripristinare la mappa?</h2><p>Le modifiche non salvate di questa mappa verranno scartate.</p><div><button id="cancel-discard">Annulla</button><button id="confirm-discard" class="primary">Ripristina</button></div></dialog>
+<dialog id="event-dialog">
+ <h2>Aggiungi luce a un evento</h2>
+ <label>Cerca evento<input id="event-search" type="search" placeholder="ID o nome evento…" autocomplete="off"></label>
+ <label>Evento esistente<select id="event-picker" size="7" aria-label="Evento da illuminare"></select></label>
+ <label>Dove applicare la luce<select id="event-scope"><option value="note">Nota evento · predefinita per tutte le pagine</option></select></label>
+ <p id="event-hint" class="muted small">I tag nel primo commento della pagina hanno la precedenza sulla nota dell’evento.</p>
+ <div><button id="cancel-event">Annulla</button><button id="confirm-event" class="primary" disabled>Aggiungi luce</button></div>
+</dialog>
+<dialog id="tile-new-dialog"><h2>Nuova luce tile</h2><p class="muted small">Studio crea automaticamente la regola e il supporto alla maschera. Non occorre preparare un evento.</p>
+ <div class="two"><label>Destinatari<select id="tile-new-type"><option value="region">Regione della mappa</option><option value="terrain">Terrain Tag del tileset</option></select></label><label>ID<select id="tile-new-id"></select></label></div>
+ <label>Tipo luce<select id="tile-new-light"><option value="light">Luce fissa</option><option value="fire">Fuoco / tremolio</option><option value="glow">Pulsazione</option></select></label>
+ <div class="two"><label>Colore<input id="tile-new-color" type="color" value="#ffe599"></label><label>Raggio in pixel<input id="tile-new-radius" type="number" min="0" max="999999" step="1" value="96"></label></div>
+ <p id="tile-new-hint" class="muted small"></p><div><button id="tile-new-cancel">Annulla</button><button id="tile-new-confirm" class="primary">Crea regola</button></div>
+</dialog>
+<script src="lighting-navigation.js"></script><script src="lighting-tile-runtime.js"></script><script src="lighting-runtime.js"></script><script src="lighting-tiles.js"></script><script src="lighting-editor.js"></script>
+</body></html>

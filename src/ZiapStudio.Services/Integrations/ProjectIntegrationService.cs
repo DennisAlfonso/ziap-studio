@@ -93,7 +93,42 @@ public sealed class ProjectIntegrationService
                 result[databaseIndex] = database with { Children = children };
             }
         }
-        var pluginDocuments = documents.Except(storyDocuments).Except(skillDocuments).ToArray();
+        var lightingDocuments = documents.Where(document => document.ResourceId.Scheme == "lighting").ToArray();
+        if (lightingDocuments.Length > 0)
+        {
+            ProjectExplorerNode AddLighting(ProjectExplorerNode node) => node with
+            {
+                Children = node.Name.Equals("Mappe", StringComparison.OrdinalIgnoreCase)
+                    ? lightingDocuments.Select(document => new ProjectExplorerNode
+                    {
+                        Name = document.DisplayName, Kind = ProjectExplorerNodeKind.Integration,
+                        Path = document.SourcePath ?? project.Path, Document = document
+                    }).Concat(node.Children).ToArray()
+                    : node.Children.Select(AddLighting).ToArray()
+            };
+            result = result.Select(AddLighting).ToList();
+        }
+        var prismaticDocuments = documents.Where(d => d.ResourceId.Scheme == "prismatic").ToArray();
+        var prismaticDatabase = result.FindIndex(n => n.Name.Equals("Database", StringComparison.OrdinalIgnoreCase));
+        if (prismaticDatabase >= 0 && prismaticDocuments.Length > 0)
+        {
+            var database = result[prismaticDatabase]; var children = database.Children.ToList();
+            var index = children.FindIndex(n => n.Document?.ResourceId.AbsoluteUri == "rpgmaker://database/items");
+            children.InsertRange(index < 0 ? children.Count : index + 1, prismaticDocuments.Select(d => new ProjectExplorerNode
+            { Name = d.DisplayName, Kind = ProjectExplorerNodeKind.Integration, Path = d.SourcePath ?? project.Path, Document = d }));
+            result[prismaticDatabase] = database with { Children = children };
+        }
+        var dropDocuments = documents.Where(d => d.ResourceId.Scheme == "fhddrops").ToArray();
+        var dropDatabase = result.FindIndex(n => n.Name.Equals("Database", StringComparison.OrdinalIgnoreCase));
+        if (dropDatabase >= 0 && dropDocuments.Length > 0)
+        {
+            var database = result[dropDatabase]; var children = database.Children.ToList();
+            var index = children.FindIndex(n => n.Document?.ResourceId.AbsoluteUri == "rpgmaker://database/items");
+            children.InsertRange(index < 0 ? children.Count : index + 1, dropDocuments.Select(d => new ProjectExplorerNode
+            { Name = d.DisplayName, Kind = ProjectExplorerNodeKind.Integration, Path = d.SourcePath ?? project.Path, Document = d }));
+            result[dropDatabase] = database with { Children = children };
+        }
+        var pluginDocuments = documents.Except(storyDocuments).Except(skillDocuments).Except(lightingDocuments).Except(prismaticDocuments).Except(dropDocuments).ToArray();
         if (pluginDocuments.Length == 0)
         {
             return result;
@@ -130,9 +165,10 @@ public sealed class ProjectIntegrationService
         else
         {
             var pluginNode = systemChildren[pluginIndex];
+            // Gli strumenti Fusion vanno in cima: in fondo a un centinaio di plugin nessuno li trova.
             systemChildren[pluginIndex] = pluginNode with
             {
-                Children = pluginNode.Children.Concat(integrationNodes).ToArray(),
+                Children = integrationNodes.Concat(pluginNode.Children).ToArray(),
             };
         }
 

@@ -24,6 +24,8 @@ using ZiapStudio.Services.Integration.Remote;
 using ZiapStudio.Services.Providers;
 using ZiapStudio.Services.Integrations;
 using ZiapStudio.Services.ProjectSafety;
+using ZiapStudio.Services.Lighting;
+using ZiapStudio.Services.Git;
 
 namespace ZiapStudio;
 
@@ -44,6 +46,8 @@ public partial class App : Application
             "Zenkaiverse",
             "ZIAP Studio");
         var settingsPath = Path.Combine(settingsDirectory, "settings.json");
+        var bossBarPresets = new FusionBossBarPresetService(Path.Combine(settingsDirectory, "boss-bars.json"));
+        await bossBarPresets.LoadAsync();
         var layoutSettingsService = new StudioLayoutSettingsService(
             fileSystem,
             Path.Combine(settingsDirectory, "layout.json"));
@@ -54,6 +58,8 @@ public partial class App : Application
             fileSystem,
             projectWriteCoordinator.SelfWrites);
         var atomicJsonWriter = new AtomicJsonFileWriter(fileSystem, projectWriteCoordinator);
+        var prismaticService = new ZiapStudio.Services.Fusion.Prismatic.PrismaticConverterService(fileSystem, atomicJsonWriter);
+        var dropTablesService = new ZiapStudio.Services.Fusion.Drops.DropTablesService(fileSystem, atomicJsonWriter);
         var pluginRegistry = new RpgMakerPluginRegistryService(fileSystem);
         var fusionAudioIntegrationProvider = new FusionAudioIntegrationProvider(pluginRegistry);
         var fusionBossIntegrationProvider = new FusionBossIntegrationProvider(pluginRegistry);
@@ -69,6 +75,9 @@ public partial class App : Application
             fusionWorldIntegrationProvider,
             fusionStoryIntegrationProvider,
             fusionSkillIntegrationProvider,
+            new LightingIntegrationProvider(pluginRegistry),
+            new PrismaticConverterIntegrationProvider(fileSystem),
+            new DropTablesIntegrationProvider(fileSystem),
         ]);
         var fusionAudioCatalogService = new FusionAudioCatalogService(
             fileSystem,
@@ -96,6 +105,12 @@ public partial class App : Application
             new CompositeLocalizationTextResolver(localizationService));
         var documentResolver = new DocumentResolver(
         [
+            // Prima del provider generico: Database -> Nemici apre il workspace Nemici.
+            new FusionEnemyDocumentProvider(
+                new ZiapStudio.Services.Fusion.Enemies.FusionEnemyWorkspaceService(
+                    fileSystem,
+                    pluginRegistry,
+                    new CompositeLocalizationTextResolver(localizationService))),
             new RpgMakerDatabaseDocumentProvider(fileSystem),
             new FusionAudioDocumentProvider(fusionAudioCatalogService),
             new FusionBossDocumentProvider(fusionBossWorkspaceService),
@@ -103,6 +118,9 @@ public partial class App : Application
             new FusionWorldDocumentProvider(fusionWorldWorkspaceService),
             new FusionStoryDocumentProvider(fusionStoryWorkspaceService),
             new FusionSkillDocumentProvider(fusionSkillWorkspaceService),
+            new LightingDocumentProvider(new LightingWorkspaceService(fileSystem, pluginRegistry, atomicJsonWriter, projectWriteCoordinator)),
+            new PrismaticConverterDocumentProvider(prismaticService),
+            new DropTablesDocumentProvider(dropTablesService),
         ]);
         var assetPreviewService = new AssetPreviewService(
             new AssetResolver(new RpgMakerAssetProvider(fileSystem)),
@@ -120,7 +138,8 @@ public partial class App : Application
         var fusionBossAuthoringService = new FusionBossAuthoringService(
             externalModificationDetector,
             atomicJsonWriter,
-            snapshotService);
+            snapshotService,
+            fileSystem);
         var shellService = new WindowsShellService();
         var consoleIntegrationService = new ConsoleIntegrationService(
             new ConsoleDeepLinkBuilder(GetConsoleBaseUri()),
@@ -143,6 +162,19 @@ public partial class App : Application
                 GetFinalizeLoginSessionUri()),
             new WindowsCredentialStore(
                 "Zenkaiverse.ZiapStudio.FirebaseAuthentication.v1"));
+        var gitAccessBroker = new HttpGitAccessBroker(
+            new HttpClient { Timeout = TimeSpan.FromSeconds(30) },
+            GetConfiguredUri(
+                "ZIAP_GIT_ACCESS_URL",
+                "https://europe-west1-myzenkai-c58ee.cloudfunctions.net/ziapStudioGitAccess"),
+            authenticationService);
+        var gitPanelFactory = new GitPanelFactory(
+            new LibGit2GitRepositoryService(),
+            new LibGit2GitSyncService(gitAccessBroker),
+            gitAccessBroker,
+            new SystemRpgMakerProcessProvider(),
+            () => authenticationService.CurrentAccount,
+            GetGitDefaultRepository());
         var remoteClient = new HttpRemoteLocalizationClient(
             new HttpClient { Timeout = TimeSpan.FromSeconds(30) },
             GetRemoteLocalizationManifestUri(),
@@ -197,6 +229,8 @@ public partial class App : Application
             new FusionWorldPreflightProvider(
                 fusionWorldWorkspaceService,
                 fusionWorldIntegrationProvider),
+            new ZiapStudio.Services.Fusion.Prismatic.PrismaticConverterPreflightProvider(fileSystem, prismaticService),
+            new ZiapStudio.Services.Fusion.Drops.DropTablesPreflightProvider(fileSystem, dropTablesService),
         ]);
         var preflightSuppressionStore = new PreflightSuppressionStore(
             fileSystem,
@@ -228,8 +262,19 @@ public partial class App : Application
             layoutSettingsService,
             layoutSettings,
             projectWriteCoordinator,
-            projectChangeMonitor);
+            projectChangeMonitor,
+            fusionSkillWorkspaceService,
+            bossBarPresets,
+            gitPanelFactory);
         _window.Activate();
+    }
+
+    private static string GetGitDefaultRepository()
+    {
+        var configured = Environment.GetEnvironmentVariable("ZIAP_GIT_DEFAULT_REPOSITORY");
+        return string.IsNullOrWhiteSpace(configured)
+            ? "DennisAlfonso/fusion-hexella-dive"
+            : configured.Trim();
     }
 
     private static Uri GetConsoleBaseUri()

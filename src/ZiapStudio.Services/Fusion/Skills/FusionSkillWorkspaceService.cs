@@ -1,10 +1,14 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ZiapStudio.Core.Documents;
+using ZiapStudio.Core.Editing;
 using ZiapStudio.Core.Fusion.Skills;
 using ZiapStudio.Core.Models;
 using ZiapStudio.Core.Notetags;
+using ZiapStudio.Services.Documents;
 using ZiapStudio.Services.Localization;
 
 namespace ZiapStudio.Services.Fusion.Skills;
@@ -18,7 +22,6 @@ public sealed partial class FusionSkillWorkspaceService
 {
     // Costanti hardcoded in ZDP_FusionCombat_AlphaABS.js.
     private const int CombustionStateId = 101;
-    private const int SpiritFlameStateId = 102;
 
     // SRD_TPUpgrade: 1 carica Hex = 10000 TP (FHD_SkillData.hexUnit).
     private const double HexUnit = 10000;
@@ -57,14 +60,24 @@ public sealed partial class FusionSkillWorkspaceService
         "tpu_cost", "tpu_cost_percent",
         "FHD_DOT_DURATION", "FHD_DOT_STAT", "FHD_DOT_RATE", "FHD_DOT_MIN", "FHD_DOT_INTERVAL", "FHD_DOT_ELEMENT",
         "FHD_SELF_STATE", "FHD_SELF_STATE_DURATION",
-        "FHD_SPIRIT_DURATION", "FHD_SPIRIT_RATE", "FHD_SPIRIT_SPLASH_RATE", "FHD_SPIRIT_RADIUS",
+        "FHD_SPIRIT_DATA", "FHD_SPIRIT_REQUIRED_STATE", "FHD_SPIRIT_DAMAGE_PERCENT", "FHD_SPIRIT_CHAIN_RADIUS",
+        "FHD_SPIRIT_STAT", "FHD_SPIRIT_SPRITE",
     };
 
     private static readonly HashSet<string> StateTagsHandled = new(StringComparer.OrdinalIgnoreCase)
     {
         "zdpstato", "zdpstatoType", "zdpstatodesc", "zdpstatodescbrief",
         "FHD_DOT", "FHD_DOT_RATE", "FHD_DOT_MIN", "FHD_DOT_INTERVAL", "FHD_DOT_STAT", "FHD_DOT_ELEMENT",
-        "FHD_SPIRIT_MARK", "FHD_CRITICAL_DAMAGE_RATE", "FHD_HP_DRAIN_RATE", "FHD_HP_DRAIN_INTERVAL",
+        "FHD_SPIRIT_MARK", "FHD_SPIRIT_REQUIRED_STATE", "FHD_SPIRIT_DAMAGE_PERCENT", "FHD_SPIRIT_CHAIN_RADIUS",
+        "FHD_SPIRIT_STAT", "FHD_SPIRIT_SPRITE", "FHD_CRITICAL_DAMAGE_RATE",
+        "FHD_HP_DRAIN_RATE", "FHD_HP_DRAIN_INTERVAL", "FHD_MP_DRAIN_RATE", "FHD_MP_DRAIN_INTERVAL",
+        "FHD_HP_CONVERSION_RATE", "FHD_MP_CONVERSION_RATE", "FHD_RESOURCE_CONVERSION",
+    };
+
+    // Sistema Spirito precedente: ZDP_FusionCombat_AlphaABS non li legge più.
+    private static readonly HashSet<string> ObsoleteSkillTags = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "FHD_SPIRIT_DURATION", "FHD_SPIRIT_RATE", "FHD_SPIRIT_SPLASH_RATE", "FHD_SPIRIT_RADIUS",
     };
 
     // Notetag VisuMZ_1_SkillsStatesCore validi solo sugli stati.
@@ -93,17 +106,88 @@ public sealed partial class FusionSkillWorkspaceService
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(descriptor);
 
+        var dataPath = Path.Combine(project.Path, "data");
+        var skillsPath = Path.Combine(dataPath, "Skills.json");
+        var skillsBytes = await _fileSystem.ReadAllBytesAsync(skillsPath, cancellationToken);
+        var skillsRoot = JsonNode.Parse(skillsBytes) ?? throw new JsonException("Skills.json è vuoto.");
+        if (skillsRoot is not JsonArray)
+        {
+            throw new JsonException("Skills.json non contiene un database RPG Maker ad elenco.");
+        }
+
+        async Task<string?> ReadAsync(string fileName)
+        {
+            var path = Path.Combine(dataPath, fileName);
+            return _fileSystem.FileExists(path)
+                ? await _fileSystem.ReadAllTextAsync(path, cancellationToken)
+                : null;
+        }
+
+        var sources = new FusionSkillDataSources
+        {
+            States = await ReadAsync("States.json"),
+            Classes = await ReadAsync("Classes.json"),
+            System = await ReadAsync("System.json"),
+            Weapons = await ReadAsync("Weapons.json"),
+            Enemies = await ReadAsync("Enemies.json"),
+            Items = await ReadAsync("Items.json"),
+        };
+        var database = new RpgMakerDatabaseDocument
+        {
+            Descriptor = new DocumentDescriptor
+            {
+                Id = new DocumentId($"{project.Id}:integration:fusion-skills:database"),
+                DisplayName = "Abilità",
+                Kind = DocumentKind.RpgMakerDatabase,
+                ResourceId = new Uri("rpgmaker://database/skills"),
+                SourcePath = skillsPath,
+            },
+            SourcePath = skillsPath,
+            Definition = RpgMakerDatabaseDefinitions.Get("skills", "Abilità"),
+            SourceRoot = skillsRoot,
+            SourceSnapshot = new DocumentSourceSnapshot
+            {
+                SourcePath = skillsPath,
+                LoadedAtUtc = DateTimeOffset.UtcNow,
+                LastWriteTimeUtc = _fileSystem.GetLastWriteTimeUtc(skillsPath),
+                Length = skillsBytes.LongLength,
+                ContentHash = Convert.ToHexString(SHA256.HashData(skillsBytes)),
+            },
+        };
+        return await BuildAsync(project, descriptor, database, sources, skillsRoot, cancellationToken);
+    }
+
+    /// <summary>Ricostruisce l'inventario dallo stato corrente di una sessione di editing.</summary>
+    public Task<FusionSkillWorkspaceDocument> RebuildAsync(
+        ZiapProject project,
+        FusionSkillWorkspaceDocument previous,
+        JsonNode workingSkills,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(previous);
+        ArgumentNullException.ThrowIfNull(workingSkills);
+        return BuildAsync(project, previous.Descriptor, previous.SkillsDatabase, previous.Sources, workingSkills, cancellationToken);
+    }
+
+    private async Task<FusionSkillWorkspaceDocument> BuildAsync(
+        ZiapProject project,
+        DocumentDescriptor descriptor,
+        RpgMakerDatabaseDocument database,
+        FusionSkillDataSources sources,
+        JsonNode skillsRoot,
+        CancellationToken cancellationToken)
+    {
         var context = new LoadContext(project.Path, _textResolver, cancellationToken);
         var diagnostics = new List<FusionSkillDiagnostic>();
-        var dataPath = Path.Combine(project.Path, "data");
 
-        using var skillsJson = await ReadRequiredAsync(Path.Combine(dataPath, "Skills.json"), cancellationToken);
-        using var statesJson = await ReadOptionalAsync(Path.Combine(dataPath, "States.json"), diagnostics, cancellationToken);
-        using var classesJson = await ReadOptionalAsync(Path.Combine(dataPath, "Classes.json"), diagnostics, cancellationToken);
-        using var systemJson = await ReadOptionalAsync(Path.Combine(dataPath, "System.json"), diagnostics, cancellationToken);
-        using var weaponsJson = await ReadOptionalAsync(Path.Combine(dataPath, "Weapons.json"), diagnostics, cancellationToken);
-        using var enemiesJson = await ReadOptionalAsync(Path.Combine(dataPath, "Enemies.json"), diagnostics, cancellationToken);
-        using var itemsJson = await ReadOptionalAsync(Path.Combine(dataPath, "Items.json"), diagnostics, cancellationToken);
+        using var skillsJson = JsonDocument.Parse(skillsRoot.ToJsonString());
+        using var statesJson = ParseOptional(sources.States, "States.json", diagnostics);
+        using var classesJson = ParseOptional(sources.Classes, "Classes.json", diagnostics);
+        using var systemJson = ParseOptional(sources.System, "System.json", diagnostics);
+        using var weaponsJson = ParseOptional(sources.Weapons, "Weapons.json", diagnostics);
+        using var enemiesJson = ParseOptional(sources.Enemies, "Enemies.json", diagnostics);
+        using var itemsJson = ParseOptional(sources.Items, "Items.json", diagnostics);
 
         var terms = await LoadTermsAsync(systemJson, context);
         var classes = await LoadNamedRecordsAsync(classesJson, context);
@@ -208,6 +292,9 @@ public sealed partial class FusionSkillWorkspaceService
             Descriptor = descriptor,
             ProjectPath = project.Path,
             Skills = skills,
+            SkillsDatabase = database,
+            Sources = sources,
+            Lookups = terms.BuildLookups(classes),
             Classes = classSummaries,
             Diagnostics = diagnostics
                 .OrderByDescending(diagnostic => diagnostic.Severity)
@@ -326,12 +413,52 @@ public sealed partial class FusionSkillWorkspaceService
                 "Utilizzatore");
         }
 
-        if (notes.Inline.Keys.Any(key => key.StartsWith("FHD_SPIRIT_", StringComparison.OrdinalIgnoreCase)))
+        var spiritStateId = ParseInt(notes.Tag("FHD_SPIRIT_DATA"));
+        if (spiritStateId > 0)
         {
+            var requiredOverride = ParseInt(notes.Tag("FHD_SPIRIT_REQUIRED_STATE"));
             await AddStateLinkAsync(
-                SpiritFlameStateId,
-                $"FHD_SPIRIT_* · solo se il bersaglio è già nello stato #{CombustionStateId}",
+                spiritStateId,
+                requiredOverride > 0
+                    ? $"FHD_SPIRIT_DATA · solo se il bersaglio ha già lo stato #{requiredOverride}"
+                    : "FHD_SPIRIT_DATA · solo se il bersaglio ha già lo stato richiesto dal marchio",
                 "Bersaglio");
+            var spiritState = stateLinks[^1].State;
+            if (spiritState is not null && !terms.StateNotes[spiritStateId].Has("FHD_SPIRIT_MARK"))
+            {
+                diagnostics.Add(new FusionSkillDiagnostic
+                {
+                    Code = "spirit.not-a-mark",
+                    Severity = FusionSkillDiagnosticSeverity.Error,
+                    SkillId = id,
+                    StateId = spiritStateId,
+                    Message = $"{name}: lo stato #{spiritStateId} \"{spiritState.Name}\" non ha <FHD_SPIRIT_MARK>, quindi il marchio non viene applicato.",
+                });
+            }
+        }
+
+        foreach (var tag in notes.Inline.Keys.Where(ObsoleteSkillTags.Contains))
+        {
+            diagnostics.Add(new FusionSkillDiagnostic
+            {
+                Code = "skill.obsolete-tag",
+                Severity = FusionSkillDiagnosticSeverity.Warning,
+                SkillId = id,
+                Message = $"{name} usa <{tag}>, che FusionCombat non legge più.",
+                Details = "Il marchio si configura con <FHD_SPIRIT_DATA> e i tag FHD_SPIRIT_* dello stato.",
+            });
+        }
+
+        foreach (var key in notes.Abs.Select(pair => pair.Key).Where(key => key.Any(character => character is '<' or '>' || char.IsWhiteSpace(character))))
+        {
+            diagnostics.Add(new FusionSkillDiagnostic
+            {
+                Code = "abs.invalid-line",
+                Severity = FusionSkillDiagnosticSeverity.Warning,
+                SkillId = id,
+                Message = $"{name}: la riga \"{key}:…\" nel blocco <ABS> non è una chiave valida.",
+                Details = "Alpha ABS legge righe chiave:valore senza < >.",
+            });
         }
 
         foreach (var link in stateLinks.Where(link => !link.Exists))
@@ -740,11 +867,15 @@ public sealed partial class FusionSkillWorkspaceService
             ("FHD_SELF_STATE_DURATION", "Durata", raw => $"{raw} s"));
         AddGroup(
             "Spirito della Fiamma",
-            $"ZDP_FusionCombat_AlphaABS · marchio #{SpiritFlameStateId}",
-            ("FHD_SPIRIT_DURATION", "Durata marchio", raw => $"{raw} s"),
-            ("FHD_SPIRIT_RATE", "Danno ad area aggiuntivo", raw => ParseDouble(raw) is { } rate ? $"{rate * 100:0.##}% Maestria Hex" : raw),
-            ("FHD_SPIRIT_SPLASH_RATE", "Danno esplosione", raw => ParseDouble(raw) is { } rate ? $"{rate * 100:0.##}% Maestria Hex" : raw),
-            ("FHD_SPIRIT_RADIUS", "Raggio propagazione", raw => $"{raw} tile"));
+            "ZDP_FusionCombat_AlphaABS · override dei valori del marchio",
+            ("FHD_SPIRIT_DATA", "Stato marchio", raw => ParseInt(raw) is > 0 and var stateId
+                ? $"#{stateId} · {stateLinks.FirstOrDefault(link => link.StateId == stateId)?.State?.Name ?? "mancante"}"
+                : raw),
+            ("FHD_SPIRIT_REQUIRED_STATE", "Stato richiesto", raw => $"#{raw}"),
+            ("FHD_SPIRIT_DAMAGE_PERCENT", "Danno esplosione", raw => $"{raw}%"),
+            ("FHD_SPIRIT_CHAIN_RADIUS", "Raggio catena", raw => $"{raw} tile"),
+            ("FHD_SPIRIT_STAT", "Statistica", raw => StatText(raw.Trim().ToUpperInvariant())),
+            ("FHD_SPIRIT_SPRITE", "Sprite", null));
 
         var others = notes.Inline
             .Where(tag => !SkillTagsHandled.Contains(tag.Key))
@@ -845,10 +976,23 @@ public sealed partial class FusionSkillWorkspaceService
         AddGroup(
             "Effetti runtime",
             "ZDP_FusionCombat_AlphaABS",
-            ("FHD_SPIRIT_MARK", "Marchio Spirito della Fiamma", _ => "Sì"),
             ("FHD_CRITICAL_DAMAGE_RATE", "Danno critico", raw => ParseDouble(raw) is { } rate ? $"+{rate * 100:0.##}%" : raw),
             ("FHD_HP_DRAIN_RATE", "Perdita PS", raw => ParseDouble(raw) is { } rate ? $"{rate * 100:0.##}% PS" : raw),
-            ("FHD_HP_DRAIN_INTERVAL", "Intervallo perdita PS", raw => $"{raw} s"));
+            ("FHD_HP_DRAIN_INTERVAL", "Intervallo perdita PS", raw => $"{raw} s"),
+            ("FHD_MP_DRAIN_RATE", "Perdita PT", raw => ParseDouble(raw) is { } rate ? $"{rate * 100:0.##}% PT" : raw),
+            ("FHD_MP_DRAIN_INTERVAL", "Intervallo perdita PT", raw => $"{raw} s"),
+            ("FHD_RESOURCE_CONVERSION", "Converte le risorse perse", raw => raw.Trim() is "1" or "true" ? "Sì" : "No"),
+            ("FHD_HP_CONVERSION_RATE", "Conversione PS persi", raw => ParseDouble(raw) is { } rate ? $"{rate * 100:0.##}%" : raw),
+            ("FHD_MP_CONVERSION_RATE", "Conversione PT persi", raw => ParseDouble(raw) is { } rate ? $"{rate * 100:0.##}%" : raw));
+        AddGroup(
+            "Marchio Spirito",
+            "Valori usati quando una skill lo indica con <FHD_SPIRIT_DATA>",
+            ("FHD_SPIRIT_MARK", "Marchio", _ => "Sì"),
+            ("FHD_SPIRIT_REQUIRED_STATE", "Stato richiesto", raw => $"#{raw}"),
+            ("FHD_SPIRIT_DAMAGE_PERCENT", "Danno esplosione", raw => $"{raw}% della statistica"),
+            ("FHD_SPIRIT_CHAIN_RADIUS", "Raggio catena", raw => $"{raw} tile"),
+            ("FHD_SPIRIT_STAT", "Statistica", raw => StatText(raw.Trim().ToUpperInvariant())),
+            ("FHD_SPIRIT_SPRITE", "Sprite", null));
         if (notes.Abs.Count > 0)
         {
             groups.Add(new FusionSkillFieldGroup
@@ -1428,31 +1572,24 @@ public sealed partial class FusionSkillWorkspaceService
             parameters.Length >= 8 ? parameters : FallbackParamNames);
     }
 
-    private async Task<JsonDocument> ReadRequiredAsync(string path, CancellationToken cancellationToken)
+    private static JsonDocument? ParseOptional(
+        string? json,
+        string fileName,
+        List<FusionSkillDiagnostic> diagnostics)
     {
-        var json = await _fileSystem.ReadAllTextAsync(path, cancellationToken);
-        return JsonDocument.Parse(json);
-    }
-
-    private async Task<JsonDocument?> ReadOptionalAsync(
-        string path,
-        List<FusionSkillDiagnostic> diagnostics,
-        CancellationToken cancellationToken)
-    {
-        if (!_fileSystem.FileExists(path))
+        if (json is null)
         {
             diagnostics.Add(new FusionSkillDiagnostic
             {
                 Code = "data.missing",
                 Severity = FusionSkillDiagnosticSeverity.Warning,
-                Message = $"{Path.GetFileName(path)} non trovato: i riferimenti relativi non sono risolti.",
-                Details = path,
+                Message = $"{fileName} non trovato: i riferimenti relativi non sono risolti.",
             });
             return null;
         }
         try
         {
-            return JsonDocument.Parse(await _fileSystem.ReadAllTextAsync(path, cancellationToken));
+            return JsonDocument.Parse(json);
         }
         catch (JsonException exception)
         {
@@ -1460,7 +1597,7 @@ public sealed partial class FusionSkillWorkspaceService
             {
                 Code = "data.invalid",
                 Severity = FusionSkillDiagnosticSeverity.Error,
-                Message = $"{Path.GetFileName(path)} non è un JSON valido.",
+                Message = $"{fileName} non è un JSON valido.",
                 Details = exception.Message,
             });
             return null;
@@ -1564,6 +1701,31 @@ public sealed partial class FusionSkillWorkspaceService
         public string Element(int id) => Lookup(elements, id, $"Elemento {id}");
 
         public string WeaponType(int id) => Lookup(weaponTypes, id, $"Tipo arma {id}");
+
+        public FusionSkillLookups BuildLookups(IReadOnlyDictionary<int, string> classes) => new()
+        {
+            SkillTypes = Options(skillTypes, "Nessuno"),
+            Elements =
+            [
+                new FusionSkillOption("-1", "-1 · Attacco normale"),
+                .. Options(elements, "Nessuno"),
+            ],
+            WeaponTypes = Options(weaponTypes, "Nessuno"),
+            Classes =
+            [
+                new FusionSkillOption(string.Empty, "— assente"),
+                .. classes.OrderBy(pair => pair.Key).Select(pair => new FusionSkillOption(
+                    pair.Key.ToString(CultureInfo.InvariantCulture),
+                    $"{pair.Key} · {pair.Value}")),
+            ],
+        };
+
+        private static IReadOnlyList<FusionSkillOption> Options(string[] values, string zeroLabel) =>
+            Enumerable.Range(0, Math.Max(values.Length, 1))
+                .Select(index => new FusionSkillOption(
+                    index.ToString(CultureInfo.InvariantCulture),
+                    $"{index} · {(index == 0 ? zeroLabel : Lookup(values, index, $"#{index}"))}"))
+                .ToArray();
 
         public string Param(int id) => Lookup(parameters, id, id < FallbackParamNames.Length ? FallbackParamNames[id] : $"Parametro {id}");
 

@@ -12,9 +12,9 @@ namespace ZiapStudio.Views;
 
 public sealed partial class FusionExecutionGraphView : UserControl
 {
-    private const double NodeWidth = 226;
-    private const double NodeHeight = 112;
-    private const double HorizontalGap = 126;
+    private const double NodeWidth = 252;
+    private const double NodeHeight = 124;
+    private const double HorizontalGap = 130;
     private const double VerticalGap = 38;
     private FusionBossDocumentViewModel? _viewModel;
 
@@ -224,9 +224,9 @@ public sealed partial class FusionExecutionGraphView : UserControl
             {
                 Content = edge.Label,
                 Tag = edge,
-                Padding = new Thickness(7, 2, 7, 2),
-                FontSize = 9,
-                MinHeight = 24,
+                Padding = new Thickness(8, 2, 8, 2),
+                FontSize = 11,
+                MinHeight = 26,
                 HorizontalContentAlignment = HorizontalAlignment.Center,
             };
             label.Click += EdgeButton_Click;
@@ -295,7 +295,7 @@ public sealed partial class FusionExecutionGraphView : UserControl
         var badge = new TextBlock
         {
             Text = node.BadgeText,
-            FontSize = 9,
+            FontSize = 11,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = node.IsWarning
                 ? ResolveBrush("SystemFillColorCautionBrush", Colors.DarkOrange)
@@ -309,7 +309,7 @@ public sealed partial class FusionExecutionGraphView : UserControl
         {
             Text = node.TechnicalId,
             FontFamily = new FontFamily("Consolas"),
-            FontSize = 9,
+            FontSize = 11,
             Foreground = ResolveBrush("TextFillColorTertiaryBrush", Colors.Gray),
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -323,7 +323,7 @@ public sealed partial class FusionExecutionGraphView : UserControl
                 : node.Kind == FusionBossExecutionNodeKind.MissingReference
                     ? "definizione non trovata"
                     : "evento del ciclo di vita",
-            FontSize = 9,
+            FontSize = 11,
             Foreground = ResolveBrush("TextFillColorSecondaryBrush", Colors.Gray),
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -333,7 +333,7 @@ public sealed partial class FusionExecutionGraphView : UserControl
         var reason = new TextBlock
         {
             Text = node.StartReason,
-            FontSize = 10,
+            FontSize = 11,
             Foreground = ResolveBrush("TextFillColorSecondaryBrush", Colors.Gray),
             TextWrapping = TextWrapping.Wrap,
             MaxLines = 2,

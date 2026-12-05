@@ -94,13 +94,21 @@ public sealed class ProjectChangeMonitor : IDisposable
         try
         {
             var normalized = ProjectPathSafety.NormalizeContainedPath(_projectRoot, path);
+            // Creare o sostituire un file cambia anche i metadata della cartella padre.
+            // Le notifiche dei file sono già monitorate e confrontate per hash; quelle
+            // della cartella non rappresentano una seconda modifica della sorgente.
+            if (kind is ProjectChangeKind.Changed or ProjectChangeKind.Created &&
+                _fileSystem.DirectoryExists(normalized))
+            {
+                return;
+            }
             var oldNormalized = oldPath is null ? null : ProjectPathSafety.NormalizeContainedPath(_projectRoot, oldPath);
             var change = new ProjectFileChange(kind, normalized, oldNormalized);
             // Coalescing is semantic, not a timing exemption: each distinct
             // final path/kind is processed once during the next UI flush.
             _pending[$"{kind}|{normalized}|{oldNormalized}"] = change;
         }
-        catch (ProjectWriteException)
+        catch (Exception exception) when (exception is ProjectWriteException or IOException or UnauthorizedAccessException or ArgumentException)
         {
             // A watcher can report a path already gone or outside a just-closed
             // root. It must never make a target path trusted.
@@ -116,10 +124,20 @@ public sealed class ProjectChangeMonitor : IDisposable
             cancellationToken.ThrowIfCancellationRequested();
             var change = pair.Value;
             string? hash = null;
-            if (change.Kind != ProjectChangeKind.Deleted && _fileSystem.FileExists(change.Path))
+            // Un replace atomico può emettere Deleted + Created/Renamed sullo stesso
+            // percorso. Conta il contenuto finale anche per l'evento Deleted.
+            try
             {
-                hash = Convert.ToHexString(SHA256.HashData(
-                    await _fileSystem.ReadAllBytesAsync(change.Path, cancellationToken)));
+                if (_fileSystem.FileExists(change.Path))
+                {
+                    hash = Convert.ToHexString(SHA256.HashData(
+                        await _fileSystem.ReadAllBytesAsync(change.Path, cancellationToken)));
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Files can disappear, be replaced or be locked between Exists
+                // and Read. Still invalidate as external; never authorize a write.
             }
 
             var origin = hash is not null && _selfWrites.IsSelfWrite(change.Path, hash)
@@ -131,8 +149,12 @@ public sealed class ProjectChangeMonitor : IDisposable
 
     private static bool IsIgnored(string path)
     {
-        var normalized = path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+        // Il watcher segnala anche la creazione della cartella di lock stessa,
+        // senza separatore finale: è una scrittura interna tanto quanto i suoi file.
+        var normalized = path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar)
+            .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         return normalized.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase) ||
+            normalized.Contains($"{Path.DirectorySeparatorChar}.tmp{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase) ||
             normalized.Contains($"{Path.DirectorySeparatorChar}node_modules{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase) ||
             normalized.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase) ||
             normalized.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase) ||

@@ -6,6 +6,8 @@ using ZiapStudio.Core.Models;
 using ZiapStudio.Core.Fusion.Weapons;
 using ZiapStudio.Dialogs;
 using ZiapStudio.Services;
+using ZiapStudio.Core.Git;
+using ZiapStudio.Services.Git;
 using ZiapStudio.ViewModels;
 using ZiapStudio.Views;
 
@@ -30,13 +32,17 @@ public sealed partial class MainPage : Page
         Interval = TimeSpan.FromSeconds(1),
     };
 
+    private readonly GitPanelFactory _gitPanelFactory;
+
     public MainPageViewModel ViewModel { get; }
 
     public MainPage(
         MainPageViewModel viewModel,
-        StudioLayoutSettings layoutSettings)
+        StudioLayoutSettings layoutSettings,
+        GitPanelFactory gitPanelFactory)
     {
         ViewModel = viewModel;
+        _gitPanelFactory = gitPanelFactory;
         _layoutSettings = layoutSettings;
         _explorerWidth = layoutSettings.ExplorerWidth;
         _databaseListWidth = layoutSettings.DatabaseListWidth;
@@ -109,6 +115,8 @@ public sealed partial class MainPage : Page
 
     private void DatabaseDocument_Loaded(object sender, RoutedEventArgs e) =>
         DatabaseListColumn.Width = new GridLength(_databaseListWidth);
+
+    private async void OpenSynthChestTable_Click(object sender, RoutedEventArgs e) => await ViewModel.OpenSelectedSynthChestTableAsync();
 
     private async void CreateWeapon_Click(object sender, RoutedEventArgs e)
     {
@@ -294,8 +302,79 @@ public sealed partial class MainPage : Page
     private async void SignIn_Click(object sender, RoutedEventArgs e) =>
         await ViewModel.SignInAsync();
 
-    private async void SignOut_Click(object sender, RoutedEventArgs e) =>
+    private async void SignOut_Click(object sender, RoutedEventArgs e)
+    {
         await ViewModel.SignOutAsync();
+        if (!ViewModel.IsAuthenticated)
+        {
+            _gitPanelFactory.ClearAccess();
+        }
+    }
+
+    private async void CloneProject_Click(object sender, RoutedEventArgs e)
+    {
+        var parent = await ViewModel.PickFolderAsync("Scarica qui");
+        if (parent is null)
+        {
+            return;
+        }
+
+        var model = new GitCloneProgressModel();
+        using var cancellation = new CancellationTokenSource();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var progress = new Progress<GitTransferProgress>(update => model.Apply(update, clock.Elapsed));
+        var progressDialog = new GitCloneProgressDialog(model, parent, cancellation) { XamlRoot = XamlRoot };
+        _ = progressDialog.ShowAsync();
+        string? clonedPath = null;
+        string? error = null;
+        try
+        {
+            clonedPath = await _gitPanelFactory.CloneDefaultRepositoryAsync(parent, progress, cancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Annullato dall'utente: la cartella parziale è già stata rimossa.
+        }
+        catch (Exception exception) when (exception is GitOperationException or GitAccessDeniedException)
+        {
+            error = exception.Message;
+        }
+        finally
+        {
+            progressDialog.Hide();
+        }
+
+        if (error is not null)
+        {
+            await new ContentDialog
+            {
+                Title = "Download non riuscito",
+                Content = new TextBlock { Text = error, TextWrapping = TextWrapping.Wrap },
+                CloseButtonText = "Chiudi",
+                XamlRoot = XamlRoot,
+            }.ShowAsync();
+            return;
+        }
+
+        if (clonedPath is not null)
+        {
+            await ViewModel.OpenProjectAtPathAsync(clonedPath);
+        }
+    }
+
+    private async void GitPanel_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(ViewModel.ProjectPath))
+        {
+            return;
+        }
+
+        var dialog = new GitPanelDialog(_gitPanelFactory.Create(ViewModel.ProjectPath))
+        {
+            XamlRoot = XamlRoot,
+        };
+        await dialog.ShowAsync();
+    }
 
     private async void RecentProjectsList_ItemClick(object sender, ItemClickEventArgs e)
     {

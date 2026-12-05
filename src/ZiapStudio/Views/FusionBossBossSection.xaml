@@ -1,0 +1,713 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="ZiapStudio.Views.FusionBossBossSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:ZiapStudio.Views"
+    xmlns:vm="using:ZiapStudio.ViewModels">
+
+    <UserControl.Resources>
+        <!-- Un campo del form: etichetta, valore, spiegazione e, se serve, avviso ed errore. -->
+        <DataTemplate x:Key="FieldTemplate" x:DataType="vm:FusionBossFieldViewModel">
+            <StackPanel Spacing="4">
+                <Grid ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="{x:Bind Label}" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                            Text="{x:Bind Code}"
+                            Visibility="{x:Bind HasCode}"
+                            FontSize="12" />
+                        <Ellipse
+                            Width="7"
+                            Height="7"
+                            VerticalAlignment="Center"
+                            Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                            ToolTipService.ToolTip="Diverso dal valore salvato nel progetto"
+                            Visibility="{x:Bind IsModified, Mode=OneWay}" />
+                    </StackPanel>
+                    <Button
+                        Grid.Column="1"
+                        Padding="6,2"
+                        AutomationProperties.Name="Ripristina il valore salvato"
+                        Click="FieldReset_Click"
+                        Style="{StaticResource ZSubtleButtonStyle}"
+                        ToolTipService.ToolTip="Ripristina il valore salvato nel progetto"
+                        Visibility="{x:Bind IsModified, Mode=OneWay}">
+                        <FontIcon FontSize="12" Glyph="&#xE7A7;" />
+                    </Button>
+                </Grid>
+
+                <!-- Un solo editor per valore: anche una TextBox nascosta a riga singola
+                     tronca le note al primo a capo e le riscrive tramite il binding TwoWay. -->
+                <Grid ColumnSpacing="8" Visibility="{x:Bind IsTextEditor}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox
+                        MinHeight="{x:Bind EditorMinHeight}"
+                        AcceptsReturn="{x:Bind IsMultiline}"
+                        AutomationProperties.Name="{x:Bind Label}"
+                        LostFocus="EditField_LostFocus"
+                        PlaceholderText="{x:Bind Placeholder}"
+                        Text="{x:Bind Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        TextChanged="EditField_TextChanged"
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource ZCaptionStyle}"
+                        Text="{x:Bind Unit}"
+                        Visibility="{x:Bind HasUnit}" />
+                </Grid>
+
+                <ComboBox
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="{x:Bind Label}"
+                    DisplayMemberPath="Label"
+                    ItemsSource="{x:Bind Choices}"
+                    SelectedItem="{x:Bind SelectedChoice, Mode=TwoWay}"
+                    Visibility="{x:Bind IsChoice}" />
+
+                <TextBlock
+                    IsTextSelectionEnabled="True"
+                    Text="{x:Bind Text, Mode=OneWay}"
+                    Visibility="{x:Bind IsReadOnlyValue}" />
+
+                <TextBlock
+                    Style="{StaticResource ZCaptionStyle}"
+                    Text="{x:Bind Hint}"
+                    Visibility="{x:Bind HasHint}" />
+                <Grid ColumnSpacing="6" Visibility="{x:Bind HasNote, Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon
+                        Margin="0,2,0,0"
+                        VerticalAlignment="Top"
+                        FontSize="12"
+                        Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                        Glyph="&#xE946;" />
+                    <TextBlock
+                        Grid.Column="1"
+                        Style="{StaticResource ZCaptionStyle}"
+                        Text="{x:Bind Note, Mode=OneWay}" />
+                </Grid>
+                <TextBlock
+                    FontSize="12"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                    Text="{x:Bind Error, Mode=OneWay}"
+                    TextWrapping="Wrap"
+                    Visibility="{x:Bind HasError, Mode=OneWay}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Una barra di vita (o lo scudo): anteprima del gradiente e i due colori. -->
+        <DataTemplate x:Key="BarTemplate" x:DataType="vm:FusionBossBarViewModel">
+            <Grid ColumnSpacing="14" RowSpacing="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="140" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                    <TextBlock FontWeight="SemiBold" Text="{x:Bind Title}" />
+                    <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind Subtitle}" />
+                </StackPanel>
+                <ComboBox
+                    Grid.Column="1"
+                    Grid.ColumnSpan="2"
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Configurazione della barra"
+                    DisplayMemberPath="Name"
+                    ItemsSource="{x:Bind PresetChoices, Mode=OneWay}"
+                    SelectedItem="{x:Bind SelectedPreset, Mode=TwoWay}" />
+                <Border
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    Height="18"
+                    VerticalAlignment="Center"
+                    Background="{x:Bind ui:FusionBossUi.Gradient(Color1, Color2), Mode=OneWay}"
+                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="9" />
+                <StackPanel
+                    Grid.Row="1"
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <Button
+                        Width="34"
+                        Height="30"
+                        Padding="0"
+                        AutomationProperties.Name="Scegli il primo colore"
+                        Background="{x:Bind ui:FusionBossUi.Brush(Color1), Mode=OneWay}"
+                        Click="Swatch_Click"
+                        Tag="1"
+                        ToolTipService.ToolTip="Scegli il colore di partenza" />
+                    <TextBox
+                        Width="92"
+                        AutomationProperties.Name="Primo colore in esadecimale"
+                        LostFocus="EditField_LostFocus"
+                        MaxLength="7"
+                        Text="{x:Bind Color1Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        TextChanged="EditField_TextChanged" />
+                    <FontIcon FontSize="12" Glyph="&#xE76C;" />
+                    <Button
+                        Width="34"
+                        Height="30"
+                        Padding="0"
+                        AutomationProperties.Name="Scegli il secondo colore"
+                        Background="{x:Bind ui:FusionBossUi.Brush(Color2), Mode=OneWay}"
+                        Click="Swatch_Click"
+                        Tag="2"
+                        ToolTipService.ToolTip="Scegli il colore di arrivo" />
+                    <TextBox
+                        Width="92"
+                        AutomationProperties.Name="Secondo colore in esadecimale"
+                        LostFocus="EditField_LostFocus"
+                        MaxLength="7"
+                        Text="{x:Bind Color2Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        TextChanged="EditField_TextChanged" />
+                </StackPanel>
+                <TextBlock
+                    Grid.Row="2"
+                    Grid.Column="1"
+                    Grid.ColumnSpan="2"
+                    Style="{StaticResource ZCaptionStyle}"
+                    Text="{x:Bind PresetNote, Mode=OneWay}"
+                    Visibility="{x:Bind ui:FusionBossUi.ShowIfText(PresetNote), Mode=OneWay}" />
+                <TextBlock
+                    Grid.Row="3"
+                    Grid.Column="1"
+                    Grid.ColumnSpan="2"
+                    FontSize="12"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                    Text="{x:Bind Error, Mode=OneWay}"
+                    TextWrapping="Wrap"
+                    Visibility="{x:Bind HasError, Mode=OneWay}" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- Una ricompensa: cosa, quanti, con quale probabilità. -->
+        <DataTemplate x:Key="DropTemplate" x:DataType="vm:FusionBossDropViewModel">
+            <StackPanel Spacing="4">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Tipo di ricompensa"
+                        DisplayMemberPath="Label"
+                        ItemsSource="{x:Bind Types}"
+                        SelectedItem="{x:Bind SelectedType, Mode=TwoWay}" />
+                    <ComboBox
+                        Grid.Column="1"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Cosa viene lasciato"
+                        DisplayMemberPath="Label"
+                        ItemsSource="{x:Bind Items, Mode=OneWay}"
+                        PlaceholderText="Scegli…"
+                        SelectedItem="{x:Bind SelectedItem, Mode=TwoWay}" />
+                    <StackPanel
+                        Grid.Column="2"
+                        Orientation="Horizontal"
+                        Spacing="4">
+                        <TextBlock VerticalAlignment="Center" Style="{StaticResource ZCaptionStyle}" Text="×" />
+                        <TextBox
+                            Width="64"
+                            AutomationProperties.Name="Quantità"
+                            LostFocus="EditField_LostFocus"
+                            Text="{x:Bind QuantityText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            TextChanged="EditField_TextChanged" />
+                    </StackPanel>
+                    <StackPanel
+                        Grid.Column="3"
+                        Orientation="Horizontal"
+                        Spacing="4">
+                        <TextBox
+                            Width="72"
+                            AutomationProperties.Name="Probabilità in percentuale"
+                            LostFocus="EditField_LostFocus"
+                            Text="{x:Bind ChanceText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            TextChanged="EditField_TextChanged" />
+                        <TextBlock VerticalAlignment="Center" Style="{StaticResource ZCaptionStyle}" Text="%" />
+                    </StackPanel>
+                    <Button
+                        Grid.Column="4"
+                        AutomationProperties.Name="Togli questa ricompensa"
+                        Click="DropRemove_Click"
+                        Style="{StaticResource ZSubtleButtonStyle}"
+                        ToolTipService.ToolTip="Togli questa ricompensa">
+                        <FontIcon FontSize="14" Glyph="&#xE74D;" />
+                    </Button>
+                </Grid>
+                <TextBlock
+                    FontSize="12"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                    Text="{x:Bind Error, Mode=OneWay}"
+                    TextWrapping="Wrap"
+                    Visibility="{x:Bind HasError, Mode=OneWay}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="BonusTemplate" x:DataType="vm:FusionBossBonusViewModel">
+            <StackPanel Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock VerticalAlignment="Center" Style="{StaticResource ZCaptionStyle}" Text="Sfera n." />
+                    <TextBox
+                        Width="72"
+                        AutomationProperties.Name="Numero della sfera bonus"
+                        LostFocus="EditField_LostFocus"
+                        Text="{x:Bind IdText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        TextChanged="EditField_TextChanged" />
+                    <TextBlock VerticalAlignment="Center" Style="{StaticResource ZCaptionStyle}" Text="con probabilità" />
+                    <TextBox
+                        Width="72"
+                        AutomationProperties.Name="Probabilità in percentuale"
+                        LostFocus="EditField_LostFocus"
+                        Text="{x:Bind ChanceText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        TextChanged="EditField_TextChanged" />
+                    <TextBlock VerticalAlignment="Center" Style="{StaticResource ZCaptionStyle}" Text="%" />
+                    <Button
+                        AutomationProperties.Name="Togli questa sfera"
+                        Click="BonusRemove_Click"
+                        Style="{StaticResource ZSubtleButtonStyle}"
+                        ToolTipService.ToolTip="Togli questa sfera">
+                        <FontIcon FontSize="14" Glyph="&#xE74D;" />
+                    </Button>
+                </StackPanel>
+                <TextBlock
+                    FontSize="12"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                    Text="{x:Bind Error, Mode=OneWay}"
+                    TextWrapping="Wrap"
+                    Visibility="{x:Bind HasError, Mode=OneWay}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="TagTemplate" x:DataType="vm:FusionBossTagViewModel">
+            <Border Padding="10,2,2,2" Style="{StaticResource ZChipStyle}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock VerticalAlignment="Center" FontSize="12" Text="{x:Bind Tag}" />
+                    <Button
+                        Padding="4"
+                        AutomationProperties.Name="Togli il tag"
+                        Click="TagRemove_Click"
+                        Style="{StaticResource ZSubtleButtonStyle}"
+                        ToolTipService.ToolTip="Togli il tag">
+                        <FontIcon FontSize="10" Glyph="&#xE711;" />
+                    </Button>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="InfoTemplate" x:DataType="vm:FusionBossInfoLine">
+            <Grid ColumnSpacing="12" RowSpacing="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="200" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="{x:Bind Label}" />
+                <TextBlock
+                    Grid.Column="1"
+                    IsTextSelectionEnabled="True"
+                    Text="{x:Bind Value}"
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    Style="{StaticResource ZCaptionStyle}"
+                    Text="{x:Bind Note}"
+                    Visibility="{x:Bind HasNote}" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="EntityTemplate" x:DataType="vm:FusionBossEntityViewModel">
+            <StackPanel MinWidth="140" Padding="4,2" Spacing="1">
+                <TextBlock
+                    FontWeight="SemiBold"
+                    Text="{x:Bind Name, Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis" />
+                <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind RoleLabel}" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <ui:CenteredColumn MaxContentWidth="{StaticResource ZPageMaxWidth}">
+            <StackPanel Padding="{StaticResource ZPagePadding}" Spacing="16">
+
+                <InfoBar
+                    IsClosable="False"
+                    IsOpen="True"
+                    Message="{x:Bind ViewModel.Combat.UnavailableText}"
+                    Severity="Warning"
+                    Title="Dati del boss non disponibili"
+                    Visibility="{x:Bind ui:FusionBossUi.ShowIfNot(ViewModel.Combat.IsAvailable)}" />
+
+                <StackPanel Spacing="16" Visibility="{x:Bind ViewModel.Combat.IsAvailable}">
+
+                    <!-- Chi stai modificando -->
+                    <Border Style="{StaticResource ZCardStyle}">
+                        <StackPanel Spacing="14">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:GlyphTile
+                                    VerticalAlignment="Top"
+                                    Glyph="&#xE77B;"
+                                    TileSize="44"
+                                    Tone="Accent" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock
+                                        FontSize="20"
+                                        Style="{StaticResource ZSectionTitleStyle}"
+                                        Text="{x:Bind ViewModel.Combat.SelectedEntityTitle, Mode=OneWay}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Style="{StaticResource ZCaptionStyle}"
+                                        Text="{x:Bind ViewModel.Combat.SelectedEntitySubtitle, Mode=OneWay}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.Combat.HasSeveralEntities, Mode=OneWay}">
+                                <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Nemici di questo scontro" />
+                                <ListView
+                                    x:Name="EntityList"
+                                    IsItemClickEnabled="True"
+                                    ItemClick="Entity_ItemClick"
+                                    ItemContainerStyle="{StaticResource ZRowItemStyle}"
+                                    ItemTemplate="{StaticResource EntityTemplate}"
+                                    ItemsSource="{x:Bind ViewModel.Combat.Entities, Mode=OneWay}"
+                                    ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                    ScrollViewer.HorizontalScrollMode="Enabled"
+                                    ScrollViewer.VerticalScrollMode="Disabled"
+                                    SelectionMode="Single">
+                                    <ListView.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" Spacing="4" />
+                                        </ItemsPanelTemplate>
+                                    </ListView.ItemsPanel>
+                                </ListView>
+                            </StackPanel>
+
+                            <TextBlock
+                                Style="{StaticResource ZHintStyle}"
+                                Text="Le modifiche restano in memoria finché non salvi (Ctrl+S) e si possono annullare con Ctrl+Z. Il pallino blu accanto a un valore indica che è diverso da quello salvato."
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock
+                        Style="{StaticResource ZHintStyle}"
+                        Text="{x:Bind ViewModel.Combat.EmptyText}"
+                        Visibility="{x:Bind ui:FusionBossUi.ShowIfNot(ViewModel.Combat.HasEntities), Mode=OneWay}" />
+
+                    <StackPanel Spacing="16" Visibility="{x:Bind ViewModel.Combat.HasEntities, Mode=OneWay}">
+
+                        <!-- Barre di vita: solo per il boss -->
+                        <Border Style="{StaticResource ZCardStyle}" Visibility="{x:Bind ViewModel.Combat.IsBossSelected, Mode=OneWay}">
+                            <StackPanel Spacing="18">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:GlyphTile VerticalAlignment="Top" Glyph="&#xEB51;" TileSize="36" />
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Style="{StaticResource ZSectionTitleStyle}" Text="Barre di vita" />
+                                        <TextBlock
+                                            Style="{StaticResource ZCaptionStyle}"
+                                            Text="Come si vede la vita del boss in alto durante lo scontro." />
+                                    </StackPanel>
+                                </Grid>
+
+                                <ItemsRepeater ItemTemplate="{StaticResource FieldTemplate}" ItemsSource="{x:Bind ViewModel.Combat.BossFields, Mode=OneWay}">
+                                    <ItemsRepeater.Layout>
+                                        <StackLayout Spacing="12" />
+                                    </ItemsRepeater.Layout>
+                                </ItemsRepeater>
+                                <TextBlock
+                                    Style="{StaticResource ZCaptionStyle}"
+                                    Text="{x:Bind ViewModel.Combat.BossNameNote, Mode=OneWay}"
+                                    Visibility="{x:Bind ViewModel.Combat.HasBossNameNote, Mode=OneWay}" />
+
+                                <StackPanel Spacing="6">
+                                    <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Quante barre" />
+                                    <NumberBox
+                                        Width="160"
+                                        HorizontalAlignment="Left"
+                                        AutomationProperties.Name="Numero di barre di vita"
+                                        Minimum="1"
+                                        Maximum="99"
+                                        SmallChange="1"
+                                        LargeChange="10"
+                                        SpinButtonPlacementMode="Compact"
+                                        Value="{x:Bind ViewModel.Combat.BarCount, Mode=TwoWay}" />
+                                    <TextBlock
+                                        Style="{StaticResource ZCaptionStyle}"
+                                        Text="{x:Bind ViewModel.Combat.BarSummaryText, Mode=OneWay}" />
+                                </StackPanel>
+
+                                <Button Click="BarPresets_Click" Content="Configura le barre universali" />
+                                <TextBlock
+                                    Style="{StaticResource ZCaptionStyle}"
+                                    Text="Scegli una configurazione per ogni livello, oppure personalizza i colori. La barra 1 è l'ultima a svuotarsi; i livelli più alti si consumano prima." />
+
+                                <ItemsRepeater ItemTemplate="{StaticResource BarTemplate}" ItemsSource="{x:Bind ViewModel.Combat.Bars, Mode=OneWay}">
+                                    <ItemsRepeater.Layout>
+                                        <StackLayout Spacing="14" />
+                                    </ItemsRepeater.Layout>
+                                </ItemsRepeater>
+
+                                <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.Combat.HasShield, Mode=OneWay}">
+                                    <Border
+                                        Height="1"
+                                        Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                                    <ContentControl
+                                        HorizontalContentAlignment="Stretch"
+                                        Content="{x:Bind ViewModel.Combat.ShieldLabelField, Mode=OneWay}"
+                                        ContentTemplate="{StaticResource FieldTemplate}" />
+                                    <ContentControl
+                                        HorizontalContentAlignment="Stretch"
+                                        Content="{x:Bind ViewModel.Combat.ShieldBar, Mode=OneWay}"
+                                        ContentTemplate="{StaticResource BarTemplate}" />
+                                </StackPanel>
+
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                    Text="{x:Bind ViewModel.Combat.BarsError, Mode=OneWay}"
+                                    TextWrapping="Wrap"
+                                    Visibility="{x:Bind ViewModel.Combat.HasBarsError, Mode=OneWay}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Statistiche -->
+                        <Border Style="{StaticResource ZCardStyle}">
+                            <StackPanel Spacing="18">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:GlyphTile VerticalAlignment="Top" Glyph="&#xE9D9;" TileSize="36" />
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Style="{StaticResource ZSectionTitleStyle}" Text="Statistiche" />
+                                        <TextBlock
+                                            Style="{StaticResource ZCaptionStyle}"
+                                            Text="La forza del nemico nel database di RPG Maker (Enemies.json). I nomi sono quelli che vede il giocatore; accanto trovi la sigla tecnica." />
+                                    </StackPanel>
+                                </Grid>
+
+                                <ItemsRepeater ItemTemplate="{StaticResource FieldTemplate}" ItemsSource="{x:Bind ViewModel.Combat.StatFields, Mode=OneWay}">
+                                    <ItemsRepeater.Layout>
+                                        <UniformGridLayout
+                                            ItemsStretch="Fill"
+                                            MinColumnSpacing="20"
+                                            MinItemWidth="250"
+                                            MinRowSpacing="14" />
+                                    </ItemsRepeater.Layout>
+                                </ItemsRepeater>
+                                <ItemsRepeater ItemTemplate="{StaticResource FieldTemplate}" ItemsSource="{x:Bind ViewModel.Combat.RateFields, Mode=OneWay}">
+                                    <ItemsRepeater.Layout>
+                                        <UniformGridLayout
+                                            ItemsStretch="Fill"
+                                            MinColumnSpacing="20"
+                                            MinItemWidth="250"
+                                            MinRowSpacing="14" />
+                                    </ItemsRepeater.Layout>
+                                </ItemsRepeater>
+
+                                <TextBlock
+                                    Style="{StaticResource ZHintStyle}"
+                                    Text="{x:Bind ViewModel.Combat.NoStatsText, Mode=OneWay}"
+                                    Visibility="{x:Bind ui:FusionBossUi.ShowIfNot(ViewModel.Combat.HasStats), Mode=OneWay}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Ricompense -->
+                        <Border Style="{StaticResource ZCardStyle}">
+                            <StackPanel Spacing="18">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:GlyphTile VerticalAlignment="Top" Glyph="&#xE8D1;" TileSize="36" />
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Style="{StaticResource ZSectionTitleStyle}" Text="Ricompense" />
+                                        <TextBlock
+                                            Style="{StaticResource ZCaptionStyle}"
+                                            Text="Cosa riceve il giocatore quando sconfigge questo nemico. Oltre a queste, il gioco aggiunge le ricompense generali impostate in FusionCombat.json." />
+                                    </StackPanel>
+                                </Grid>
+
+                                <ItemsRepeater ItemTemplate="{StaticResource FieldTemplate}" ItemsSource="{x:Bind ViewModel.Combat.RewardFields, Mode=OneWay}">
+                                    <ItemsRepeater.Layout>
+                                        <UniformGridLayout
+                                            ItemsStretch="Fill"
+                                            MinColumnSpacing="20"
+                                            MinItemWidth="250"
+                                            MinRowSpacing="14" />
+                                    </ItemsRepeater.Layout>
+                                </ItemsRepeater>
+
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Oggetti che può lasciare" />
+                                    <TextBlock
+                                        Style="{StaticResource ZHintStyle}"
+                                        Text="Nessun oggetto: questo nemico non lascia nulla oltre alle ricompense generali."
+                                        Visibility="{x:Bind ViewModel.Combat.HasNoDrops, Mode=OneWay}" />
+                                    <ItemsRepeater ItemTemplate="{StaticResource DropTemplate}" ItemsSource="{x:Bind ViewModel.Combat.Drops, Mode=OneWay}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Spacing="10" />
+                                        </ItemsRepeater.Layout>
+                                    </ItemsRepeater>
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                        Text="{x:Bind ViewModel.Combat.DropsError, Mode=OneWay}"
+                                        TextWrapping="Wrap"
+                                        Visibility="{x:Bind ViewModel.Combat.HasDropsError, Mode=OneWay}" />
+                                    <Button Click="DropAdd_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon FontSize="14" Glyph="&#xE710;" />
+                                            <TextBlock Text="Aggiungi un oggetto" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Dettagli per chi lavora sui dati -->
+                        <Expander
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Header="Dettagli avanzati">
+                            <StackPanel Spacing="22" Padding="4,4,4,8">
+                                <TextBlock
+                                    Style="{StaticResource ZCaptionStyle}"
+                                    Text="Nomi interni, tag, note del database, sfere bonus, livello e musica. Servono a chi conosce i file di dati." />
+
+                                <ItemsRepeater ItemTemplate="{StaticResource FieldTemplate}" ItemsSource="{x:Bind ViewModel.Combat.AdvancedFields, Mode=OneWay}">
+                                    <ItemsRepeater.Layout>
+                                        <StackLayout Spacing="14" />
+                                    </ItemsRepeater.Layout>
+                                </ItemsRepeater>
+
+                                <StackPanel Spacing="8">
+                                    <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Tag" />
+                                    <TextBlock
+                                        Style="{StaticResource ZCaptionStyle}"
+                                        Text="Etichette che il gioco legge per riconoscere il nemico, ad esempio «boss» o «no_drop_orb» (non lascia sfere). Serve almeno un tag." />
+                                    <ScrollViewer
+                                        HorizontalScrollBarVisibility="Auto"
+                                        HorizontalScrollMode="Enabled"
+                                        VerticalScrollBarVisibility="Disabled"
+                                        VerticalScrollMode="Disabled">
+                                        <ItemsRepeater ItemTemplate="{StaticResource TagTemplate}" ItemsSource="{x:Bind ViewModel.Combat.Tags, Mode=OneWay}">
+                                            <ItemsRepeater.Layout>
+                                                <StackLayout Orientation="Horizontal" Spacing="6" />
+                                            </ItemsRepeater.Layout>
+                                        </ItemsRepeater>
+                                    </ScrollViewer>
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox
+                                            AutomationProperties.Name="Nuovo tag"
+                                            KeyDown="NewTag_KeyDown"
+                                            PlaceholderText="Scrivi un tag (anche più di uno, separati da virgola)"
+                                            Text="{x:Bind ViewModel.Combat.NewTagText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <Button Grid.Column="1" Click="TagAdd_Click" Content="Aggiungi" />
+                                    </Grid>
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                        Text="{x:Bind ViewModel.Combat.TagsError, Mode=OneWay}"
+                                        TextWrapping="Wrap"
+                                        Visibility="{x:Bind ViewModel.Combat.HasTagsError, Mode=OneWay}" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="8">
+                                    <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Sfere bonus" />
+                                    <TextBlock
+                                        Style="{StaticResource ZCaptionStyle}"
+                                        Text="Le sfere (vita, punti tecnica…) che il nemico può lasciare cadendo. Il numero è quello impostato in Alpha ABS." />
+                                    <TextBlock
+                                        Style="{StaticResource ZHintStyle}"
+                                        Text="Nessuna sfera."
+                                        Visibility="{x:Bind ViewModel.Combat.HasNoBonuses, Mode=OneWay}" />
+                                    <ItemsRepeater ItemTemplate="{StaticResource BonusTemplate}" ItemsSource="{x:Bind ViewModel.Combat.Bonuses, Mode=OneWay}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Spacing="8" />
+                                        </ItemsRepeater.Layout>
+                                    </ItemsRepeater>
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                        Text="{x:Bind ViewModel.Combat.BonusesError, Mode=OneWay}"
+                                        TextWrapping="Wrap"
+                                        Visibility="{x:Bind ViewModel.Combat.HasBonusesError, Mode=OneWay}" />
+                                    <Button HorizontalAlignment="Left" Click="BonusAdd_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon FontSize="14" Glyph="&#xE710;" />
+                                            <TextBlock Text="Aggiungi una sfera" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+
+                                <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.Combat.IsBossSelected, Mode=OneWay}">
+                                    <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Livello e musica del boss" />
+                                    <ItemsRepeater ItemTemplate="{StaticResource FieldTemplate}" ItemsSource="{x:Bind ViewModel.Combat.BossAdvancedFields, Mode=OneWay}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Spacing="14" />
+                                        </ItemsRepeater.Layout>
+                                    </ItemsRepeater>
+                                </StackPanel>
+
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Collegamenti e valori dichiarati" />
+                                    <ItemsRepeater ItemTemplate="{StaticResource InfoTemplate}" ItemsSource="{x:Bind ViewModel.Combat.InfoLines, Mode=OneWay}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Spacing="10" />
+                                        </ItemsRepeater.Layout>
+                                    </ItemsRepeater>
+                                </StackPanel>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </ui:CenteredColumn>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="ZiapStudio.Views.FusionBossChecksSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:ZiapStudio.Views"
+    xmlns:vm="using:ZiapStudio.ViewModels">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <ui:CenteredColumn MaxContentWidth="1100">
+        <StackPanel
+            Padding="{StaticResource ZPagePadding}"
+            Spacing="16">
+
+            <!-- Stato generale -->
+            <Border Style="{StaticResource ZCardStyle}">
+                <Grid ColumnSpacing="18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ui:GlyphTile
+                        VerticalAlignment="Top"
+                        Glyph="{x:Bind ViewModel.HealthGlyph, Mode=OneWay}"
+                        TileSize="56"
+                        Tone="{x:Bind ViewModel.HealthTone, Mode=OneWay}" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock
+                            FontSize="20"
+                            Style="{StaticResource ZSectionTitleStyle}"
+                            Text="{x:Bind ViewModel.HealthTitle, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind ViewModel.HealthDetail, Mode=OneWay}" />
+                        <TextBlock
+                            Margin="0,6,0,0"
+                            Style="{StaticResource ZHintStyle}"
+                            Text="Per l'analisi dell'intero progetto usa «Pre-Flight» nella barra dei comandi in alto." />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Problemi trovati -->
+            <Border Style="{StaticResource ZCardStyle}" Visibility="{x:Bind ViewModel.HasDiagnostics, Mode=OneWay}">
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource ZSectionTitleStyle}" Text="Cosa controllare" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Diagnostics, Mode=OneWay}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FusionBossDiagnosticViewModel">
+                                <Grid Padding="0,10" ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:GlyphTile
+                                        VerticalAlignment="Top"
+                                        Glyph="{x:Bind SeverityGlyph}"
+                                        TileSize="32"
+                                        Tone="{x:Bind Tone}" />
+                                    <StackPanel Grid.Column="1" Spacing="3">
+                                        <TextBlock Text="{x:Bind Message}" TextWrapping="Wrap" />
+                                        <TextBlock
+                                            Style="{StaticResource ZCaptionStyle}"
+                                            Text="{x:Bind WhereText}"
+                                            Visibility="{x:Bind HasWhere}" />
+                                        <TextBlock
+                                            Style="{StaticResource ZCaptionStyle}"
+                                            Text="{x:Bind DetailsText}"
+                                            Visibility="{x:Bind HasDetails}" />
+                                        <TextBlock Style="{StaticResource ZTechnicalTextStyle}" Text="{x:Bind CodeText}" />
+                                    </StackPanel>
+                                    <Button
+                                        Grid.Column="2"
+                                        VerticalAlignment="Top"
+                                        Click="ShowDiagnostic_Click"
+                                        Content="Mostra"
+                                        Visibility="{x:Bind CanShow}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Ultima prova in gioco -->
+            <Border Style="{StaticResource ZCardStyle}">
+                <StackPanel Spacing="14">
+                    <TextBlock Style="{StaticResource ZSectionTitleStyle}" Text="Ultima prova in gioco" />
+                    <StackPanel Spacing="3">
+                        <TextBlock FontWeight="SemiBold" Text="{x:Bind ViewModel.PlaytestReviewHeadline, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind ViewModel.PlaytestReviewDetail, Mode=OneWay}" />
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.RuntimeProblemComparisons, Mode=OneWay}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FusionRuntimeAttackComparisonViewModel">
+                                <Grid Padding="0,8" ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:GlyphTile
+                                        VerticalAlignment="Top"
+                                        Glyph="{x:Bind FriendlyStatusGlyph}"
+                                        TileSize="32"
+                                        Tone="{x:Bind Tone}" />
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock FontWeight="SemiBold" Text="{x:Bind FriendlyTitle}" />
+                                            <Border Style="{StaticResource ZChipStyle}">
+                                                <TextBlock FontSize="12" Text="{x:Bind FriendlyStatusText}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind FriendlyTimingText}" />
+                                        <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind Summary}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            Click="OpenArena_Click"
+                            Content="Guarda l'arena"
+                            Visibility="{x:Bind ViewModel.HasRuntimeTraces, Mode=OneWay}" />
+                        <Button
+                            Click="OpenRuntimeReview_Click"
+                            Content="Apri il confronto dettagliato"
+                            Visibility="{x:Bind ViewModel.HasRuntimeComparison, Mode=OneWay}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+        </ui:CenteredColumn>
+    </ScrollViewer>
+</UserControl>

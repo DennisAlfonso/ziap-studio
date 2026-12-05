@@ -1,0 +1,453 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="ZiapStudio.Views.FusionBossAdvancedSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:bosses="using:ZiapStudio.Core.Fusion.Bosses"
+    xmlns:ui="using:ZiapStudio.Views"
+    xmlns:vm="using:ZiapStudio.ViewModels">
+
+    <Grid Padding="28,12,28,24" ColumnSpacing="20">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="270" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Moduli tecnici -->
+        <Border Padding="0" Style="{StaticResource ZCardStyle}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Padding="18,16,18,10" Spacing="2">
+                    <TextBlock Style="{StaticResource ZSectionTitleStyle}" Text="Strumenti avanzati" />
+                    <TextBlock Style="{StaticResource ZCaptionStyle}" Text="Informazioni per chi lavora sui contratti JSON e sul runtime. Non servono per l'uso quotidiano." />
+                </StackPanel>
+                <ListView
+                    x:Name="ModuleList"
+                    Grid.Row="1"
+                    ItemContainerStyle="{StaticResource ZRowItemStyle}"
+                    SelectionChanged="ModuleList_SelectionChanged"
+                    SelectionMode="Single">
+                    <ListViewItem>
+                        <StackPanel Spacing="1">
+                            <TextBlock FontWeight="SemiBold" Text="Grafo di esecuzione" />
+                            <TextBlock Style="{StaticResource ZCaptionStyle}" Text="Come la fase avvia le sue sequenze" />
+                        </StackPanel>
+                    </ListViewItem>
+                    <ListViewItem>
+                        <StackPanel Spacing="1">
+                            <TextBlock FontWeight="SemiBold" Text="Dati dell'azione (JSON)" />
+                            <TextBlock Style="{StaticResource ZCaptionStyle}" Text="Modifica il contratto grezzo" />
+                        </StackPanel>
+                    </ListViewItem>
+                    <ListViewItem>
+                        <StackPanel Spacing="1">
+                            <TextBlock FontWeight="SemiBold" Text="Confronto con il gioco" />
+                            <TextBlock Style="{StaticResource ZCaptionStyle}" Text="Frame, geometria e identificativi" />
+                        </StackPanel>
+                    </ListViewItem>
+                    <ListViewItem>
+                        <StackPanel Spacing="1">
+                            <TextBlock FontWeight="SemiBold" Text="Dati e plugin" />
+                            <TextBlock Style="{StaticResource ZCaptionStyle}" Text="File Fusion, plugin e documentazione" />
+                        </StackPanel>
+                    </ListViewItem>
+                </ListView>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1">
+
+            <!-- 1. Grafo di esecuzione -->
+            <Grid RowSpacing="12" Visibility="{x:Bind ViewModel.IsExecutionGraphModuleActive, Mode=OneWay}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel Spacing="3">
+                    <TextBlock FontSize="20" Style="{StaticResource ZSectionTitleStyle}" Text="Grafo di esecuzione" />
+                    <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind ViewModel.ExecutionGraphSummaryText, Mode=OneWay}" />
+                    <TextBlock
+                        Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                        Style="{StaticResource ZCaptionStyle}"
+                        Text="{x:Bind ViewModel.ExecutionGraphWarningText, Mode=OneWay}"
+                        Visibility="{x:Bind ui:FusionBossUi.ShowIfText(ViewModel.ExecutionGraphWarningText), Mode=OneWay}" />
+                </StackPanel>
+                <Border Grid.Row="1" Padding="0" Style="{StaticResource ZCardStyle}">
+                    <ui:FusionExecutionGraphView />
+                </Border>
+                <Border Grid.Row="2" Style="{StaticResource ZCardStyle}" Visibility="{x:Bind ui:FusionBossUi.ShowIfNotNull(ViewModel.SelectedExecutionNode), Mode=OneWay}">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ContentControl HorizontalContentAlignment="Stretch" Content="{x:Bind ViewModel.SelectedExecutionNode, Mode=OneWay}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="bosses:FusionBossExecutionNode">
+                                    <Grid ColumnSpacing="20">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="260" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Spacing="3">
+                                            <TextBlock FontWeight="SemiBold" Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind BadgeText}" />
+                                            <TextBlock Style="{StaticResource ZTechnicalTextStyle}" Text="{x:Bind TechnicalId}" />
+                                            <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind DurationSummary}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock Text="{x:Bind StartReason}" TextWrapping="Wrap" />
+                                            <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind CallerSummary}" />
+                                            <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind OutcomeSummary}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                        <Button
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Click="OpenExecutionNodeSequence_Click"
+                            Content="Apri la sequenza"
+                            IsEnabled="{x:Bind ViewModel.CanOpenSelectedExecutionTimeline, Mode=OneWay}" />
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- 2. Dati dell'azione -->
+            <ScrollViewer
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto"
+                Visibility="{x:Bind ViewModel.IsStepDataModuleActive, Mode=OneWay}">
+                <StackPanel Padding="0,0,6,0" Spacing="14">
+                    <StackPanel Spacing="3">
+                        <TextBlock FontSize="20" Style="{StaticResource ZSectionTitleStyle}" Text="Dati dell'azione (JSON)" />
+                        <TextBlock Style="{StaticResource ZCaptionStyle}" Text="Modifica la definizione grezza dell'azione scelta nella sezione Sequenze. I campi che ZIAP non gestisce restano com'erano. Annulla e Ripristina funzionano come per le altre modifiche." />
+                    </StackPanel>
+                    <Border Style="{StaticResource ZInsetStyle}" Visibility="{x:Bind ui:FusionBossUi.ShowIfNotNull(ViewModel.SelectedTimelineStep), Mode=OneWay}">
+                        <StackPanel Spacing="2">
+                            <TextBlock FontWeight="SemiBold" Text="{x:Bind ViewModel.SelectedTimelineStep.TitleText, Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource ZTechnicalTextStyle}" Text="{x:Bind ViewModel.EditorSelectionText, Mode=OneWay}" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock
+                        Style="{StaticResource ZHintStyle}"
+                        Text="Scegli un'azione nella sezione Sequenze per modificarne i dati."
+                        Visibility="{x:Bind ui:FusionBossUi.ShowIfNull(ViewModel.SelectedTimelineStep), Mode=OneWay}" />
+                    <TextBox
+                        MinHeight="320"
+                        AcceptsReturn="True"
+                        FontFamily="Consolas"
+                        FontSize="13"
+                        IsEnabled="{x:Bind ViewModel.CanEditSelectedStep, Mode=OneWay}"
+                        Text="{x:Bind ViewModel.EditorStepJson, Mode=TwoWay}"
+                        TextWrapping="NoWrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button
+                            Click="ApplyStepJson_Click"
+                            Content="Applica le modifiche"
+                            IsEnabled="{x:Bind ViewModel.CanEditSelectedStep, Mode=OneWay}"
+                            Style="{ThemeResource AccentButtonStyle}" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Style="{StaticResource ZCaptionStyle}"
+                            Text="{x:Bind ViewModel.EditorStatusText, Mode=OneWay}" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 3. Confronto con il gioco -->
+            <Grid RowSpacing="12" Visibility="{x:Bind ViewModel.IsRuntimeReviewModuleActive, Mode=OneWay}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Spacing="3">
+                    <TextBlock FontSize="20" Style="{StaticResource ZSectionTitleStyle}" Text="Confronto con il gioco" />
+                    <TextBlock Style="{StaticResource ZCaptionStyle}" Text="Per ogni attacco della sequenza scelta confronta ciò che è dichiarato con ciò che è successo in una prova registrata." />
+                </StackPanel>
+
+                <Grid Grid.Row="1" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox
+                        Width="300"
+                        VerticalAlignment="Bottom"
+                        DisplayMemberPath="DisplayName"
+                        Header="Prova registrata"
+                        IsEnabled="{x:Bind ViewModel.HasRuntimeTraces, Mode=OneWay}"
+                        ItemsSource="{x:Bind ViewModel.RuntimeTraces, Mode=OneWay}"
+                        PlaceholderText="Nessuna prova registrata"
+                        SelectedItem="{x:Bind ViewModel.SelectedRuntimeTrace, Mode=OneWay}"
+                        SelectionChanged="TraceCombo_SelectionChanged"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.SelectedRuntimeTrace.DetailText, Mode=OneWay}" />
+                    <Button
+                        Grid.Column="1"
+                        VerticalAlignment="Bottom"
+                        AutomationProperties.Name="Aggiorna l'elenco delle prove registrate"
+                        Click="RefreshTraces_Click"
+                        ToolTipService.ToolTip="Cerca nuove prove registrate">
+                        <FontIcon FontSize="14" Glyph="&#xE72C;" />
+                    </Button>
+                    <TextBlock
+                        Grid.Column="2"
+                        VerticalAlignment="Bottom"
+                        Style="{StaticResource ZCaptionStyle}"
+                        Text="{x:Bind ViewModel.RuntimeReviewSummaryText, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis"
+                        TextWrapping="NoWrap" />
+                    <CheckBox
+                        Grid.Column="3"
+                        VerticalAlignment="Bottom"
+                        Content="Mostra anche quelli in linea"
+                        IsChecked="{x:Bind ViewModel.ShowAlignedRuntimeAttacks, Mode=TwoWay}" />
+                </Grid>
+
+                <Grid Grid.Row="2" ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Padding="14,10" Style="{StaticResource ZCardStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock
+                                FontSize="22"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                Text="{x:Bind ViewModel.RuntimeAlignedCount, Mode=OneWay}" />
+                            <TextBlock VerticalAlignment="Center" Text="In linea" ToolTipService.ToolTip="Allineati: previsione e gioco coincidono" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Padding="14,10" Style="{StaticResource ZCardStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock
+                                FontSize="22"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                Text="{x:Bind ViewModel.RuntimeDriftCount, Mode=OneWay}" />
+                            <TextBlock VerticalAlignment="Center" Text="Leggero scarto" ToolTipService.ToolTip="Drift: piccola differenza di tempo o posizione" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="2" Padding="14,10" Style="{StaticResource ZCardStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock
+                                FontSize="22"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                Text="{x:Bind ViewModel.RuntimeDivergentCount, Mode=OneWay}" />
+                            <TextBlock VerticalAlignment="Center" Text="Non corrispondono" ToolTipService.ToolTip="Divergenti: tempo o geometria molto diversi dalla previsione" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="3" Padding="14,10" Style="{StaticResource ZCardStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock
+                                FontSize="22"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind ViewModel.RuntimeMissingCount, Mode=OneWay}" />
+                            <TextBlock VerticalAlignment="Center" Text="Non rilevati" ToolTipService.ToolTip="Mancanti: l'attacco non compare nella prova" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Grid Grid.Row="3" MinHeight="260" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="5*" />
+                        <ColumnDefinition Width="7*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Padding="0" Style="{StaticResource ZCardStyle}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock
+                                Margin="16,14,16,6"
+                                Style="{StaticResource ZSectionTitleStyle}"
+                                Text="{x:Bind ViewModel.RuntimeReviewListHeader, Mode=OneWay}" />
+                            <ListView
+                                x:Name="ComparisonList"
+                                Grid.Row="1"
+                                ItemContainerStyle="{StaticResource ZRowItemStyle}"
+                                ItemsSource="{x:Bind ViewModel.RuntimeAttackComparisons, Mode=OneWay}"
+                                SelectionChanged="ComparisonList_SelectionChanged"
+                                SelectionMode="Single">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:FusionRuntimeAttackComparisonViewModel">
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <ui:GlyphTile
+                                                VerticalAlignment="Top"
+                                                Glyph="{x:Bind FriendlyStatusGlyph}"
+                                                TileSize="30"
+                                                Tone="{x:Bind Tone}" />
+                                            <StackPanel Grid.Column="1" Spacing="1">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock FontWeight="SemiBold" Text="{x:Bind SkillText}" />
+                                                    <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind FriendlyStatusText}" />
+                                                </StackPanel>
+                                                <TextBlock Style="{StaticResource ZTechnicalTextStyle}" Text="{x:Bind FrameComparisonText}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                            <TextBlock
+                                Grid.Row="2"
+                                Margin="16,4,16,12"
+                                Style="{StaticResource ZHintStyle}"
+                                Text="{x:Bind ViewModel.RuntimeReviewEmptyText, Mode=OneWay}" />
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Column="1" Style="{StaticResource ZCardStyle}">
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                            <StackPanel Spacing="14">
+                                <TextBlock Style="{StaticResource ZSectionTitleStyle}" Text="Confronto selezionato" />
+                                <TextBlock
+                                    Style="{StaticResource ZHintStyle}"
+                                    Text="{x:Bind ViewModel.RuntimeReviewSelectionHint, Mode=OneWay}"
+                                    Visibility="{x:Bind ui:FusionBossUi.ShowIfNot(ViewModel.HasSelectedRuntimeAttack), Mode=OneWay}" />
+                                <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.HasSelectedRuntimeAttack, Mode=OneWay}">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock FontSize="18" FontWeight="SemiBold" Text="{x:Bind ViewModel.SelectedRuntimeAttack.SkillText, Mode=OneWay}" />
+                                        <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind ViewModel.SelectedRuntimeAttack.StepText, Mode=OneWay}" />
+                                        <TextBlock FontWeight="SemiBold" Text="{x:Bind ViewModel.SelectedRuntimeAttack.FriendlyStatusText, Mode=OneWay}" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Tempi (frame)" />
+                                        <TextBlock Style="{StaticResource ZTechnicalTextStyle}" Text="{x:Bind ViewModel.SelectedRuntimeAttack.TimingDetailText, Mode=OneWay}" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Geometria" />
+                                        <TextBlock Style="{StaticResource ZTechnicalTextStyle}" Text="{x:Bind ViewModel.SelectedRuntimeAttack.GeometryDetailText, Mode=OneWay}" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Esito" />
+                                        <TextBlock Text="{x:Bind ViewModel.SelectedRuntimeAttack.Summary, Mode=OneWay}" TextWrapping="Wrap" />
+                                        <TextBlock Style="{StaticResource ZTechnicalTextStyle}" Text="{x:Bind ViewModel.SelectedRuntimeAttack.IdentifierText, Mode=OneWay}" />
+                                    </StackPanel>
+                                    <Border Style="{StaticResource ZInsetStyle}">
+                                        <StackPanel Spacing="5">
+                                            <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Cosa dichiara il contratto" />
+                                            <TextBlock Style="{StaticResource ZTechnicalTextStyle}" Text="{x:Bind ViewModel.RuntimeDeclaredContractText, Mode=OneWay}" />
+                                            <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind ViewModel.RuntimeContractInterpretationText, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            Style="{StaticResource ZTechnicalTextStyle}"
+                                            Text="{x:Bind ViewModel.PreviewFrameText, Mode=OneWay}" />
+                                        <Button Click="EditDeclaration_Click" Content="Modifica la dichiarazione" />
+                                        <Button
+                                            Click="ShowRuntimeInArena_Click"
+                                            Content="Mostra nell'arena"
+                                            Style="{ThemeResource AccentButtonStyle}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- 4. Dati e plugin -->
+            <ScrollViewer
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto"
+                Visibility="{x:Bind ViewModel.IsWorkspaceDataModuleActive, Mode=OneWay}">
+                <StackPanel Padding="0,0,6,0" Spacing="16">
+                    <StackPanel Spacing="3">
+                        <TextBlock FontSize="20" Style="{StaticResource ZSectionTitleStyle}" Text="Dati e plugin" />
+                        <TextBlock Style="{StaticResource ZCaptionStyle}" Text="I file di Fusion Boss Battle letti da ZIAP Studio e i plugin che li fanno funzionare." />
+                    </StackPanel>
+
+                    <Border Style="{StaticResource ZCardStyle}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Style="{StaticResource ZSectionTitleStyle}" Text="File dati" />
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.Databases, Mode=OneWay}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:FusionBossDatabaseViewModel">
+                                        <Grid Padding="0,6" ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="24" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock VerticalAlignment="Center" Text="{x:Bind StatusGlyph}" />
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock FontWeight="SemiBold" Text="{x:Bind DisplayName}" />
+                                                <TextBlock Style="{StaticResource ZTechnicalTextStyle}" Text="{x:Bind SourceFileName}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource ZCaptionStyle}" Text="{x:Bind VersionText}" />
+                                            <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="{x:Bind RecordCountText}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource ZCardStyle}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Style="{StaticResource ZSectionTitleStyle}" Text="Plugin" />
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.Plugins, Mode=OneWay}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:FusionBossPluginViewModel">
+                                        <Grid Padding="0,5" ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="24" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock VerticalAlignment="Center" Text="{x:Bind StatusGlyph}" />
+                                            <TextBlock Grid.Column="1" Text="{x:Bind DisplayName}" />
+                                            <TextBlock Grid.Column="2" Style="{StaticResource ZCaptionStyle}" Text="{x:Bind StatusText}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource ZCardStyle}">
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="3">
+                                <TextBlock Style="{StaticResource ZSectionTitleStyle}" Text="Documentazione del motore" />
+                                <TextBlock Style="{StaticResource ZCaptionStyle}" Text="Come funzionano scontri, fasi, flussi e Action API, per chi scrive o estende i contratti." />
+                            </StackPanel>
+                            <Button
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Click="OpenDocumentation_Click"
+                                Content="Apri la documentazione" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

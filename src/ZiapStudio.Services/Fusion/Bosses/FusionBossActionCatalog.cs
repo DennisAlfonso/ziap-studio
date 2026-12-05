@@ -96,7 +96,7 @@ internal sealed class FusionBossActionCatalog
     {
         if (condition.ValueKind != JsonValueKind.Array || condition.GetArrayLength() == 0)
         {
-            return $"Attende che si verifichi {HumanizeIdentifier(Summarize(condition))}.";
+            return $"Attende il momento in cui {FusionBossConditionDescriber.Describe(condition)}.";
         }
 
         var parts = condition.EnumerateArray().ToArray();
@@ -112,7 +112,8 @@ internal sealed class FusionBossActionCatalog
             "mechanicActive" => $"Attende che la meccanica “{StringAt(parts, 1)}” diventi attiva.",
             "resourceAtLeast" => $"Attende che la risorsa “{StringAt(parts, 1)}” raggiunga almeno {ValueAt(parts, 2)}.",
             "resourceAtMost" => $"Attende che la risorsa “{StringAt(parts, 1)}” scenda a {ValueAt(parts, 2)} o meno.",
-            _ => $"Attende la condizione “{HumanizeIdentifier(conditionId)}”.",
+            // Condizioni composte (any/all/not) o nuove: la frase generata le descrive per intero.
+            _ => $"Attende il momento in cui {FusionBossConditionDescriber.Describe(condition)}.",
         };
     }
 

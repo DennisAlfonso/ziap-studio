@@ -39,7 +39,18 @@ public sealed class JsonTextPatchSerializer
                 $"{Path.GetFileName(session.SourceSnapshot.SourcePath)} è stato modificato esternamente.");
         }
 
-        var requestedChanges = session.ChangeSet.Changes
+        return ApplyChanges(sourceBytes, session.ChangeSet.Changes);
+    }
+
+    /// <summary>
+    /// Applica le modifiche al testo del file senza riformattarlo: cambiano solo i byte dei valori
+    /// toccati, così il diff nel repository del gioco contiene soltanto ciò che è stato modificato.
+    /// </summary>
+    public static byte[] ApplyChanges(byte[] sourceBytes, IReadOnlyList<DocumentChange> changes)
+    {
+        ArgumentNullException.ThrowIfNull(sourceBytes);
+        ArgumentNullException.ThrowIfNull(changes);
+        var requestedChanges = changes
             .Select(CreateRequestedChange)
             .ToDictionary(change => change.Key);
         if (requestedChanges.Count == 0)

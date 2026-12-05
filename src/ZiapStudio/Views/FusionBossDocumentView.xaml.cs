@@ -1,6 +1,10 @@
 using System.ComponentModel;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Windows.System;
+using DispatcherQueueTimer = Microsoft.UI.Dispatching.DispatcherQueueTimer;
 using ZiapStudio.Core.Fusion.Bosses;
 using ZiapStudio.Dialogs;
 using ZiapStudio.Services.Fusion.Bosses;
@@ -8,158 +12,202 @@ using ZiapStudio.ViewModels;
 
 namespace ZiapStudio.Views;
 
+/// <summary>
+/// Workspace Fusion Boss Battle. Questa vista tiene insieme ciò che vale per tutto lo
+/// scontro (scelta dello scontro, stato di salute, modifica, salvataggio, prova in gioco,
+/// navigazione tra sezioni); il contenuto vive nelle sezioni, una per compito.
+/// </summary>
 public sealed partial class FusionBossDocumentView : UserControl
 {
-    private FusionBossDocumentViewModel? _viewModel;
-    private readonly FusionRuntimeTraceService _runtimeTraceService = new();
     private readonly FusionArenaPlaytestService _arenaPlaytestService = new();
-    private CancellationTokenSource? _runtimeTraceLoadCancellation;
-    private bool _isFocusMode;
-    private bool _isEditMode;
+    private FusionBossDocumentViewModel? _subscribed;
+    private FusionBossDocumentViewModel? _tracesLoadedFor;
+    private DispatcherQueueTimer? _infoBarTimer;
+    private bool _syncingSection;
+    private bool _isLaunching;
 
     public FusionBossDocumentView()
     {
         InitializeComponent();
-        DataContextChanged += View_DataContextChanged;
-        Loaded += View_Loaded;
-        Unloaded += View_Unloaded;
-    }
-
-    private async void View_Loaded(object sender, RoutedEventArgs e)
-    {
-        AttachViewModel(DataContext as FusionBossDocumentViewModel);
-        UpdateArenaPreviewSurface();
-        await ReloadRuntimeTracesAsync();
-    }
-
-    private void View_Unloaded(object sender, RoutedEventArgs e)
-    {
-        CancelRuntimeTraceLoad();
-        if (_viewModel is not null)
+        DataContextChanged += (_, args) =>
         {
-            _viewModel.PropertyChanged -= ViewModel_PropertyChanged;
-        }
-        _viewModel = null;
-    }
-
-    private void View_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
-    {
-        AttachViewModel(args.NewValue as FusionBossDocumentViewModel);
-        UpdateArenaPreviewSurface();
-        if (IsLoaded)
+            ViewModel = args.NewValue as FusionBossDocumentViewModel;
+            Subscribe();
+            Bindings.Update();
+            SyncSectionSelector();
+            LoadRuntimeTracesOnce();
+        };
+        Loaded += (_, _) =>
         {
-            _ = ReloadRuntimeTracesAsync();
-        }
+            Subscribe();
+            SyncSectionSelector();
+            LoadRuntimeTracesOnce();
+        };
+        Unloaded += (_, _) => Unsubscribe();
     }
 
-    private void AttachViewModel(FusionBossDocumentViewModel? viewModel)
+    public FusionBossDocumentViewModel? ViewModel { get; private set; }
+
+    private void Subscribe()
     {
-        if (ReferenceEquals(_viewModel, viewModel))
+        if (ReferenceEquals(_subscribed, ViewModel))
         {
             return;
         }
-        if (_viewModel is not null)
+        Unsubscribe();
+        _subscribed = ViewModel;
+        if (_subscribed is not null)
         {
-            _viewModel.PropertyChanged -= ViewModel_PropertyChanged;
+            _subscribed.PropertyChanged += ViewModel_PropertyChanged;
         }
-        ReleaseEmbeddedPreview();
-        _viewModel = viewModel;
-        if (_viewModel is not null)
+    }
+
+    private void Unsubscribe()
+    {
+        if (_subscribed is not null)
         {
-            _viewModel.PropertyChanged += ViewModel_PropertyChanged;
+            _subscribed.PropertyChanged -= ViewModel_PropertyChanged;
         }
+        _subscribed = null;
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(FusionBossDocumentViewModel.IsArenaPreviewDetached))
+        if (args.PropertyName == nameof(FusionBossDocumentViewModel.ActiveSection))
         {
-            UpdateArenaPreviewSurface();
-        }
-        else if (args.PropertyName == nameof(FusionBossDocumentViewModel.SelectedTimelineStep) &&
-            _viewModel?.SelectedTimelineStep is { } selectedStep)
-        {
-            DispatcherQueue.TryEnqueue(() => TimelineListView.ScrollIntoView(selectedStep));
+            SyncSectionSelector();
         }
     }
 
-    private void UpdateArenaPreviewSurface()
+    /// <summary>Le prove registrate si leggono una volta per documento, all'apertura.</summary>
+    private void LoadRuntimeTracesOnce()
     {
-        var detached = _viewModel?.IsArenaPreviewDetached == true;
-        EmbeddedArenaPreviewHost.Visibility = detached
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-        DetachedArenaPreviewPlaceholder.Visibility = detached
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-
-        if (detached || _viewModel is null)
+        if (ViewModel is null || !IsLoaded || ReferenceEquals(_tracesLoadedFor, ViewModel))
         {
-            ReleaseEmbeddedPreview();
             return;
         }
-        if (EmbeddedArenaPreviewHost.Children.Count == 0)
+        _tracesLoadedFor = ViewModel;
+        _ = ViewModel.ReloadRuntimeTracesAsync();
+    }
+
+    // ---- Sezioni ---------------------------------------------------------------------------
+
+    private void SyncSectionSelector()
+    {
+        if (ViewModel is null)
         {
-            EmbeddedArenaPreviewHost.Children.Add(new FusionArenaPreviewView
+            return;
+        }
+        if (ViewModel.ActiveSection == FusionBossSection.Arena)
+        {
+            // L'anteprima WebView2 è costosa: si crea alla prima visita dell'Arena e resta viva.
+            _ = ArenaSection ?? FindName(nameof(ArenaSection));
+        }
+        _syncingSection = true;
+        try
+        {
+            SectionSelector.SelectedItem = ViewModel.ActiveSection switch
             {
-                DataContext = _viewModel,
-            });
+                FusionBossSection.Overview => OverviewItem,
+                FusionBossSection.Boss => BossItem,
+                FusionBossSection.Sequences => SequencesItem,
+                FusionBossSection.Arena => ArenaItem,
+                FusionBossSection.Checks => ChecksItem,
+                _ => AdvancedItem,
+            };
         }
-    }
-
-    private void ReleaseEmbeddedPreview()
-    {
-        if (EmbeddedArenaPreviewHost.Children.FirstOrDefault() is
-            FusionArenaPreviewView preview)
+        finally
         {
-            preview.ReleaseRenderer();
+            _syncingSection = false;
         }
-        EmbeddedArenaPreviewHost.Children.Clear();
     }
 
-    private void OpenArenaPreviewWindow_Click(object sender, RoutedEventArgs e)
+    private void SectionSelector_SelectionChanged(
+        SelectorBar sender,
+        SelectorBarSelectionChangedEventArgs args)
     {
-        if (_viewModel is null)
+        if (_syncingSection || ViewModel is null)
         {
             return;
         }
-        if (_viewModel.IsArenaPreviewDetached)
+        if (sender.SelectedItem?.Tag is string tag &&
+            Enum.TryParse<FusionBossSection>(tag, out var section))
         {
-            FusionArenaPreviewWindowCoordinator.Show(_viewModel);
-        }
-        else
-        {
-            FusionArenaPreviewWindowCoordinator.Detach(_viewModel);
+            ViewModel.ActiveSection = section;
         }
     }
 
-    private void ShowDetachedArenaPreview_Click(object sender, RoutedEventArgs e)
+    private void SectionAccelerator_Invoked(
+        KeyboardAccelerator sender,
+        KeyboardAcceleratorInvokedEventArgs args)
     {
-        if (_viewModel is not null)
+        var section = sender.Key switch
         {
-            FusionArenaPreviewWindowCoordinator.Show(_viewModel);
-        }
+            VirtualKey.Number1 => FusionBossSection.Overview,
+            VirtualKey.Number2 => FusionBossSection.Boss,
+            VirtualKey.Number3 => FusionBossSection.Sequences,
+            VirtualKey.Number4 => FusionBossSection.Arena,
+            VirtualKey.Number5 => FusionBossSection.Checks,
+            _ => FusionBossSection.Advanced,
+        };
+        ViewModel?.ShowSection(section);
+        args.Handled = true;
     }
 
-    private void AttachArenaPreview_Click(object sender, RoutedEventArgs e)
+    // ---- Intestazione ----------------------------------------------------------------------
+
+    private void EncounterList_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (_viewModel is not null)
+        if (ViewModel is not null && e.ClickedItem is FusionBossEncounterViewModel encounter)
         {
-            FusionArenaPreviewWindowCoordinator.Attach(_viewModel);
+            ViewModel.SelectedEncounter = encounter;
+        }
+        EncounterFlyout.Hide();
+    }
+
+    private void HealthChip_Click(object sender, RoutedEventArgs e) =>
+        ViewModel?.ShowSection(FusionBossSection.Checks);
+
+    private async void Save_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not null)
+        {
+            await ViewModel.SaveAsync();
         }
     }
 
-    private async void ConfigureArenaPlaytest_Click(object sender, RoutedEventArgs e) =>
+    private void PhaseCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ViewModel is not null &&
+            e.AddedItems.FirstOrDefault() is FusionBossPhaseViewModel phase &&
+            !ReferenceEquals(ViewModel.SelectedPhase, phase))
+        {
+            ViewModel.SelectedPhase = phase;
+        }
+    }
+
+    private void SequenceCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ViewModel is not null &&
+            e.AddedItems.FirstOrDefault() is FusionBossSequenceViewModel sequence &&
+            !ReferenceEquals(ViewModel.SelectedSequence, sequence))
+        {
+            ViewModel.SelectedSequence = sequence;
+        }
+    }
+
+    // ---- Prova in gioco --------------------------------------------------------------------
+
+    private async void ConfigurePlaytest_Click(object sender, RoutedEventArgs e) =>
         await ShowArenaPlaytestSetupAsync(launchAfterSave: false);
 
-    private async void LaunchArenaPlaytest_Click(object sender, RoutedEventArgs e)
+    private async void Playtest_Click(object sender, RoutedEventArgs e)
     {
-        var viewModel = _viewModel;
+        var viewModel = ViewModel;
         var arena = viewModel?.SelectedArena;
         var map = viewModel?.SelectedMap;
-        if (viewModel is null || arena is null || map is null)
+        if (viewModel is null || arena is null || map is null || _isLaunching)
         {
-            await ShowArenaPlaytestErrorAsync("Seleziona un'arena e una mappa prima di avviare il playtest.");
             return;
         }
 
@@ -170,6 +218,7 @@ public sealed partial class FusionBossDocumentView : UserControl
             if (!settings.Profiles.TryGetValue(profileKey, out var profile) ||
                 !File.Exists(settings.RuntimeExecutable))
             {
+                // Prima volta su questa arena: si chiede come far partire la prova.
                 await ShowArenaPlaytestSetupAsync(launchAfterSave: true);
                 return;
             }
@@ -177,18 +226,26 @@ public sealed partial class FusionBossDocumentView : UserControl
         }
         catch (Exception exception)
         {
-            await ShowArenaPlaytestErrorAsync(exception.Message);
+            ShowPlaytestMessage(
+                "La prova non è partita",
+                exception.Message,
+                InfoBarSeverity.Error,
+                autoClose: false);
         }
     }
 
     private async Task ShowArenaPlaytestSetupAsync(bool launchAfterSave)
     {
-        var viewModel = _viewModel;
+        var viewModel = ViewModel;
         var arena = viewModel?.SelectedArena;
         var selectedMap = viewModel?.SelectedMap;
         if (viewModel is null || arena is null || selectedMap is null)
         {
-            await ShowArenaPlaytestErrorAsync("Seleziona un'arena e una mappa da configurare.");
+            ShowPlaytestMessage(
+                "Scegli arena e mappa",
+                "Servono un'arena e una mappa per configurare la prova.",
+                InfoBarSeverity.Warning,
+                autoClose: true);
             return;
         }
 
@@ -242,16 +299,26 @@ public sealed partial class FusionBossDocumentView : UserControl
             profiles[savedProfileKey] = dialog.Profile;
             var savedSettings = dialog.Settings with { Profiles = profiles };
             await _arenaPlaytestService.SaveSettingsAsync(viewModel.ProjectPath, savedSettings);
-            ArenaPlaytestStatusTextBlock.Text =
-                $"Setup salvato · {PlaytestModeText(dialog.Profile.Mode)} · mappa #{dialog.Profile.MapId:000}";
             if (launchAfterSave)
             {
                 await LaunchArenaPlaytestAsync(savedSettings, dialog.Profile);
             }
+            else
+            {
+                ShowPlaytestMessage(
+                    "Opzioni salvate",
+                    $"La prossima prova partirà con: {PlaytestModeText(dialog.Profile.Mode)}, mappa #{dialog.Profile.MapId:000}.",
+                    InfoBarSeverity.Success,
+                    autoClose: true);
+            }
         }
         catch (Exception exception)
         {
-            await ShowArenaPlaytestErrorAsync(exception.Message);
+            ShowPlaytestMessage(
+                "Non sono riuscito a salvare le opzioni",
+                exception.Message,
+                InfoBarSeverity.Error,
+                autoClose: false);
         }
     }
 
@@ -259,13 +326,17 @@ public sealed partial class FusionBossDocumentView : UserControl
         FusionArenaPlaytestSettings settings,
         FusionArenaPlaytestProfile profile)
     {
-        var viewModel = _viewModel ??
+        var viewModel = ViewModel ??
             throw new InvalidOperationException("Il documento Fusion Boss Battle non è più disponibile.");
         var arena = viewModel.SelectedArena ??
             throw new InvalidOperationException("Nessuna arena selezionata.");
 
-        LaunchArenaPlaytestButton.IsEnabled = false;
-        ArenaPlaytestStatusTextBlock.Text = "Avvio del runtime RPG Maker MZ…";
+        _isLaunching = true;
+        ShowPlaytestMessage(
+            "Sto avviando il gioco…",
+            "RPG Maker MZ si apre direttamente su questo scontro.",
+            InfoBarSeverity.Informational,
+            autoClose: false);
         try
         {
             var launch = await _arenaPlaytestService.LaunchAsync(
@@ -273,26 +344,48 @@ public sealed partial class FusionBossDocumentView : UserControl
                 arena.EncounterId,
                 settings,
                 profile);
-            ArenaPlaytestStatusTextBlock.Text =
-                $"Playtest avviato · PID {launch.ProcessId} · {PlaytestModeText(profile.Mode)}";
+            ShowPlaytestMessage(
+                "La prova è partita",
+                $"Il gioco è aperto in modalità «{PlaytestModeText(profile.Mode)}» (processo {launch.ProcessId}). " +
+                "Quando finisci, aggiorna le prove registrate nella sezione Arena per confrontarle.",
+                InfoBarSeverity.Success,
+                autoClose: true);
         }
         finally
         {
-            LaunchArenaPlaytestButton.IsEnabled = true;
+            _isLaunching = false;
         }
     }
 
-    private async Task ShowArenaPlaytestErrorAsync(string message)
+    private void ShowPlaytestMessage(
+        string title,
+        string message,
+        InfoBarSeverity severity,
+        bool autoClose)
     {
-        ArenaPlaytestStatusTextBlock.Text = "Avvio playtest non riuscito.";
-        var dialog = new ContentDialog
+        PlaytestInfoBar.Title = title;
+        PlaytestInfoBar.Message = message;
+        PlaytestInfoBar.Severity = severity;
+        PlaytestInfoBar.IsOpen = true;
+        ViewModel?.SetPlaytestStatus($"{title}. {message}", severity == InfoBarSeverity.Error);
+
+        _infoBarTimer?.Stop();
+        if (!autoClose)
         {
-            XamlRoot = XamlRoot,
-            Title = "Playtest arena",
-            Content = message,
-            CloseButtonText = "Chiudi",
-        };
-        await dialog.ShowAsync();
+            return;
+        }
+        _infoBarTimer ??= DispatcherQueue.CreateTimer();
+        _infoBarTimer.Interval = TimeSpan.FromSeconds(10);
+        _infoBarTimer.IsRepeating = false;
+        _infoBarTimer.Tick -= InfoBarTimer_Tick;
+        _infoBarTimer.Tick += InfoBarTimer_Tick;
+        _infoBarTimer.Start();
+    }
+
+    private void InfoBarTimer_Tick(DispatcherQueueTimer sender, object args)
+    {
+        sender.Stop();
+        PlaytestInfoBar.IsOpen = false;
     }
 
     private static FusionArenaPlaytestMapOption CreatePlaytestMapOption(
@@ -329,143 +422,4 @@ public sealed partial class FusionBossDocumentView : UserControl
         FusionArenaPlaytestLaunchMode.MapOnly => "sola mappa",
         _ => mode.ToString(),
     };
-
-    private async void RefreshRuntimeTraces_Click(object sender, RoutedEventArgs e) =>
-        await ReloadRuntimeTracesAsync();
-
-    private void EditSelectedRuntimeDeclaration_Click(object sender, RoutedEventArgs e)
-    {
-        if (_viewModel?.SelectedRuntimeAttack is not null)
-        {
-            FusionModeTabs.SelectedIndex = 2;
-            SetEditMode(true);
-            StepEditorExpander.IsExpanded = true;
-            DispatcherQueue.TryEnqueue(() => StepEditorTextBox.Focus(FocusState.Programmatic));
-        }
-    }
-
-    private void OpenSelectedRuntimeInArena_Click(object sender, RoutedEventArgs e)
-    {
-        if (_viewModel?.SelectedRuntimeAttack is not null)
-        {
-            FusionModeTabs.SelectedIndex = 4;
-        }
-    }
-
-    private void OpenSelectedExecutionTimeline_Click(object sender, RoutedEventArgs e)
-    {
-        if (_viewModel?.CanOpenSelectedExecutionTimeline == true)
-        {
-            FusionModeTabs.SelectedIndex = 2;
-        }
-    }
-
-    private void ToggleFocusMode_Click(object sender, RoutedEventArgs e)
-    {
-        _isFocusMode = !_isFocusMode;
-        ApplyFocusMode();
-    }
-
-    private void ApplyFocusMode()
-    {
-        EncounterPanel.Visibility = _isFocusMode
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-        EncounterPanelColumn.Width = new GridLength(_isFocusMode ? 0 : 260);
-        UpdateWorkspaceSpacing();
-        FocusModeButton.Content = _isFocusMode ? "Mostra contesto" : "Focus";
-        ToolTipService.SetToolTip(
-            FocusModeButton,
-            _isFocusMode
-                ? "Ripristina il selettore degli encounter"
-                : "Nasconde il selettore degli encounter e amplia l'area di lavoro");
-    }
-
-    private void ToggleEditMode_Click(object sender, RoutedEventArgs e)
-    {
-        SetEditMode(!_isEditMode);
-    }
-
-    private void SetEditMode(bool enabled)
-    {
-        _isEditMode = enabled;
-        if (_isEditMode && !_isFocusMode)
-        {
-            _isFocusMode = true;
-            ApplyFocusMode();
-        }
-        EditorPanel.Visibility = _isEditMode
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        EditorPanelColumn.Width = new GridLength(_isEditMode ? 380 : 0);
-        EditModeButton.Content = _isEditMode ? "Chiudi modifica" : "Modifica";
-        UpdateWorkspaceSpacing();
-    }
-
-    private void UpdateWorkspaceSpacing() =>
-        WorkspaceGrid.ColumnSpacing = _isFocusMode && !_isEditMode ? 0 : 18;
-
-    private void ApplyPhaseEdits_Click(object sender, RoutedEventArgs e) =>
-        _viewModel?.ApplyPhaseEdits();
-
-    private void ApplySequenceEdits_Click(object sender, RoutedEventArgs e) =>
-        _viewModel?.ApplySequenceEdits();
-
-    private void ApplyStepJson_Click(object sender, RoutedEventArgs e) =>
-        _viewModel?.ApplyStepJson();
-
-    private void UndoEditor_Click(object sender, RoutedEventArgs e) =>
-        _viewModel?.UndoEditorChange();
-
-    private void RedoEditor_Click(object sender, RoutedEventArgs e) =>
-        _viewModel?.RedoEditorChange();
-
-    private async Task ReloadRuntimeTracesAsync()
-    {
-        CancelRuntimeTraceLoad();
-        var viewModel = _viewModel;
-        if (viewModel is null)
-        {
-            return;
-        }
-        var cancellation = new CancellationTokenSource();
-        _runtimeTraceLoadCancellation = cancellation;
-        try
-        {
-            var result = await _runtimeTraceService.LoadAsync(
-                viewModel.ProjectPath,
-                cancellation.Token);
-            if (!cancellation.IsCancellationRequested && ReferenceEquals(_viewModel, viewModel))
-            {
-                viewModel.ApplyRuntimeTraceLoadResult(result);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception exception)
-        {
-            if (ReferenceEquals(_viewModel, viewModel))
-            {
-                viewModel.ApplyRuntimeTraceLoadResult(new FusionRuntimeTraceLoadResult
-                {
-                    Errors = [$"Impossibile caricare i trace: {exception.Message}"],
-                });
-            }
-        }
-        finally
-        {
-            if (ReferenceEquals(_runtimeTraceLoadCancellation, cancellation))
-            {
-                _runtimeTraceLoadCancellation = null;
-            }
-            cancellation.Dispose();
-        }
-    }
-
-    private void CancelRuntimeTraceLoad()
-    {
-        _runtimeTraceLoadCancellation?.Cancel();
-        _runtimeTraceLoadCancellation = null;
-    }
 }

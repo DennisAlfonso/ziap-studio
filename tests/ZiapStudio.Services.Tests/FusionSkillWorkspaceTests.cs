@@ -1,6 +1,9 @@
+using System.Text.Json.Nodes;
 using ZiapStudio.Core.Documents;
+using ZiapStudio.Core.Editing;
 using ZiapStudio.Core.Fusion.Skills;
 using ZiapStudio.Core.Models;
+using ZiapStudio.Services.Editing;
 using ZiapStudio.Services.Fusion.Skills;
 using ZiapStudio.Services.Integrations;
 using ZiapStudio.Services.Providers;
@@ -102,6 +105,149 @@ public sealed class FusionSkillWorkspaceTests
         Assert.Contains(torrent.Effects, effect => effect.Label == "Aggiungi stato" && effect.Value.Contains("Combustione Cremisi"));
     }
 
+    [Fact]
+    public void FieldEditor_PatchesNoteTagsAndAbsLinesInPlace()
+    {
+        var record = new JsonObject
+        {
+            ["note"] = "<fhd_class:1>\n<tpu_cost: 10000>\n<SkillCooldownLevel:Medio>\n<SkillCostLevel:Medio>\n<ABS>\nrange:0\nreloadTime:7\n</ABS>\n<Unknown:keep>",
+        };
+        var editor = new FusionSkillFieldEditor();
+
+        Assert.Equal("1", editor.Read(record, Field("note:tpu_cost")));
+        Assert.Equal("7", editor.Read(record, Field("abs:reloadTime")));
+
+        Apply(record, editor.Prepare(record, Field("note:SkillCooldownLevel"), "Alto"));
+        Apply(record, editor.Prepare(record, Field("note:tpu_cost"), "2"));
+        Apply(record, editor.Prepare(record, Field("note:SkillCostLevel"), string.Empty));
+        Apply(record, editor.Prepare(record, Field("abs:reloadTime"), "13"));
+        Apply(record, editor.Prepare(record, Field("abs:radius"), "3"));
+        Apply(record, editor.Prepare(record, Field("note:SkillTarget"), "Nemici vicini"));
+
+        Assert.Equal(
+            "<fhd_class:1>\n<tpu_cost: 20000>\n<SkillCooldownLevel:Alto>\n<SkillTarget:Nemici vicini>\n<ABS>\nrange:0\nreloadTime:13\nradius:3\n</ABS>\n<Unknown:keep>",
+            record["note"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void FieldEditor_ValidatesNumbersAndRewritesDamageObject()
+    {
+        var record = new JsonObject
+        {
+            ["mpCost"] = 10,
+            ["damage"] = new JsonObject { ["type"] = 1, ["formula"] = "a.atk", ["critical"] = false },
+        };
+        var editor = new FusionSkillFieldEditor();
+
+        Assert.False(editor.Prepare(record, Field("mpCost"), "-1").IsValid);
+        Assert.False(editor.Prepare(record, Field("mpCost"), "1.5").IsValid);
+        Assert.False(editor.Prepare(record, Field("note:SkillTarget"), "a<b").IsValid);
+        var cost = editor.Prepare(record, Field("mpCost"), "25");
+        Assert.Equal("mpCost", cost.PropertyPath);
+        Assert.Equal(25, cost.Value!.GetValue<int>());
+
+        var formula = editor.Prepare(record, Field("damage.formula"), "a.msh * 0.2");
+        Assert.Equal("damage", formula.PropertyPath);
+        Assert.Equal("a.msh * 0.2", formula.Value!["formula"]!.GetValue<string>());
+        Assert.Equal(1, formula.Value["type"]!.GetValue<int>());
+        Assert.True(editor.Prepare(record, Field("damage.critical"), "true").Value!["critical"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task EditSession_SavesOnlyTouchedSkillFieldsAndRebuildsInventory()
+    {
+        using var workspace = new TestWorkspace();
+        WriteSkillData(workspace);
+        var skillsPath = Path.Combine(workspace.RootPath, "data", "Skills.json");
+        var before = await File.ReadAllTextAsync(skillsPath);
+        var document = await LoadAsync(workspace);
+        var session = new DocumentEditSession(document.SkillsDatabase);
+        var editor = new FusionSkillFieldEditor();
+        var record = (JsonObject)((JsonArray)session.WorkingState)[33]!;
+
+        var icon = editor.Prepare(record, Field("iconIndex"), "34");
+        session.SetValue(33, icon.PropertyPath, icon.Value);
+        var cost = editor.Prepare(record, Field("note:SkillCostLevel"), "Medio");
+        session.SetValue(33, cost.PropertyPath, cost.Value);
+
+        var rebuilt = await new FusionSkillWorkspaceService(new FileSystemService())
+            .RebuildAsync(CreateProject(workspace.RootPath), document, session.WorkingState);
+        Assert.Equal(34, Skill(rebuilt, 33).IconIndex);
+        Assert.Contains(Skill(rebuilt, 33).Summary, field => field.Label == "Costo o consumo" && field.Value == "Medio");
+
+        var fileSystem = new FileSystemService();
+        var snapshots = new DocumentSnapshotService(fileSystem);
+        var result = await new DocumentSaveService(
+            new DocumentValidationService(),
+            new ExternalModificationDetector(fileSystem, snapshots),
+            new AtomicJsonFileWriter(fileSystem),
+            snapshots,
+            new JsonTextPatchSerializer(fileSystem)).SaveAsync(session);
+
+        Assert.Equal(DocumentSaveStatus.Saved, result.Status);
+        var after = await File.ReadAllTextAsync(skillsPath);
+        var expected = before
+            .Replace("\"iconIndex\": 0, \"scope\": 11", "\"iconIndex\": 34, \"scope\": 11", StringComparison.Ordinal)
+            .Replace("<SkillCostLevel:Basso>", "<SkillCostLevel:Medio>", StringComparison.Ordinal);
+        Assert.Equal(expected, after);
+        Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public async Task Workspace_LinksSpiritMarkFromSkillDataAndFlagsLegacyTags()
+    {
+        using var workspace = new TestWorkspace();
+        WriteSkillData(workspace);
+
+        var document = await LoadAsync(workspace);
+
+        var burn = Skill(document, 32);
+        var mark = Assert.Single(burn.States, link => link.StateId == 102);
+        Assert.Equal("Bersaglio", mark.Target);
+        Assert.Contains(mark.State!.SpecialGroups, group => group.Title == "Marchio Spirito" &&
+            group.Fields.Any(field => field.Label == "Danno esplosione" && field.Value.StartsWith("500%")));
+        Assert.Contains(document.Diagnostics, issue => issue.Code == "skill.obsolete-tag" && issue.SkillId == 32);
+        Assert.Contains(document.Diagnostics, issue => issue.Code == "abs.invalid-line" && issue.SkillId == 32);
+        Assert.Contains(document.Diagnostics, issue => issue.Code == "spirit.not-a-mark" && issue.SkillId == 34);
+    }
+
+    [Fact]
+    public void FieldEditor_EditsFlagsUncataloguedTagsAndAddsNewOnes()
+    {
+        var record = new JsonObject
+        {
+            ["note"] = "<fhd_class:1>\n<No Recover All Clear>\n<Custom Tag:5>\n<ABS>\nrange:1\nskillImg:bolt\nmysteryKey:2\n</ABS>",
+        };
+        var editor = new FusionSkillFieldEditor();
+        var flag = Field("note:No Recover All Clear");
+
+        Assert.Equal("true", editor.Read(record, flag));
+        var uncatalogued = editor.UncataloguedFields(record);
+        Assert.Equal(new[] { "note:Custom Tag", "abs:mysteryKey" }, uncatalogued.Select(field => field.Key));
+
+        Apply(record, editor.Prepare(record, flag, "false"));
+        Apply(record, editor.Prepare(record, uncatalogued[0], "6"));
+        Apply(record, editor.Prepare(record, uncatalogued[1], string.Empty));
+        Apply(record, editor.PrepareAdd(record, FusionSkillFieldTarget.AbsKey, "castingTime", "1.5"));
+        Apply(record, editor.PrepareAdd(record, FusionSkillFieldTarget.NoteTag, "<Brand New>", string.Empty));
+
+        Assert.Equal(
+            "<fhd_class:1>\n<Custom Tag:6>\n<ABS>\nrange:1\nskillImg:bolt\ncastingTime:1.5\n</ABS>\n<Brand New>",
+            record["note"]!.GetValue<string>());
+        Assert.False(editor.PrepareAdd(record, FusionSkillFieldTarget.NoteTag, "Brand New", "x").IsValid);
+        Assert.False(editor.PrepareAdd(record, FusionSkillFieldTarget.AbsKey, "bad key", "1").IsValid);
+        Assert.False(editor.PrepareAdd(record, FusionSkillFieldTarget.AbsKey, "emptyValue", string.Empty).IsValid);
+    }
+
+    private static FusionSkillEditorFieldDefinition Field(string key) =>
+        FusionSkillEditorCatalog.Fields.Single(field => field.Key == key);
+
+    private static void Apply(JsonObject record, FusionSkillFieldEdit edit)
+    {
+        Assert.True(edit.IsValid, edit.Error);
+        record[edit.PropertyPath] = edit.Value;
+    }
+
     private static FusionSkill Skill(FusionSkillWorkspaceDocument document, int id) =>
         Assert.Single(document.Skills, skill => skill.Id == id);
 
@@ -153,7 +299,9 @@ public sealed class FusionSkillWorkspaceTests
                 "note": "<FHD_DOT:Redux>\n<FHD_DOT_RATE:0.1>\n<FHD_DOT_MIN:1>\n<zdpstato:Debuff>\n<zdpstatodesc:Brucia.>\n<zdpstatodescbrief:Brucia il bersaglio.>\n<FHD_DOT_STAT:MSH>" },
               { "id": 115, "name": "Risonanza di Sanji", "iconIndex": 67, "autoRemovalTiming": 2, "minTurns": 15, "maxTurns": 15,
                 "traits": [{ "code": 21, "dataId": 2, "value": 1.1 }, { "code": 21, "dataId": 7, "value": 0.9 }, { "code": 24, "dataId": 1, "value": 1.1 }],
-                "note": "<zdpstato:Buff>\n<zdpstatodesc:Potenzia.>\n<zdpstatodescbrief:Potenzia l'utilizzatore.>" }
+                "note": "<zdpstato:Buff>\n<zdpstatodesc:Potenzia.>\n<zdpstatodescbrief:Potenzia l'utilizzatore.>" },
+              { "id": 102, "name": "Spirito della Fiamma", "iconIndex": 67, "autoRemovalTiming": 2, "minTurns": 10, "maxTurns": 10, "traits": [],
+                "note": "<FHD_SPIRIT_MARK:1>\n<FHD_SPIRIT_REQUIRED_STATE:101>\n<FHD_SPIRIT_DAMAGE_PERCENT:500>\n<FHD_SPIRIT_CHAIN_RADIUS:2>" }
             ]
             """);
         workspace.WriteFile("data/Skills.json", BuildSkillsJson());
@@ -174,6 +322,9 @@ public sealed class FusionSkillWorkspaceTests
             [31] = Skill(31, "Torrente di Sanji", stypeId: 3, iconIndex: 67, scope: 2, damageType: 1, elementId: 2,
                 formula: "Math.max(a.msh * 0.1, 1)", note: torrentNote, effects: """[{ "code": 21, "dataId": 101, "value1": 1, "value2": 0 }]""",
                 description: "Scatena un <tooltip=\"combustioneCremisi\">torrente</tooltip>."),
+            [32] = Skill(32, "Ustione Infernale", stypeId: 3, damageType: 1, formula: "a.atk",
+                note: "<fhd_class:1>\\n<fhd_class_slot:2>\\n<tpu_cost: 10000>\\n<FHD_SPIRIT_DATA:102>\\n<FHD_SPIRIT_RATE:0.1>\\n<ABS>\\nrange:6\\n<teleportDistOut:3>\\nreloadTime:13\\n</ABS>"),
+            [34] = Skill(34, "Marchio sbagliato", note: "<fhd_class:1>\\n<fhd_class_slot:4>\\n<FHD_SPIRIT_DATA:115>"),
             [33] = Skill(33, "Richiamo alla Determinazione", mpCost: 10, scope: 11,
                 note: "<fhd_class:1>\\n<fhd_class_slot:3>\\n<SkillCooldownLevel:Medio>\\n<SkillCostLevel:Basso>\\n<SkillTarget:Utilizzatore>\\n<ABS>\\nreloadTime:7\\n</ABS>",
                 description: "Aumenta il critico."),

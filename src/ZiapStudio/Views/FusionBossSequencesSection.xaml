@@ -1,0 +1,406 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="ZiapStudio.Views.FusionBossSequencesSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:ZiapStudio.Views"
+    xmlns:vm="using:ZiapStudio.ViewModels">
+
+    <Grid
+        MaxWidth="{StaticResource ZPageMaxWidth}"
+        Padding="{StaticResource ZPagePadding}"
+        ColumnSpacing="20">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="ListColumn" Width="320" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="LayoutStates">
+                <VisualState x:Name="WideLayout">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="1500" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <VisualState x:Name="NarrowLayout">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="ListColumn.Width" Value="250" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
+        <!-- Elenco delle sequenze della fase -->
+        <Border Padding="0" Style="{StaticResource ZCardStyle}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel Padding="18,16,18,10" Spacing="2">
+                    <TextBlock Style="{StaticResource ZSectionTitleStyle}" Text="Sequenze della fase" />
+                    <TextBlock Style="{StaticResource ZCaptionStyle}" Text="Una sequenza è un gruppo di azioni che il boss esegue in ordine." />
+                </StackPanel>
+                <ListView
+                    x:Name="SequenceList"
+                    Grid.Row="1"
+                    ItemContainerStyle="{StaticResource ZRowItemStyle}"
+                    ItemsSource="{x:Bind ViewModel.VisibleSequences, Mode=OneWay}"
+                    SelectionChanged="SequenceList_SelectionChanged"
+                    SelectionMode="Single">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FusionBossSequenceViewModel">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:GlyphTile
+                                    VerticalAlignment="Top"
+                                    Glyph="{x:Bind KindGlyph}"
+                                    TileSize="32"
+                                    Tone="{x:Bind Tone}" />
+                                <StackPanel Grid.Column="1" Spacing="1">
+                                    <TextBlock FontWeight="SemiBold" Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        MaxLines="2"
+                                        Style="{StaticResource ZCaptionStyle}"
+                                        Text="{x:Bind Subtitle}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <CheckBox
+                    Grid.Row="2"
+                    Margin="18,4,18,12"
+                    Content="{x:Bind ViewModel.SupportSequenceToggleText, Mode=OneWay}"
+                    IsChecked="{x:Bind ViewModel.ShowSupportSequences, Mode=TwoWay}"
+                    ToolTipService.ToolTip="Gli automatismi sono sequenze interne senza nome né descrizione: servono a ripetere o a sorvegliare altre sequenze."
+                    Visibility="{x:Bind ViewModel.HasSupportSequences, Mode=OneWay}" />
+            </Grid>
+        </Border>
+
+        <!-- Fase senza sequenze -->
+        <Border
+            Grid.Column="1"
+            Style="{StaticResource ZCardStyle}"
+            Visibility="{x:Bind ui:FusionBossUi.ShowIfNot(ViewModel.HasVisibleSequences), Mode=OneWay}">
+            <StackPanel
+                MaxWidth="440"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="10">
+                <ui:GlyphTile
+                    HorizontalAlignment="Center"
+                    Glyph="&#xE8FD;"
+                    TileSize="52" />
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    Style="{StaticResource ZSectionTitleStyle}"
+                    Text="Questa fase non ha sequenze" />
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    Style="{StaticResource ZCaptionStyle}"
+                    Text="Serve solo a passare alla fase successiva. Dalla Panoramica puoi vedere come prosegue lo scontro."
+                    TextAlignment="Center" />
+                <Button
+                    Margin="0,6,0,0"
+                    HorizontalAlignment="Center"
+                    Click="BackToOverview_Click"
+                    Content="Torna alla Panoramica" />
+            </StackPanel>
+        </Border>
+
+        <!-- Dettaglio della sequenza -->
+        <ScrollViewer
+            Grid.Column="1"
+            HorizontalScrollBarVisibility="Disabled"
+            VerticalScrollBarVisibility="Auto"
+            Visibility="{x:Bind ViewModel.HasVisibleSequences, Mode=OneWay}">
+            <StackPanel Padding="0,0,6,0" Spacing="16">
+
+                <Border Style="{StaticResource ZCardStyle}" Visibility="{x:Bind ui:FusionBossUi.ShowIfNotNull(ViewModel.SelectedSequence), Mode=OneWay}">
+                    <StackPanel Spacing="18">
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ui:GlyphTile
+                                VerticalAlignment="Top"
+                                Glyph="{x:Bind ViewModel.SelectedSequence.KindGlyph, Mode=OneWay}"
+                                TileSize="44"
+                                Tone="{x:Bind ViewModel.SelectedSequence.Tone, Mode=OneWay}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8">
+                                <TextBlock
+                                    FontSize="20"
+                                    Style="{StaticResource ZSectionTitleStyle}"
+                                    Text="{x:Bind ViewModel.SelectedSequence.DisplayName, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis"
+                                    Visibility="{x:Bind ui:FusionBossUi.ShowIfNot(ViewModel.IsEditingSequence), Mode=OneWay}" />
+                                <TextBox
+                                    Header="Nome della sequenza"
+                                    LostFocus="EditField_LostFocus"
+                                    PlaceholderText="{x:Bind ViewModel.SelectedSequence.DisplayName, Mode=OneWay}"
+                                    Text="{x:Bind ViewModel.EditorSequenceDisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    TextChanged="EditField_TextChanged"
+                                    Visibility="{x:Bind ViewModel.IsEditingSequence, Mode=OneWay}" />
+                                <TextBlock
+                                    Style="{StaticResource ZHintStyle}"
+                                    Text="{x:Bind ViewModel.SelectedSequence.NameHint, Mode=OneWay}"
+                                    Visibility="{x:Bind ui:FusionBossUi.ShowIfBoth(ViewModel.IsReadingOnly, ViewModel.SelectedSequence.NeedsName), Mode=OneWay}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Border Style="{StaticResource ZChipStyle}">
+                                        <TextBlock FontSize="12" Text="{x:Bind ViewModel.SelectedSequence.KindLabel, Mode=OneWay}" />
+                                    </Border>
+                                    <Border Style="{StaticResource ZChipStyle}">
+                                        <TextBlock FontSize="12" Text="{x:Bind ViewModel.SelectedSequence.StepCountLabel, Mode=OneWay}" />
+                                    </Border>
+                                    <Border Style="{StaticResource ZChipStyle}">
+                                        <TextBlock FontSize="12" Text="{x:Bind ViewModel.SelectedSequence.DurationDisplayText, Mode=OneWay}" />
+                                    </Border>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock
+                            Style="{StaticResource ZHintStyle}"
+                            Text="Le azioni d'ingresso e d'uscita di una fase non hanno un nome da modificare: si cambiano dalle singole azioni, nella sezione Avanzate."
+                            Visibility="{x:Bind ui:FusionBossUi.ShowIfFirstOnly(ViewModel.IsEditing, ViewModel.CanEditSelectedSequence), Mode=OneWay}" />
+
+                        <Grid ColumnSpacing="32" Visibility="{x:Bind ui:FusionBossUi.ShowIfNot(ViewModel.SelectedSequence.IsHook), Mode=OneWay}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="6">
+                                <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="In breve" />
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.SelectedSequence.SummaryDisplayText, Mode=OneWay}"
+                                    TextWrapping="Wrap"
+                                    Visibility="{x:Bind ui:FusionBossUi.ShowIfBoth(ViewModel.IsReadingOnly, ViewModel.SelectedSequence.HasSummary), Mode=OneWay}" />
+                                <TextBlock
+                                    Style="{StaticResource ZHintStyle}"
+                                    Text="Nessuna descrizione scritta. Attiva «Modifica» per aggiungerne una."
+                                    Visibility="{x:Bind ui:FusionBossUi.ShowIfFirstOnly(ViewModel.IsReadingOnly, ViewModel.SelectedSequence.HasSummary), Mode=OneWay}" />
+                                <TextBox
+                                    MinHeight="76"
+                                    AcceptsReturn="True"
+                                    LostFocus="EditField_LostFocus"
+                                    PlaceholderText="Racconta in una o due frasi cosa fa questa sequenza"
+                                    Text="{x:Bind ViewModel.EditorSequenceSummary, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    TextChanged="EditField_TextChanged"
+                                    TextWrapping="Wrap"
+                                    Visibility="{x:Bind ViewModel.IsEditingSequence, Mode=OneWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Cosa deve fare il giocatore" />
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.SelectedSequence.PlayerGoalDisplayText, Mode=OneWay}"
+                                    TextWrapping="Wrap"
+                                    Visibility="{x:Bind ui:FusionBossUi.ShowIfBoth(ViewModel.IsReadingOnly, ViewModel.SelectedSequence.HasPlayerGoal), Mode=OneWay}" />
+                                <TextBlock
+                                    Style="{StaticResource ZHintStyle}"
+                                    Text="Nessun obiettivo indicato."
+                                    Visibility="{x:Bind ui:FusionBossUi.ShowIfFirstOnly(ViewModel.IsReadingOnly, ViewModel.SelectedSequence.HasPlayerGoal), Mode=OneWay}" />
+                                <TextBox
+                                    MinHeight="76"
+                                    AcceptsReturn="True"
+                                    LostFocus="EditField_LostFocus"
+                                    PlaceholderText="Come si schiva o si supera questa sequenza?"
+                                    Text="{x:Bind ViewModel.EditorSequencePlayerGoal, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    TextChanged="EditField_TextChanged"
+                                    TextWrapping="Wrap"
+                                    Visibility="{x:Bind ViewModel.IsEditingSequence, Mode=OneWay}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Spacing="6" Visibility="{x:Bind ui:FusionBossUi.ShowIfEither(ViewModel.SelectedSequence.HasDesignerIntent, ViewModel.IsEditingSequence), Mode=OneWay}">
+                            <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Perché è fatta così (note di design)" />
+                            <TextBlock
+                                Text="{x:Bind ViewModel.SelectedSequence.DesignerIntentDisplayText, Mode=OneWay}"
+                                TextWrapping="Wrap"
+                                Visibility="{x:Bind ViewModel.IsReadingOnly, Mode=OneWay}" />
+                            <TextBox
+                                MinHeight="64"
+                                AcceptsReturn="True"
+                                LostFocus="EditField_LostFocus"
+                                PlaceholderText="Cosa vuoi ottenere con questa sequenza? Serve a chi lavorerà dopo di te."
+                                Text="{x:Bind ViewModel.EditorSequenceDesignerIntent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                TextChanged="EditField_TextChanged"
+                                TextWrapping="Wrap"
+                                Visibility="{x:Bind ViewModel.IsEditingSequence, Mode=OneWay}" />
+                        </StackPanel>
+
+                        <TextBlock
+                            Style="{StaticResource ZHintStyle}"
+                            Text="{x:Bind ViewModel.SelectedSequenceTimelineHint, Mode=OneWay}"
+                            Visibility="{x:Bind ui:FusionBossUi.ShowIfNot(ViewModel.HasMeaningfulTimeline), Mode=OneWay}" />
+
+                        <Expander
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Header="Dettagli tecnici di questa sequenza">
+                            <TextBlock Style="{StaticResource ZTechnicalTextStyle}" Text="{x:Bind ViewModel.SelectedSequence.TechnicalDetailsText, Mode=OneWay}" />
+                        </Expander>
+                    </StackPanel>
+                </Border>
+
+                <!-- Linea del tempo -->
+                <Border
+                    Padding="0"
+                    Style="{StaticResource ZCardStyle}"
+                    Visibility="{x:Bind ViewModel.HasMeaningfulTimeline, Mode=OneWay}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Padding="18,16,18,0" Spacing="2">
+                            <TextBlock Style="{StaticResource ZSectionTitleStyle}" Text="Linea del tempo" />
+                            <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind ViewModel.SelectedSequenceTimelineHint, Mode=OneWay}" />
+                        </StackPanel>
+                        <ui:FusionEncounterTimelineView Grid.Row="1" />
+                    </Grid>
+                </Border>
+
+                <!-- Azioni della sequenza -->
+                <Border
+                    Padding="0"
+                    Style="{StaticResource ZCardStyle}"
+                    Visibility="{x:Bind ui:FusionBossUi.ShowIfNotNull(ViewModel.SelectedSequence), Mode=OneWay}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MinWidth="320" />
+                            <ColumnDefinition Width="360" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.ColumnSpan="2" Padding="18,16,18,8" Spacing="2">
+                            <TextBlock Style="{StaticResource ZSectionTitleStyle}" Text="Azioni, in ordine" />
+                            <TextBlock Style="{StaticResource ZCaptionStyle}" Text="Il tempo indicato a sinistra è quello da cui parte l'azione, contato dall'inizio della sequenza." />
+                        </StackPanel>
+
+                        <ListView
+                            x:Name="StepList"
+                            Grid.Row="1"
+                            MaxHeight="520"
+                            Margin="0,0,0,10"
+                            ItemContainerStyle="{StaticResource ZRowItemStyle}"
+                            ItemsSource="{x:Bind ViewModel.TimelineSteps, Mode=OneWay}"
+                            SelectionChanged="StepList_SelectionChanged"
+                            SelectionMode="Single">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FusionBossTimelineStepViewModel">
+                                    <Grid MinHeight="44" ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="72" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            Text="{x:Bind StartDisplayText}" />
+                                        <ui:GlyphTile
+                                            Grid.Column="1"
+                                            Glyph="{x:Bind CategoryGlyph}"
+                                            TileSize="30"
+                                            Tone="{x:Bind Tone}" />
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                                            <TextBlock FontWeight="SemiBold" Text="{x:Bind TitleText}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock
+                                                MaxLines="1"
+                                                Style="{StaticResource ZCaptionStyle}"
+                                                Text="{x:Bind Detail}"
+                                                TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock
+                                            Grid.Column="3"
+                                            VerticalAlignment="Center"
+                                            Style="{StaticResource ZCaptionStyle}"
+                                            Text="{x:Bind DurationDisplayText}"
+                                            TextTrimming="CharacterEllipsis"
+                                            TextWrapping="NoWrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+
+                        <!-- Azione selezionata -->
+                        <Border
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            Margin="4,0,16,16"
+                            Padding="16"
+                            VerticalAlignment="Top"
+                            Style="{StaticResource ZInsetStyle}"
+                            Visibility="{x:Bind ui:FusionBossUi.ShowIfNotNull(ViewModel.SelectedTimelineStep), Mode=OneWay}">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:GlyphTile
+                                        VerticalAlignment="Top"
+                                        Glyph="{x:Bind ViewModel.SelectedTimelineStep.CategoryGlyph, Mode=OneWay}"
+                                        TileSize="36"
+                                        Tone="{x:Bind ViewModel.SelectedTimelineStep.Tone, Mode=OneWay}" />
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock
+                                            FontWeight="SemiBold"
+                                            Text="{x:Bind ViewModel.SelectedTimelineStep.TitleText, Mode=OneWay}"
+                                            TextWrapping="Wrap" />
+                                        <TextBlock Style="{StaticResource ZCaptionStyle}" Text="{x:Bind ViewModel.SelectedTimelineStep.CategoryText, Mode=OneWay}" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="{x:Bind ViewModel.SelectedTimelineStep.Detail, Mode=OneWay}" TextWrapping="Wrap" />
+                                <TextBlock
+                                    Style="{StaticResource ZCaptionStyle}"
+                                    Text="{x:Bind ViewModel.SelectedTimelineStep.DataFlowDisplayText, Mode=OneWay}"
+                                    Visibility="{x:Bind ViewModel.SelectedTimelineStep.HasDataFlow, Mode=OneWay}" />
+                                <StackPanel Spacing="3">
+                                    <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Quando" />
+                                    <TextBlock Text="{x:Bind ViewModel.SelectedTimelineStep.StartHintText, Mode=OneWay}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Come si comporta" />
+                                    <TextBlock Text="{x:Bind ViewModel.SelectedTimelineStep.DurationDisplayText, Mode=OneWay}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Spacing="3" Visibility="{x:Bind ViewModel.SelectedTimelineStep.HasSkill, Mode=OneWay}">
+                                    <TextBlock Style="{StaticResource ZFieldLabelStyle}" Text="Attacco usato" />
+                                    <TextBlock Text="{x:Bind ViewModel.SelectedTimelineStep.SkillDisplayText, Mode=OneWay}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Button
+                                    Click="ShowInArena_Click"
+                                    Visibility="{x:Bind ViewModel.SelectedTimelineStep.HasAttackGeometry, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon FontSize="14" Glyph="&#xE9A6;" />
+                                        <TextBlock Text="Vedi l'attacco nell'arena" />
+                                    </StackPanel>
+                                </Button>
+                                <Expander
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    Header="Dettagli tecnici">
+                                    <TextBlock Style="{StaticResource ZTechnicalTextStyle}" Text="{x:Bind ViewModel.SelectedTimelineStep.TechnicalText, Mode=OneWay}" />
+                                </Expander>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

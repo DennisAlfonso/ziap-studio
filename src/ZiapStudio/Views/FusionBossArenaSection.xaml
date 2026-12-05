@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="ZiapStudio.Views.FusionBossArenaSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:ZiapStudio.Views"
+    xmlns:vm="using:ZiapStudio.ViewModels">
+
+    <Grid Padding="28,12,28,24" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Cosa si sta guardando -->
+        <!-- I selettori si restringono con la finestra; il pulsante della finestra resta a destra. -->
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="3*" MinWidth="170" MaxWidth="340" />
+                <ColumnDefinition Width="3*" MinWidth="170" MaxWidth="300" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="0.01*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <ComboBox
+                Width="260"
+                VerticalAlignment="Bottom"
+                DisplayMemberPath="DisplayName"
+                Header="Arena"
+                ItemsSource="{x:Bind ViewModel.EncounterArenas, Mode=OneWay}"
+                SelectedItem="{x:Bind ViewModel.SelectedArena, Mode=OneWay}"
+                SelectionChanged="ArenaCombo_SelectionChanged"
+                Visibility="{x:Bind ViewModel.HasMultipleArenas, Mode=OneWay}" />
+            <ComboBox
+                Grid.Column="1"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Bottom"
+                DisplayMemberPath="DisplayName"
+                Header="Mappa"
+                ItemsSource="{x:Bind ViewModel.Maps, Mode=OneWay}"
+                SelectedItem="{x:Bind ViewModel.SelectedMap, Mode=OneWay}"
+                SelectionChanged="MapCombo_SelectionChanged"
+                ToolTipService.ToolTip="La mappa RPG Maker su cui si svolge lo scontro" />
+            <ComboBox
+                Grid.Column="2"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Bottom"
+                DisplayMemberPath="FriendlyName"
+                Header="Prova registrata (per il confronto)"
+                IsEnabled="{x:Bind ViewModel.HasRuntimeTraces, Mode=OneWay}"
+                ItemsSource="{x:Bind ViewModel.RuntimeTraces, Mode=OneWay}"
+                PlaceholderText="Nessuna prova registrata"
+                SelectedItem="{x:Bind ViewModel.SelectedRuntimeTrace, Mode=OneWay}"
+                SelectionChanged="TraceCombo_SelectionChanged"
+                ToolTipService.ToolTip="Una partita di prova già giocata: la mostriamo sopra l'anteprima per confrontarla con ciò che hai disegnato" />
+            <Button
+                Grid.Column="3"
+                VerticalAlignment="Bottom"
+                AutomationProperties.Name="Aggiorna l'elenco delle prove registrate"
+                Click="RefreshTraces_Click"
+                ToolTipService.ToolTip="Cerca nuove prove registrate dalle partite di prova">
+                <FontIcon FontSize="14" Glyph="&#xE72C;" />
+            </Button>
+            <Button
+                Grid.Column="5"
+                VerticalAlignment="Bottom"
+                Click="OpenPreviewWindow_Click"
+                ToolTipService.ToolTip="Apre l'anteprima in una finestra separata, ridimensionabile, che resta sincronizzata">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontSize="14" Glyph="&#xE8A7;" />
+                    <TextBlock Text="{x:Bind ViewModel.ArenaPreviewWindowButtonText, Mode=OneWay}" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- Anteprima: occupa tutto lo spazio rimasto -->
+        <Border
+            Grid.Row="1"
+            MinHeight="280"
+            Background="#101218"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <Grid>
+                <Grid x:Name="EmbeddedArenaPreviewHost" />
+
+                <Grid
+                    x:Name="DetachedArenaPreviewPlaceholder"
+                    Padding="32"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    Visibility="Collapsed">
+                    <StackPanel
+                        MaxWidth="480"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="10">
+                        <ui:GlyphTile
+                            HorizontalAlignment="Center"
+                            Glyph="&#xE8A7;"
+                            TileSize="52"
+                            Tone="Accent" />
+                        <TextBlock
+                            HorizontalAlignment="Center"
+                            Style="{StaticResource ZSectionTitleStyle}"
+                            Text="L'anteprima è in un'altra finestra"
+                            TextAlignment="Center" />
+                        <TextBlock
+                            HorizontalAlignment="Center"
+                            Style="{StaticResource ZCaptionStyle}"
+                            Text="Arena e mappa restano sincronizzate con ZIAP Studio: se le cambi qui, cambiano anche là."
+                            TextAlignment="Center" />
+                        <StackPanel
+                            Margin="0,8,0,0"
+                            HorizontalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="8">
+                            <Button Click="ShowDetachedPreview_Click" Content="Mostra la finestra" />
+                            <Button
+                                Click="AttachPreview_Click"
+                                Content="Riporta qui"
+                                Style="{ThemeResource AccentButtonStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Nessuna arena collegata -->
+                <Grid
+                    Padding="32"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    Visibility="{x:Bind ui:FusionBossUi.ShowIfNot(ViewModel.HasArenaMap), Mode=OneWay}">
+                    <StackPanel
+                        MaxWidth="480"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="10">
+                        <ui:GlyphTile
+                            HorizontalAlignment="Center"
+                            Glyph="&#xE9A6;"
+                            TileSize="52" />
+                        <TextBlock
+                            HorizontalAlignment="Center"
+                            Style="{StaticResource ZSectionTitleStyle}"
+                            Text="Questo scontro non ha un'arena collegata"
+                            TextAlignment="Center" />
+                        <TextBlock
+                            HorizontalAlignment="Center"
+                            Style="{StaticResource ZCaptionStyle}"
+                            Text="Per vedere dove si svolge, collega una mappa all'arena nel file FusionArenas.json. Il controllo «Controlli» indica cosa manca."
+                            TextAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -447,6 +447,7 @@ public sealed partial class FusionArenaPreviewView : UserControl
                     : new
                     {
                         id = viewModel.SelectedSequence.Id,
+                        displayName = viewModel.SelectedSequence.DisplayName,
                         minimumDurationFrames = viewModel.SelectedSequence.Sequence.MinimumDurationFrames,
                         hasDynamicTiming = viewModel.SelectedSequence.Sequence.HasDynamicTiming,
                         firstInexactFrame = viewModel.TimelineFirstInexactFrame,
@@ -517,7 +518,7 @@ public sealed partial class FusionArenaPreviewView : UserControl
                             : new
                             {
                                 traceId = viewModel.SelectedRuntimeTrace?.Trace.TraceId,
-                                traceName = viewModel.SelectedRuntimeTrace?.DisplayName,
+                                traceName = viewModel.SelectedRuntimeTrace?.FriendlyName,
                                 sequenceRunId = viewModel.RuntimeTraceAnalysis.SequenceRunId,
                                 runtimeStartFrame = viewModel.RuntimeTraceAnalysis.RuntimeStartFrame,
                                 events = viewModel.RuntimeTraceAnalysis.Events

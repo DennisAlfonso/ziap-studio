@@ -10,7 +10,7 @@ using ZiapStudio.Services.Fusion.Bosses;
 
 namespace ZiapStudio.ViewModels;
 
-public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
+public sealed partial class FusionBossDocumentViewModel : INotifyPropertyChanged
 {
     private FusionBossEncounterViewModel? _selectedEncounter;
     private FusionBossPhaseViewModel? _selectedPhase;
@@ -41,6 +41,9 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
     private string _editorStatusText = "Modifica i campi e applicali in memoria; Ctrl+S salva il file.";
     private readonly FusionRuntimeTraceService _runtimeTraceService = new();
     private readonly FusionBossEditSession? _editSession;
+    // Il punto del JSON da cui sono stati caricati i campi di testo: è lì che vanno riscritti.
+    private string? _editorPhasePointer;
+    private string? _editorSequencePointer;
     private static readonly JsonSerializerOptions EditorJsonOptions = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
@@ -49,10 +52,12 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
 
     public FusionBossDocumentViewModel(
         FusionBossWorkspaceDocument document,
-        FusionBossEditSession? editSession)
+        FusionBossEditSession? editSession,
+        FusionBossBarPresetService? barPresets = null)
     {
         Document = document;
         _editSession = editSession;
+        Combat = new FusionBossCombatViewModel(document, editSession, barPresets);
         if (_editSession is not null)
         {
             _editSession.PropertyChanged += EditSession_PropertyChanged;
@@ -88,6 +93,9 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
 
     public FusionBossWorkspaceDocument Document { get; }
 
+    /// <summary>I dati del boss e dei nemici dello scontro scelto (sezione «Boss»).</summary>
+    public FusionBossCombatViewModel Combat { get; }
+
     public IReadOnlyList<FusionBossDatabaseViewModel> Databases { get; }
 
     public IReadOnlyList<FusionBossPluginViewModel> Plugins { get; }
@@ -109,12 +117,14 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
             {
                 return;
             }
+            CommitPendingEdits();
             _selectedEncounter = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(SelectedEncounterSubtitle));
             OnPropertyChanged(nameof(Phases));
-            SelectedPhase = value?.Phases.FirstOrDefault(phase => phase.IsInitial) ??
-                value?.Phases.FirstOrDefault();
+            OnEncounterContextChanged();
+            Combat.SetEncounter(value);
+            SelectedPhase = value?.DefaultPhase;
             SelectedArena = value is null
                 ? SelectedArena
                 : Arenas.FirstOrDefault(arena => arena.EncounterId.Equals(
@@ -137,6 +147,7 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
             {
                 return;
             }
+            CommitPendingEdits();
             _selectedPhase = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(Sequences));
@@ -144,9 +155,8 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(ExecutionGraph));
             OnPropertyChanged(nameof(ExecutionGraphSummaryText));
             OnPropertyChanged(nameof(ExecutionGraphWarningText));
-            SelectedSequence = value?.Sequences.FirstOrDefault(sequence =>
-                sequence.Sequence.SourceKind == FusionBossTimelineSourceKind.Sequence) ??
-                value?.Sequences.FirstOrDefault();
+            OnPhaseContextChanged();
+            SelectedSequence = value?.DefaultSequence;
             SelectedExecutionNode = value?.ExecutionGraph.Nodes.FirstOrDefault(node =>
                 node.Kind == FusionBossExecutionNodeKind.PhaseEntry) ??
                 value?.ExecutionGraph.Nodes.FirstOrDefault();
@@ -166,8 +176,10 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
             {
                 return;
             }
+            CommitPendingEdits();
             _selectedSequence = value;
             OnPropertyChanged();
+            OnSequenceContextChanged();
             OnPropertyChanged(nameof(TimelineSteps));
             OnPropertyChanged(nameof(TimelineTitle));
             OnPropertyChanged(nameof(TimelineSubtitle));
@@ -359,36 +371,40 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
 
     public void ApplyPhaseEdits()
     {
-        if (_editSession is null || PhasePointer() is not { } pointer)
+        // Si scrive sempre dove i campi sono stati caricati, non sulla selezione corrente:
+        // durante un cambio di fase i campi contengono ancora i valori della fase precedente.
+        if (_editSession is null || _editorPhasePointer is not { } pointer)
         {
             EditorStatusText = "Seleziona una fase prima di applicare le modifiche.";
             return;
         }
-        _editSession.SetValues(
-        [
-            ($"{pointer}/displayName", JsonValue.Create(EditorPhaseDisplayName)),
-            ($"{pointer}/summary", JsonValue.Create(EditorPhaseSummary)),
-            ($"{pointer}/playerGoal", JsonValue.Create(EditorPhasePlayerGoal)),
-            ($"{pointer}/designerIntent", JsonValue.Create(EditorPhaseDesignerIntent)),
-        ]);
-        EditorStatusText = "Metadati della fase applicati in memoria; timeline e preview si riallineano dopo il salvataggio.";
+        var changes = new List<(string Pointer, JsonNode? Value)>();
+        AddTextChange(changes, $"{pointer}/displayName", EditorPhaseDisplayName);
+        AddTextChange(changes, $"{pointer}/summary", EditorPhaseSummary);
+        AddTextChange(changes, $"{pointer}/playerGoal", EditorPhasePlayerGoal);
+        AddTextChange(changes, $"{pointer}/designerIntent", EditorPhaseDesignerIntent);
+        if (_editSession.SetValues(changes))
+        {
+            EditorStatusText = "Modifiche alla fase registrate: salvale con Ctrl+S per scriverle nel progetto.";
+        }
     }
 
     public void ApplySequenceEdits()
     {
-        if (_editSession is null || !CanEditSelectedSequence || SequencePointer() is not { } pointer)
+        if (_editSession is null || _editorSequencePointer is not { } pointer)
         {
             EditorStatusText = "Gli hook di fase si modificano attraverso i loro step.";
             return;
         }
-        _editSession.SetValues(
-        [
-            ($"{pointer}/displayName", JsonValue.Create(EditorSequenceDisplayName)),
-            ($"{pointer}/summary", JsonValue.Create(EditorSequenceSummary)),
-            ($"{pointer}/playerGoal", JsonValue.Create(EditorSequencePlayerGoal)),
-            ($"{pointer}/designerIntent", JsonValue.Create(EditorSequenceDesignerIntent)),
-        ]);
-        EditorStatusText = "Metadati della sequenza applicati in memoria; timeline e preview si riallineano dopo il salvataggio.";
+        var changes = new List<(string Pointer, JsonNode? Value)>();
+        AddTextChange(changes, $"{pointer}/displayName", EditorSequenceDisplayName);
+        AddTextChange(changes, $"{pointer}/summary", EditorSequenceSummary);
+        AddTextChange(changes, $"{pointer}/playerGoal", EditorSequencePlayerGoal);
+        AddTextChange(changes, $"{pointer}/designerIntent", EditorSequenceDesignerIntent);
+        if (_editSession.SetValues(changes))
+        {
+            EditorStatusText = "Modifiche alla sequenza registrate: salvale con Ctrl+S per scriverle nel progetto.";
+        }
     }
 
     public void ApplyStepJson()
@@ -450,6 +466,7 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
             OnPropertyChanged();
             OnPropertyChanged(nameof(Maps));
             OnPropertyChanged(nameof(ArenaSummaryText));
+            OnArenaContextChanged();
             SelectedMap = value?.Maps.FirstOrDefault();
         }
     }
@@ -469,6 +486,7 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
             _selectedMap = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(MapSummaryText));
+            OnMapContextChanged();
             OnPropertyChanged(nameof(TimelineMaximumFrame));
             OnPropertyChanged(nameof(PreviewFrameText));
             PreviewFrame = Math.Min(PreviewFrame, TimelineMaximumFrame);
@@ -860,6 +878,7 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
                 : _runtimeTraces.FirstOrDefault(item => item.Trace.MapId == mapId)
             : previous ?? _runtimeTraces.FirstOrDefault();
         OnPropertyChanged(nameof(RuntimeTraceStatusText));
+        NotifyRuntimeReviewChanged();
     }
 
     private void AlignArenaToRuntimeTrace()
@@ -913,7 +932,9 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
             .OrderBy(comparison => RuntimeStatusSortOrder(comparison.Status))
             .ThenBy(comparison => comparison.ExpectedExecutionFrame)
             .ThenBy(comparison => comparison.CastIndex)
-            .Select(comparison => new FusionRuntimeAttackComparisonViewModel(comparison))
+            .Select(comparison => new FusionRuntimeAttackComparisonViewModel(
+                comparison,
+                SkillNameFor(comparison.SkillId)))
             .ToArray();
         OnPropertyChanged(nameof(RuntimeAttackComparisons));
         OnPropertyChanged(nameof(RuntimeAlignedCount));
@@ -923,6 +944,7 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(RuntimeReviewListHeader));
         OnPropertyChanged(nameof(RuntimeReviewSummaryText));
         OnPropertyChanged(nameof(RuntimeReviewEmptyText));
+        NotifyRuntimeReviewChanged();
         SelectedRuntimeAttack = _runtimeAttackComparisons.FirstOrDefault(item =>
             !string.IsNullOrWhiteSpace(previousCastId) &&
             item.Comparison.CastId.Equals(previousCastId, StringComparison.OrdinalIgnoreCase)) ??
@@ -972,22 +994,26 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
             nameof(FusionBossEditSession.CanRedo))
         {
             RefreshEditorFields();
+            Combat.Refresh();
             OnPropertyChanged(nameof(EditorCanUndo));
             OnPropertyChanged(nameof(EditorCanRedo));
             OnPropertyChanged(nameof(EditorIsDirty));
             OnPropertyChanged(nameof(EditorDirtyText));
+            OnPropertyChanged(nameof(UnsavedChangesText));
         }
     }
 
     private void RefreshEditorFields()
     {
         var phasePointer = PhasePointer();
+        _editorPhasePointer = phasePointer;
         EditorPhaseDisplayName = ReadEditorText(phasePointer, "displayName");
         EditorPhaseSummary = ReadEditorText(phasePointer, "summary");
         EditorPhasePlayerGoal = ReadEditorText(phasePointer, "playerGoal");
         EditorPhaseDesignerIntent = ReadEditorText(phasePointer, "designerIntent");
 
         var sequencePointer = SequencePointer();
+        _editorSequencePointer = sequencePointer;
         EditorSequenceDisplayName = ReadEditorText(sequencePointer, "displayName");
         EditorSequenceSummary = ReadEditorText(sequencePointer, "summary");
         EditorSequencePlayerGoal = ReadEditorText(sequencePointer, "playerGoal");
@@ -998,6 +1024,7 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
                 ? step.ToJsonString(EditorJsonOptions)
                 : string.Empty;
         OnPropertyChanged(nameof(CanEditSelectedSequence));
+        OnPropertyChanged(nameof(IsEditingSequence));
         OnPropertyChanged(nameof(CanEditSelectedStep));
         OnPropertyChanged(nameof(EditorSelectionText));
     }
@@ -1082,20 +1109,33 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
         var segments = target.AbsolutePath.Trim('/').Split(
             '/',
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (segments.Length < 3 ||
-            !segments[0].Equals("encounters", StringComparison.OrdinalIgnoreCase) ||
+        if (segments.Length < 3)
+        {
+            return false;
+        }
+        var recordId = Uri.UnescapeDataString(segments[2]);
+        if (segments[0].Equals("arenas", StringComparison.OrdinalIgnoreCase) &&
+            segments[1].Equals("arenas", StringComparison.OrdinalIgnoreCase))
+        {
+            return TryNavigateToArena(recordId);
+        }
+        if (segments[0].Equals("combat", StringComparison.OrdinalIgnoreCase))
+        {
+            return TryNavigateToCombat(segments[1], recordId);
+        }
+        if (!segments[0].Equals("encounters", StringComparison.OrdinalIgnoreCase) ||
             !segments[1].Equals("encounters", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
-        var encounterId = Uri.UnescapeDataString(segments[2]);
         var encounter = Encounters.FirstOrDefault(candidate =>
-            candidate.Id.Equals(encounterId, StringComparison.OrdinalIgnoreCase));
+            candidate.Id.Equals(recordId, StringComparison.OrdinalIgnoreCase));
         if (encounter is null)
         {
             return false;
         }
         SelectedEncounter = encounter;
+        ActiveSection = FusionBossSection.Overview;
         return true;
     }
 
@@ -1121,6 +1161,7 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
             _editSession.PropertyChanged -= EditSession_PropertyChanged;
         }
         ReattachArenaPreviewOnWindowClose = false;
+        _traceLoadCancellation?.Cancel();
         ExternalSurfacesCloseRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -1139,7 +1180,7 @@ public sealed class FusionBossDocumentViewModel : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }
 
-public sealed class FusionRuntimeTraceViewModel
+public sealed partial class FusionRuntimeTraceViewModel
 {
     public FusionRuntimeTraceViewModel(FusionRuntimeTrace trace)
     {
@@ -1171,11 +1212,16 @@ public sealed class FusionRuntimeTraceViewModel
         $"{Math.Max(1, Trace.SampleEveryFrames)}f · {Trace.StopReason}";
 }
 
-public sealed class FusionRuntimeAttackComparisonViewModel
+public sealed partial class FusionRuntimeAttackComparisonViewModel
 {
-    public FusionRuntimeAttackComparisonViewModel(FusionRuntimeAttackComparison comparison)
+    private readonly string? _skillName;
+
+    public FusionRuntimeAttackComparisonViewModel(
+        FusionRuntimeAttackComparison comparison,
+        string? skillName = null)
     {
         Comparison = comparison;
+        _skillName = skillName;
     }
 
     public FusionRuntimeAttackComparison Comparison { get; }
@@ -1337,7 +1383,7 @@ public sealed class FusionBossMapSceneViewModel
         $"{Scene.Width}×{Scene.Height} tile · {Scene.Markers.Count(marker => marker.Kind == FusionBossMapMarkerKind.Anchor)} anchor · {Scene.Markers.Count(marker => marker.Kind == FusionBossMapMarkerKind.Role)} ruoli · {Scene.TilesetName}";
 }
 
-public sealed class FusionBossEncounterViewModel
+public sealed partial class FusionBossEncounterViewModel
 {
     public FusionBossEncounterViewModel(FusionBossEncounterDefinition encounter)
     {
@@ -1345,6 +1391,10 @@ public sealed class FusionBossEncounterViewModel
         Phases = encounter.Phases
             .Select(phase => new FusionBossPhaseViewModel(phase))
             .ToArray();
+        foreach (var phase in Phases)
+        {
+            phase.LinkTransitions(Phases);
+        }
     }
 
     public FusionBossEncounterDefinition Encounter { get; }
@@ -1353,14 +1403,16 @@ public sealed class FusionBossEncounterViewModel
 
     public string Id => Encounter.Id;
 
-    public string DisplayName => Encounter.DisplayName;
+    public string DisplayName => HasAuthoredName
+        ? Encounter.DisplayName
+        : FusionBossLanguage.Humanize(Encounter.Id);
 
     public string BossText => $"Boss: {Encounter.BossId}";
 
     public string PhaseCountText => $"{Phases.Count} fasi";
 }
 
-public sealed class FusionBossPhaseViewModel
+public sealed partial class FusionBossPhaseViewModel
 {
     public FusionBossPhaseViewModel(FusionBossPhaseDefinition phase)
     {
@@ -1379,9 +1431,9 @@ public sealed class FusionBossPhaseViewModel
 
     public string Id => Phase.Id;
 
-    public string DisplayName => string.IsNullOrWhiteSpace(Phase.DisplayName)
-        ? Phase.Id
-        : Phase.DisplayName;
+    public string DisplayName => HasAuthoredName
+        ? Phase.DisplayName
+        : FusionBossLanguage.PhaseFallbackName(Phase.Id);
 
     public string TechnicalIdText => Phase.Id;
 
@@ -1477,7 +1529,7 @@ public sealed class FusionBossPhaseViewModel
     }
 }
 
-public sealed class FusionBossSequenceViewModel
+public sealed partial class FusionBossSequenceViewModel
 {
     public FusionBossSequenceViewModel(FusionBossSequenceDefinition sequence)
     {
@@ -1493,14 +1545,14 @@ public sealed class FusionBossSequenceViewModel
 
     public string Id => Sequence.Id;
 
-    public string DisplayName => string.IsNullOrWhiteSpace(Sequence.DisplayName)
-        ? Sequence.Id
-        : Sequence.DisplayName;
+    public string DisplayName => IsNamed
+        ? Sequence.DisplayName
+        : FusionBossLanguage.Humanize(Sequence.Id);
 
     public string TechnicalIdText => Sequence.Id;
 
     public string SummaryText => string.IsNullOrWhiteSpace(Sequence.Summary)
-        ? "La sequenza e' spiegata automaticamente dai suoi step."
+        ? "La sequenza è spiegata automaticamente dalle sue azioni."
         : Sequence.Summary;
 
     public string PlayerGoalText => string.IsNullOrWhiteSpace(Sequence.PlayerGoal)
@@ -1540,7 +1592,7 @@ public sealed class FusionBossSequenceViewModel
     public string StepCountText => $"{Steps.Count} step";
 }
 
-public sealed class FusionBossTimelineStepViewModel
+public sealed partial class FusionBossTimelineStepViewModel
 {
     public FusionBossTimelineStepViewModel(FusionBossTimelineStep step)
     {
@@ -1683,7 +1735,7 @@ public sealed class FusionBossPluginViewModel
         : Plugin.IsRequired ? "Richiesto" : "Non attivo";
 }
 
-public sealed class FusionBossDiagnosticViewModel
+public sealed partial class FusionBossDiagnosticViewModel
 {
     public FusionBossDiagnosticViewModel(FusionBossDiagnostic diagnostic)
     {

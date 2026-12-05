@@ -22,6 +22,7 @@ public sealed class RpgMakerDatabaseDocumentViewModel : INotifyPropertyChanged
     private readonly WeaponCreationService _weaponCreationService = new();
     private string _searchText = string.Empty;
     private RpgMakerDatabaseRowViewModel? _selectedEntry;
+    private HashSet<int> _synthChestIds = [];
     private IReadOnlyList<PreflightIssue> _preflightIssues = [];
 
     public RpgMakerDatabaseDocumentViewModel(
@@ -90,6 +91,7 @@ public sealed class RpgMakerDatabaseDocumentViewModel : INotifyPropertyChanged
             {
                 RebuildInspector();
                 OnPropertyChanged(nameof(SelectedEntryTitle));
+                OnPropertyChanged(nameof(SelectedIsSynthChest));
             }
         }
     }
@@ -97,6 +99,11 @@ public sealed class RpgMakerDatabaseDocumentViewModel : INotifyPropertyChanged
     public string ItemCountText => _allEntries.Count == 1
         ? "1 elemento"
         : $"{_allEntries.Count} elementi";
+
+    public bool SelectedIsSynthChest => _definition.ResourceName.Equals("items", StringComparison.OrdinalIgnoreCase) && SelectedEntry is { } row &&
+        (_synthChestIds.Contains(row.Entry.Id) || ZiapStudio.Core.Fusion.Drops.DropTablesCatalog.HasChestTag(
+            _editSession.TryGetValue(row.Entry.Id, "note", out var note) ? ZiapStudio.Core.Fusion.Drops.DropTablesCatalog.Text(note) : row.Entry.GetValue("note").RawValue));
+    public void ConfigureSynthChests(IEnumerable<int> ids) { _synthChestIds = ids.ToHashSet(); OnPropertyChanged(nameof(SelectedIsSynthChest)); }
 
     public string FilteredCountText => FilteredEntries.Count == _allEntries.Count
         ? ItemCountText
@@ -253,6 +260,7 @@ public sealed class RpgMakerDatabaseDocumentViewModel : INotifyPropertyChanged
 
         OnPropertyChanged(nameof(ChangeCountText));
         OnPropertyChanged(nameof(CanCreateWeapon));
+        OnPropertyChanged(nameof(SelectedIsSynthChest));
     }
 
     private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)

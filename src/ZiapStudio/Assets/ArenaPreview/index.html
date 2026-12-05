@@ -50,7 +50,10 @@
             color: #cbd0dc; background: rgba(10,12,17,.84); font-size: 11px; z-index: 3;
             pointer-events: none; user-select: none;
         }
-        #attack-info strong { display: block; margin-bottom: 3px; color: #f1f3f7; font-size: 12px; }
+        #attack-info strong { display: block; margin-bottom: 3px; color: #f1f3f7; font-size: 13px; }
+        #attack-info .summary { color: #e6e9f1; font-size: 12px; margin-bottom: 2px; }
+        #attack-info .tech-title { margin-top: 7px; color: #7f8797; font-size: 11px; font-weight: 600; }
+        #attack-info .tech { color: #8f96a6; font-size: 10px; }
         #scheduler {
             position: absolute; left: 50%; bottom: 10px; display: grid; align-items: center;
             grid-template-columns: auto auto minmax(140px, 1fr) auto; grid-template-rows: auto 72px;
@@ -77,14 +80,14 @@
             margin: 0; accent-color: #ffb43b; cursor: ew-resize;
         }
         .scheduler-lane-label {
-            position: absolute; left: 1px; width: 56px; color: #7f8797;
-            font: 700 8px/18px "Segoe UI", sans-serif; letter-spacing: .65px;
+            position: absolute; left: 1px; width: 66px; color: #9aa1b1;
+            font: 600 11px/18px "Segoe UI", sans-serif;
         }
         .scheduler-lane-label.expected { top: 1px; }
         .scheduler-lane-label.runtime { top: 29px; color: #c38add; }
         #scheduler-ranges, #scheduler-markers,
         #scheduler-runtime-ranges, #scheduler-runtime-markers {
-            position: absolute; left: 62px; right: 8px; pointer-events: none;
+            position: absolute; left: 72px; right: 8px; pointer-events: none;
         }
         #scheduler-ranges { top: 20px; height: 5px; }
         #scheduler-runtime-ranges { top: 49px; height: 5px; }
@@ -128,6 +131,13 @@
             position: absolute; right: -7px; top: -6px; min-width: 13px; height: 13px; padding: 0 2px;
             border-radius: 7px; color: #15171d; background: #ffcf5c; font: 700 8px/13px "Segoe UI";
         }
+        /* Poco spazio in altezza: prima si nascondono i dettagli tecnici, poi tutto il pannello. */
+        @media (max-height: 620px) {
+            #attack-info .tech, #attack-info .tech-title { display: none; }
+        }
+        @media (max-height: 440px) {
+            #attack-info { display: none !important; }
+        }
         #scheduler-tooltip {
             position: fixed; display: none; width: max-content; max-width: min(430px, calc(100% - 24px));
             padding: 8px 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 7px;
@@ -149,28 +159,28 @@
         <button id="reset" type="button" title="Adatta l'intera arena (0)">Adatta</button>
         <button id="zoom-in" class="zoom" type="button" title="Aumenta zoom (+)">+</button>
         <span class="separator"></span>
-        <button data-layer="grid" class="active" type="button" aria-pressed="true" title="Mostra o nasconde la griglia (G)">Griglia</button>
-        <button data-layer="regions" type="button" aria-pressed="false" title="Mostra o nasconde le regioni (R)">Regioni</button>
-        <button data-layer="passability" type="button" aria-pressed="false" title="Mostra i lati bloccati dalla passabilità RPG Maker (P)">Passabilità</button>
-        <button data-layer="anchors" class="active arena-only" type="button" aria-pressed="true" title="Mostra o nasconde gli anchor (A)">Anchor</button>
-        <button data-layer="roles" class="active arena-only" type="button" aria-pressed="true" title="Mostra o nasconde i ruoli">Ruoli</button>
+        <button data-layer="grid" class="active" type="button" aria-pressed="true" title="Mostra o nasconde la griglia delle caselle (G)">Griglia</button>
+        <button data-layer="regions" type="button" aria-pressed="false" title="Mostra o nasconde le regioni colorate di RPG Maker (R)">Regioni</button>
+        <button data-layer="passability" type="button" aria-pressed="false" title="Mostra dove i personaggi non possono passare, secondo RPG Maker (P)">Passaggi</button>
+        <button data-layer="anchors" class="active arena-only" type="button" aria-pressed="true" title="Mostra o nasconde i punti di riferimento dell'arena, detti anchor (A)">Punti</button>
+        <button data-layer="roles" class="active arena-only" type="button" aria-pressed="true" title="Mostra o nasconde dove si posizionano boss, giocatore e altri ruoli">Ruoli</button>
         <span class="separator attack-only" hidden></span>
-        <button data-layer="attackTelegraph" class="active telegraph attack-only" hidden type="button" aria-pressed="true">Telegraph</button>
-        <button data-layer="attackHitbox" class="active hitbox attack-only" hidden type="button" aria-pressed="true">Hitbox</button>
-        <button data-layer="attackTrajectory" class="active trajectory attack-only" hidden type="button" aria-pressed="true">Traiettoria</button>
-        <button data-layer="runtimeTrace" class="active runtime attack-only" hidden type="button" aria-pressed="true">Runtime</button>
-        <span class="hint">Trascina per spostare · rotella per zoom</span>
+        <button data-layer="attackTelegraph" class="active telegraph attack-only" hidden type="button" aria-pressed="true" title="L'avviso (telegraph) che compare prima del colpo">Avviso</button>
+        <button data-layer="attackHitbox" class="active hitbox attack-only" hidden type="button" aria-pressed="true" title="La zona di danno (hitbox) del colpo">Zona di danno</button>
+        <button data-layer="attackTrajectory" class="active trajectory attack-only" hidden type="button" aria-pressed="true" title="Il percorso che fa il colpo">Traiettoria</button>
+        <button data-layer="runtimeTrace" class="active runtime attack-only" hidden type="button" aria-pressed="true" title="Cosa è successo davvero in una prova registrata (runtime)">Prova reale</button>
+        <span class="hint">Trascina per spostare, rotella per lo zoom</span>
     </div>
     <div id="status">In attesa della scena…</div>
     <div id="attack-info"></div>
     <div id="scheduler" hidden>
-        <button id="scheduler-mode" type="button" title="Alterna geometria statica e simulazione temporale">Simula</button>
+        <button id="scheduler-mode" type="button" title="Alterna l'immagine fissa dell'attacco e la simulazione nel tempo">Simula</button>
         <button id="scheduler-play" class="zoom" type="button" title="Riproduci o metti in pausa">▶</button>
-        <div id="scheduler-meta"><span id="scheduler-sequence">Sequenza</span><small id="scheduler-context">hover per dettagli · click per selezionare</small></div>
-        <span id="scheduler-time">F 0 / 0</span>
+        <div id="scheduler-meta"><span id="scheduler-sequence">Sequenza</span><small id="scheduler-context">Passa il mouse per i dettagli, clicca per selezionare</small></div>
+        <span id="scheduler-time">0 s / 0 s</span>
         <div id="scheduler-track">
-            <span class="scheduler-lane-label expected">PREVISTO</span>
-            <span class="scheduler-lane-label runtime">RUNTIME</span>
+            <span class="scheduler-lane-label expected">Previsto</span>
+            <span class="scheduler-lane-label runtime">Prova reale</span>
             <div id="scheduler-ranges" aria-hidden="true"></div>
             <div id="scheduler-markers"></div>
             <div id="scheduler-runtime-ranges" aria-hidden="true"></div>

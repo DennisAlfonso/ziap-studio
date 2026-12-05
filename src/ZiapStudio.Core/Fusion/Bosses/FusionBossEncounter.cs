@@ -43,6 +43,12 @@ public sealed record FusionBossTransitionDefinition
     public string TargetPhaseId { get; init; } = string.Empty;
 
     public string ConditionSummary { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Stessa condizione di <see cref="ConditionSummary"/> ma scritta come frase, ad
+    /// esempio «Quando il boss viene sconfitto». Vuota nei dati creati prima di questo campo.
+    /// </summary>
+    public string ConditionDescription { get; init; } = string.Empty;
 }
 
 public sealed record FusionBossSequenceDefinition

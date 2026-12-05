@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Windows.Graphics;
 using ZiapStudio.Platform.Windows;
 using ZiapStudio.Services;
+using ZiapStudio.Services.Git;
 using ZiapStudio.Services.Assets;
 using ZiapStudio.Services.Authentication;
 using ZiapStudio.Services.Documents;
@@ -10,6 +11,7 @@ using ZiapStudio.Services.Editing;
 using ZiapStudio.Services.Fusion.Preflight;
 using ZiapStudio.Services.Fusion.Audio;
 using ZiapStudio.Services.Fusion.Bosses;
+using ZiapStudio.Services.Fusion.Skills;
 using ZiapStudio.Services.Fusion.Story;
 using ZiapStudio.Services.Initialization;
 using ZiapStudio.Services.Integration.Console;
@@ -57,7 +59,10 @@ public sealed partial class MainWindow : Window
         StudioLayoutSettingsService layoutSettingsService,
         StudioLayoutSettings layoutSettings,
         ProjectWriteCoordinator projectWriteCoordinator,
-        ProjectChangeMonitor projectChangeMonitor)
+        ProjectChangeMonitor projectChangeMonitor,
+        FusionSkillWorkspaceService fusionSkillWorkspaceService,
+        FusionBossBarPresetService bossBarPresets,
+        GitPanelFactory gitPanelFactory)
     {
         InitializeComponent();
 
@@ -94,8 +99,10 @@ public sealed partial class MainWindow : Window
             fusionAudioPlaybackResolver,
             audioPreviewService,
             projectWriteCoordinator,
-            projectChangeMonitor);
-        _mainPage = new MainPage(viewModel, layoutSettings);
+            projectChangeMonitor,
+            fusionSkillWorkspaceService,
+            bossBarPresets);
+        _mainPage = new MainPage(viewModel, layoutSettings, gitPanelFactory);
         RootFrame.Content = _mainPage;
         AppWindow.Changed += AppWindow_Changed;
         AppWindow.Closing += AppWindow_Closing;

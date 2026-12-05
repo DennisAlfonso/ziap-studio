@@ -19,6 +19,7 @@ using ZiapStudio.Services.Initialization;
 using ZiapStudio.Services.Fusion.Preflight;
 using ZiapStudio.Services.Fusion.Audio;
 using ZiapStudio.Services.Fusion.Bosses;
+using ZiapStudio.Services.Fusion.Skills;
 using ZiapStudio.Services.Fusion.Story;
 using ZiapStudio.Services.Integration.Console;
 using ZiapStudio.Services.Integration.Remote;
@@ -37,7 +38,9 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
     private readonly AssetPreviewService _assetPreviewService;
     private readonly DocumentEditSessionFactory _editSessionFactory;
     private readonly DocumentSaveService _documentSaveService;
+    private readonly FusionSkillWorkspaceService? _fusionSkillWorkspaceService;
     private readonly FusionBossAuthoringService _fusionBossAuthoringService;
+    private readonly FusionBossBarPresetService _bossBarPresets;
     private readonly IRecentProjectService _recentProjectService;
     private readonly WindowsFolderPickerService _folderPickerService;
     private readonly WindowsShellService _shellService;
@@ -96,8 +99,12 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         FusionAudioPlaybackResolver fusionAudioPlaybackResolver,
         AudioPreviewService audioPreviewService,
         ProjectWriteCoordinator? projectWriteCoordinator = null,
-        ProjectChangeMonitor? projectChangeMonitor = null)
+        ProjectChangeMonitor? projectChangeMonitor = null,
+        FusionSkillWorkspaceService? fusionSkillWorkspaceService = null,
+        FusionBossBarPresetService? bossBarPresets = null)
     {
+        _fusionSkillWorkspaceService = fusionSkillWorkspaceService;
+        _bossBarPresets = bossBarPresets ?? new FusionBossBarPresetService();
         _projectService = projectService;
         _projectInitializationService = projectInitializationService;
         _projectIdGenerator = projectIdGenerator;
@@ -219,6 +226,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool CanCloneFromGit => IsAuthenticated && CanInteract;
+
     public bool CanSignIn => IsNotAuthenticated && !IsAuthenticationBusy;
 
     public bool CanSignOut => IsAuthenticated && !IsAuthenticationBusy;
@@ -273,8 +282,16 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(IsFusionPuzzleDocumentSelected));
                 OnPropertyChanged(nameof(IsFusionBossDocumentSelected));
                 OnPropertyChanged(nameof(IsFusionWorldDocumentSelected));
+                OnPropertyChanged(nameof(IsLightingDocumentSelected));
+                OnPropertyChanged(nameof(IsPrismaticDocumentSelected));
+                OnPropertyChanged(nameof(IsDropTablesDocumentSelected));
+                OnPropertyChanged(nameof(ActiveDropTablesDocument));
+                OnPropertyChanged(nameof(ActivePrismaticDocument));
+                OnPropertyChanged(nameof(ActiveLightingDocument));
                 OnPropertyChanged(nameof(IsFusionStoryDocumentSelected));
                 OnPropertyChanged(nameof(IsFusionSkillDocumentSelected));
+                OnPropertyChanged(nameof(IsFusionEnemyDocumentSelected));
+                OnPropertyChanged(nameof(ActiveFusionEnemyDocument));
                 OnPropertyChanged(nameof(IsDatabaseDocumentSelected));
                 OnPropertyChanged(nameof(IsEditingDocumentSelected));
                 OnPropertyChanged(nameof(ActiveDatabaseDocument));
@@ -304,9 +321,20 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
 
     public bool IsFusionWorldDocumentSelected => SelectedDocument?.IsFusionWorld == true;
 
+    public bool IsLightingDocumentSelected => SelectedDocument?.IsLighting == true;
+    public bool IsPrismaticDocumentSelected => SelectedDocument?.IsPrismatic == true;
+    public bool IsDropTablesDocumentSelected => SelectedDocument?.IsDropTables == true;
+    public DropTablesViewModel? ActiveDropTablesDocument => SelectedDocument?.DropTables;
+    public PrismaticConverterViewModel? ActivePrismaticDocument => SelectedDocument?.Prismatic;
+    public LightingDocumentViewModel? ActiveLightingDocument => SelectedDocument?.Lighting;
+
     public bool IsFusionStoryDocumentSelected => SelectedDocument?.IsFusionStory == true;
 
     public bool IsFusionSkillDocumentSelected => SelectedDocument?.IsFusionSkill == true;
+
+    public bool IsFusionEnemyDocumentSelected => SelectedDocument?.IsFusionEnemy == true;
+
+    public FusionEnemyDocumentViewModel? ActiveFusionEnemyDocument => SelectedDocument?.FusionEnemy;
 
     public bool IsDatabaseDocumentSelected => ActiveDatabaseDocument is not null;
 
@@ -315,9 +343,10 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         IsFusionAudioDocumentSelected ||
         IsFusionPuzzleDocumentSelected ||
         IsFusionBossDocumentSelected ||
-        IsFusionWorldDocumentSelected ||
+        IsFusionWorldDocumentSelected || IsLightingDocumentSelected || IsPrismaticDocumentSelected || IsDropTablesDocumentSelected ||
         IsFusionStoryDocumentSelected ||
-        IsFusionSkillDocumentSelected;
+        IsFusionSkillDocumentSelected ||
+        IsFusionEnemyDocumentSelected;
 
     public RpgMakerDatabaseDocumentViewModel? ActiveDatabaseDocument => SelectedDocument?.Database;
 
@@ -340,11 +369,11 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         SelectedDocument?.FusionSkill;
 
     public bool CanSaveDocument => CanInteract && SelectedDocument?.IsDirty == true &&
-        !(SelectedDocument.EditSession is not null &&
+        !((SelectedDocument.EditSession is not null || SelectedDocument.Lighting is not null || SelectedDocument.FusionEnemy is not null || SelectedDocument.Prismatic is not null || SelectedDocument.DropTables is not null) &&
           _projectWriteCoordinator?.SafetyState is ProjectSafetyState.ProtectedCoexistence or ProjectSafetyState.RevalidationRequired);
 
     public bool CanSaveAll => CanInteract && OpenDocuments.Any(document => document.IsDirty) &&
-        !OpenDocuments.Any(document => document.EditSession?.IsDirty == true &&
+        !OpenDocuments.Any(document => (document.EditSession?.IsDirty == true || document.Lighting?.IsDirty == true || document.FusionEnemy?.IsDirty == true || document.Prismatic?.IsDirty == true || document.DropTables?.IsDirty == true) &&
             _projectWriteCoordinator?.SafetyState is ProjectSafetyState.ProtectedCoexistence or ProjectSafetyState.RevalidationRequired);
 
     public string ProjectSafetyLabel => _projectWriteCoordinator?.SafetyState switch
@@ -423,6 +452,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
             if (SetProperty(ref _isBusy, value))
             {
                 OnPropertyChanged(nameof(CanInteract));
+                OnPropertyChanged(nameof(CanCloneFromGit));
                 OnPropertyChanged(nameof(CanInitialize));
                 NotifyEditingPropertiesChanged();
             }
@@ -546,6 +576,15 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         {
             ErrorMessage = $"Impossibile mostrare il selettore di cartelle: {exception.Message}";
         }
+    }
+
+    public Task<string?> PickFolderAsync(string commitButtonText) =>
+        _folderPickerService.PickProjectFolderAsync(commitButtonText);
+
+    public Task OpenProjectAtPathAsync(string path)
+    {
+        ClearError();
+        return LoadProjectAsync(path);
     }
 
     public Task OpenRecentProjectAsync(ZiapProject project)
@@ -1217,6 +1256,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 var databaseEditSession = _editSessionFactory.Create(databaseDocument, assetPreviews);
                 tab = DocumentTabViewModel.Create(databaseDocument, assetPreviews, databaseEditSession);
                 tab.Database?.ApplyPreflightIssues(_preflightResult.ActiveIssues);
+                if (databaseDocument.Definition.ResourceName == "items") tab.Database?.ConfigureSynthChests(await CreateDropTablesService().ReadBindingIdsAsync(CurrentProject));
             }
             else if (document is FusionAudioDocument fusionAudioDocument)
             {
@@ -1234,14 +1274,47 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                         : null;
                 tab = DocumentTabViewModel.CreateFusionBoss(
                     fusionBossDocument,
-                    new FusionBossDocumentViewModel(fusionBossDocument, bossEditSession),
+                    new FusionBossDocumentViewModel(fusionBossDocument, bossEditSession, _bossBarPresets),
                     bossEditSession);
+                AttachFusionBossSaveHandler(tab);
+            }
+            else if (document is FusionEnemyWorkspaceDocument fusionEnemyDocument)
+            {
+                tab = DocumentTabViewModel.CreateFusionEnemy(
+                    fusionEnemyDocument,
+                    new FusionEnemyDocumentViewModel(
+                        fusionEnemyDocument,
+                        new FusionBossEditSession(fusionEnemyDocument.EditSources())));
+                tab.FusionEnemy!.SaveHandler = () => SaveDocumentAsync(tab);
             }
             else if (document is FusionPuzzleWorkspaceDocument fusionPuzzleDocument)
             {
                 tab = DocumentTabViewModel.CreateFusionPuzzle(
                     fusionPuzzleDocument,
                     new FusionPuzzleDocumentViewModel(fusionPuzzleDocument));
+            }
+            else if (document is DropTablesDocument dropDocument)
+            {
+                var model = new DropTablesViewModel(dropDocument, CreateDropTablesService()); model.InitializeSelection();
+                tab = DocumentTabViewModel.CreateDropTables(dropDocument, model);
+                _projectWriteCoordinator?.TrackSnapshot(dropDocument.Snapshot);
+            }
+            else if (document is PrismaticConverterDocument prismaticDocument)
+            {
+                var fileSystem = new ZiapStudio.Services.FileSystemService();
+                var service = new ZiapStudio.Services.Fusion.Prismatic.PrismaticConverterService(fileSystem,
+                    new AtomicJsonFileWriter(fileSystem, _projectWriteCoordinator));
+                tab = DocumentTabViewModel.CreatePrismatic(prismaticDocument, new PrismaticConverterViewModel(prismaticDocument, service));
+                _projectWriteCoordinator?.TrackSnapshot(prismaticDocument.Snapshot);
+            }
+            else if (document is LightingWorkspaceDocument lightingDocument)
+            {
+                var fileSystem = new ZiapStudio.Services.FileSystemService();
+                var service = new ZiapStudio.Services.Lighting.LightingWorkspaceService(fileSystem,
+                    new ZiapStudio.Services.Integrations.RpgMakerPluginRegistryService(fileSystem),
+                    new AtomicJsonFileWriter(fileSystem, _projectWriteCoordinator), _projectWriteCoordinator);
+                tab = DocumentTabViewModel.CreateLighting(lightingDocument, new LightingDocumentViewModel(lightingDocument, service));
+                tab.Lighting!.SaveHandler = () => SaveDocumentAsync(tab);
             }
             else if (document is FusionWorldWorkspaceDocument fusionWorldDocument)
             {
@@ -1251,9 +1324,16 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
             }
             else if (document is FusionSkillWorkspaceDocument fusionSkillDocument)
             {
+                // Stessa sessione delle tabelle database: salva, annulla e protezione RPG Maker condivisi.
+                var skillEditSession = new DocumentEditSession(fusionSkillDocument.SkillsDatabase);
                 tab = DocumentTabViewModel.CreateFusionSkill(
                     fusionSkillDocument,
-                    new FusionSkillDocumentViewModel(fusionSkillDocument));
+                    new FusionSkillDocumentViewModel(
+                        fusionSkillDocument,
+                        skillEditSession,
+                        CurrentProject,
+                        _fusionSkillWorkspaceService),
+                    skillEditSession);
             }
             else if (document is FusionStoryWorkspaceDocument fusionStoryDocument)
             {
@@ -1283,7 +1363,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
             }
             if (tab.FusionBossEditSession is { } openedBossEditSession)
             {
-                _projectWriteCoordinator?.TrackSnapshot(openedBossEditSession.SourceSnapshot);
+                // Ogni file della sessione viene sorvegliato, non solo quello degli scontri.
+                TrackSessionSnapshots(openedBossEditSession);
             }
             if (document is FusionAudioDocument { SourceSnapshot: { } audioSnapshot })
             {
@@ -1340,6 +1421,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         foreach (var document in OpenDocuments)
         {
             document.FusionBoss?.CloseExternalSurfaces();
+            document.Lighting?.CloseExternalSurfaces();
         }
     }
 
@@ -1360,6 +1442,9 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
     public async Task<DocumentSaveResult?> SaveDocumentAsync(DocumentTabViewModel document)
     {
         ArgumentNullException.ThrowIfNull(document);
+        // Il testo digitato nei campi di Boss Battle va registrato prima del controllo dirty.
+        document.FusionBoss?.CommitPendingEdits();
+        document.FusionEnemy?.CommitPendingEdits();
         if (IsBusy || !document.IsDirty)
         {
             return null;
@@ -1374,9 +1459,31 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
             {
                 result = await SaveFusionAudioAsync(project, fusionAudio);
             }
+            else if (document.DropTables is { } dropTables)
+            {
+                result = await dropTables.SaveAsync();
+                if (result.Status == DocumentSaveStatus.Saved)
+                {
+                    _projectWriteCoordinator?.TrackSnapshot(dropTables.Document.Snapshot);
+                    foreach (var opened in OpenDocuments) opened.Database?.ConfigureSynthChests(dropTables.BoundItemIds);
+                }
+            }
+            else if (document.Prismatic is { } prismatic)
+            {
+                result = await prismatic.SaveAsync();
+                if (result.Status == DocumentSaveStatus.Saved) _projectWriteCoordinator?.TrackSnapshot(prismatic.Document.Snapshot);
+            }
+            else if (document.Lighting is { } lighting)
+            {
+                result = await lighting.SaveAsync();
+            }
             else if (document.EditSession is { } editSession)
             {
                 result = await _documentSaveService.SaveAsync(editSession);
+            }
+            else if (document.FusionEnemy is { } fusionEnemy)
+            {
+                result = await CreateFusionEnemyAuthoringService().SaveAsync(fusionEnemy.Session);
             }
             else if (document.FusionBossEditSession is { } fusionBossEditSession)
             {
@@ -1389,7 +1496,11 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
             ApplySaveResult(document, result);
             if (result.Status == DocumentSaveStatus.Saved)
             {
-                if (document.FusionBossEditSession is not null)
+                if (document.FusionEnemy is not null)
+                {
+                    await ReloadFusionEnemyDocumentAsync(document);
+                }
+                else if (document.FusionBossEditSession is not null)
                 {
                     await ReloadFusionBossDocumentAsync(document);
                 }
@@ -1482,7 +1593,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
     public void UndoSelectedDocument()
     {
         if (SelectedDocument?.EditSession?.Undo() == true ||
-            SelectedDocument?.FusionBossEditSession?.Undo() == true)
+            SelectedDocument?.FusionBossEditSession?.Undo() == true || SelectedDocument?.Lighting?.Undo() == true || SelectedDocument?.Prismatic?.Undo() == true || SelectedDocument?.DropTables?.Undo() == true)
         {
             StatusMessage = $"Annullata l'ultima modifica in {SelectedDocument.DisplayName}.";
         }
@@ -1491,10 +1602,26 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
     public void RedoSelectedDocument()
     {
         if (SelectedDocument?.EditSession?.Redo() == true ||
-            SelectedDocument?.FusionBossEditSession?.Redo() == true)
+            SelectedDocument?.FusionBossEditSession?.Redo() == true || SelectedDocument?.Lighting?.Redo() == true || SelectedDocument?.Prismatic?.Redo() == true || SelectedDocument?.DropTables?.Redo() == true)
         {
             StatusMessage = $"Ripristinata l'ultima modifica in {SelectedDocument.DisplayName}.";
         }
+    }
+
+    private ZiapStudio.Services.Fusion.Drops.DropTablesService CreateDropTablesService()
+    {
+        var fs = new ZiapStudio.Services.FileSystemService();
+        return new(fs, new AtomicJsonFileWriter(fs, _projectWriteCoordinator));
+    }
+
+    public async Task OpenSelectedSynthChestTableAsync()
+    {
+        if (ActiveDatabaseDocument is not { SelectedIsSynthChest: true, SelectedEntry: { } selected }) return;
+        var itemId = selected.Entry.Id;
+        var explorer = FindExplorerItem(ProjectExplorerNodes, new Uri("fhddrops://catalog/"));
+        if (explorer is null) { ErrorMessage = "FHD_DropTables.json non è disponibile nel progetto."; return; }
+        await OpenDocumentAsync(explorer);
+        ActiveDropTablesDocument?.SelectChest(itemId);
     }
 
     public async Task NavigateToReferenceAsync(string target)
@@ -1504,6 +1631,24 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
             return;
         }
 
+        if (targetUri.Scheme == "fhddrops" && targetUri.Host == "catalog")
+        {
+            var drops = FindExplorerItem(ProjectExplorerNodes, new Uri("fhddrops://catalog/"));
+            if (drops is not null)
+            {
+                await OpenDocumentAsync(drops);
+                var parts = targetUri.AbsolutePath.Trim('/').Split('/');
+                if (parts.Length == 2 && parts[0] == "chest" && int.TryParse(parts[1], out var id)) ActiveDropTablesDocument?.SelectChest(id);
+                else if (parts.Length == 2 && parts[0] == "table") ActiveDropTablesDocument?.SelectTable(Uri.UnescapeDataString(parts[1]));
+            }
+            return;
+        }
+        if (targetUri.Scheme == "prismatic" && targetUri.Host == "catalog")
+        {
+            var converter = FindExplorerItem(ProjectExplorerNodes, new Uri("prismatic://catalog/"));
+            if (converter is not null) await OpenDocumentAsync(converter);
+            return;
+        }
         if (targetUri.Scheme.Equals("fusionaudio", StringComparison.OrdinalIgnoreCase) &&
             targetUri.Host.Equals("catalog", StringComparison.OrdinalIgnoreCase))
         {
@@ -1591,6 +1736,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         if (SelectedDocument?.Descriptor.ResourceId == documentResourceId)
         {
             SelectedDocument.Database?.SelectEntryById(entryId);
+            SelectedDocument.FusionEnemy?.Select(entryId);
         }
     }
 
@@ -1708,6 +1854,75 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         {
             OnPropertyChanged(nameof(ActiveFusionBossDocument));
         }
+        if (args.PropertyName == nameof(DocumentTabViewModel.FusionEnemy))
+        {
+            OnPropertyChanged(nameof(ActiveFusionEnemyDocument));
+        }
+    }
+
+    private void TrackSessionSnapshots(FusionBossEditSession session)
+    {
+        foreach (var source in session.Sources)
+        {
+            if (session.SnapshotOf(source) is { } snapshot)
+            {
+                _projectWriteCoordinator?.TrackSnapshot(snapshot);
+            }
+        }
+    }
+
+    private ZiapStudio.Services.Fusion.Enemies.FusionEnemyAuthoringService CreateFusionEnemyAuthoringService()
+    {
+        var fileSystem = new ZiapStudio.Services.FileSystemService();
+        var snapshots = new DocumentSnapshotService(fileSystem);
+        return new ZiapStudio.Services.Fusion.Enemies.FusionEnemyAuthoringService(
+            new ExternalModificationDetector(fileSystem, snapshots),
+            new AtomicJsonFileWriter(fileSystem, _projectWriteCoordinator),
+            snapshots,
+            fileSystem);
+    }
+
+    /// <summary>
+    /// Dopo il salvataggio il workspace Nemici riparte dai file sul disco: usi, prefab e
+    /// diagnostica sono ricalcolati e il nemico scelto resta selezionato.
+    /// </summary>
+    private async Task ReloadFusionEnemyDocumentAsync(DocumentTabViewModel tab)
+    {
+        if (CurrentProject is null || tab.FusionEnemy is not { } previous)
+        {
+            return;
+        }
+        var selectedEnemyId = previous.SelectedRow?.Entry.EnemyId ?? 0;
+        var showRules = previous.IsRulesSelected;
+        var loaded = await _documentService.OpenAsync(CurrentProject, tab.Descriptor);
+        if (loaded is not FusionEnemyWorkspaceDocument document)
+        {
+            throw new DocumentLoadException("Impossibile ricaricare i nemici dopo il salvataggio.");
+        }
+        var viewModel = new FusionEnemyDocumentViewModel(document, new FusionBossEditSession(document.EditSources()))
+        {
+            SaveHandler = () => SaveDocumentAsync(tab),
+        };
+        if (showRules)
+        {
+            viewModel.ShowRules();
+        }
+        else if (selectedEnemyId > 0)
+        {
+            viewModel.Select(selectedEnemyId);
+        }
+        tab.ReplaceFusionEnemy(viewModel);
+        TrackSessionSnapshots(viewModel.Session);
+        OnPropertyChanged(nameof(ActiveFusionEnemyDocument));
+        NotifyEditingPropertiesChanged();
+    }
+
+    private void AttachFusionBossSaveHandler(DocumentTabViewModel tab)
+    {
+        if (tab.FusionBoss is { } fusionBoss)
+        {
+            fusionBoss.SaveHandler = () => SaveDocumentAsync(tab);
+        }
     }
 
     private async Task ReloadFusionBossDocumentAsync(DocumentTabViewModel tab)
@@ -1716,34 +1931,17 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         {
             return;
         }
-        var previousEncounterId = tab.FusionBoss?.SelectedEncounter?.Id;
-        var previousPhaseId = tab.FusionBoss?.SelectedPhase?.Id;
-        var previousSequenceId = tab.FusionBoss?.SelectedSequence?.Id;
+        // Sezione, scontro, fase, sequenza e azione selezionati sopravvivono al ricaricamento.
+        var previousState = tab.FusionBoss?.CaptureViewState();
         var loaded = await _documentService.OpenAsync(CurrentProject, tab.Descriptor);
         if (loaded is not FusionBossWorkspaceDocument document)
         {
             throw new DocumentLoadException("Impossibile ricaricare Fusion Boss Battle dopo il salvataggio.");
         }
         var session = new FusionBossEditSession(document);
-        var viewModel = new FusionBossDocumentViewModel(document, session);
-        if (previousEncounterId is not null)
-        {
-            viewModel.SelectedEncounter = viewModel.Encounters.FirstOrDefault(encounter =>
-                encounter.Id.Equals(previousEncounterId, StringComparison.OrdinalIgnoreCase)) ??
-                viewModel.SelectedEncounter;
-        }
-        if (previousPhaseId is not null)
-        {
-            viewModel.SelectedPhase = viewModel.Phases.FirstOrDefault(phase =>
-                phase.Id.Equals(previousPhaseId, StringComparison.OrdinalIgnoreCase)) ??
-                viewModel.SelectedPhase;
-        }
-        if (previousSequenceId is not null)
-        {
-            viewModel.SelectedSequence = viewModel.Sequences.FirstOrDefault(sequence =>
-                sequence.Id.Equals(previousSequenceId, StringComparison.OrdinalIgnoreCase)) ??
-                viewModel.SelectedSequence;
-        }
+        var viewModel = new FusionBossDocumentViewModel(document, session, _bossBarPresets);
+        viewModel.RestoreViewState(previousState);
+        viewModel.SaveHandler = () => SaveDocumentAsync(tab);
         tab.ReplaceFusionBoss(viewModel, session);
         OnPropertyChanged(nameof(ActiveFusionBossDocument));
         NotifyEditingPropertiesChanged();
@@ -1914,6 +2112,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(AccountDisplayName));
         OnPropertyChanged(nameof(AccountDetail));
         OnPropertyChanged(nameof(CanSignIn));
+        OnPropertyChanged(nameof(CanCloneFromGit));
         OnPropertyChanged(nameof(CanSignOut));
     }
 

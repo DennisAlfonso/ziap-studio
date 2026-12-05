@@ -447,7 +447,7 @@
         container.on("pointertap", event => {
             event.stopPropagation();
             post({ type: "markerSelected", marker });
-            status.textContent = `${isAnchor ? "Anchor" : "Ruolo"} ${marker.id} · evento #${marker.eventId} · (${marker.x}, ${marker.y})`;
+            status.textContent = `${isAnchor ? "Punto di riferimento" : "Ruolo"} ${marker.id} · evento #${marker.eventId} · casella (${marker.x}, ${marker.y})`;
         });
         return container;
     }
@@ -1016,10 +1016,12 @@
         const runtime = sequence && sequence.runtime;
         const runtimeEvents = runtime && Array.isArray(runtime.events) ? runtime.events : [];
         const comparisons = runtime && Array.isArray(runtime.comparisons) ? runtime.comparisons : [];
-        schedulerSequence.textContent = sequence && sequence.id ? sequence.id : "Sequenza";
+        schedulerSequence.textContent = sequence && (sequence.displayName || sequence.id)
+            ? (sequence.displayName || sequence.id)
+            : "Sequenza";
         schedulerContext.textContent = runtime && runtime.traceName
-            ? `${runtime.traceName} · click sugli eventi runtime`
-            : "nessun trace runtime · usa il playtest per registrarlo";
+            ? `Prova del ${runtime.traceName} · clicca un evento per vedere i dettagli`
+            : "Nessuna prova registrata: usa «Prova in gioco» per registrarne una";
         for (const step of steps) {
             const duration = Number(step.durationFrames);
             if (String(step.kind).toLowerCase() === "wait" && Number.isFinite(duration) && duration > 0) {
@@ -1195,9 +1197,9 @@
             "movement.completed": `movimento ${event.role || "ruolo"} completato`,
             "attack.prepared": `attacco ${event.preparedAttackId || ""} preparato`,
             "attack.commit.requested": `impatto ${event.preparedAttackId || ""} richiesto`,
-            "telegraph.started": "telegraph mostrato",
-            "cast.executed": "skill eseguita",
-            "collider.activated": "collider attivo",
+            "telegraph.started": "avviso mostrato",
+            "cast.executed": "attacco eseguito",
+            "collider.activated": "zona di danno attiva",
             "projectile.hit": "proiettile a segno",
         };
         return labels[event.type] || event.type;
@@ -1205,12 +1207,12 @@
 
     function runtimeGroupTitle(frame, group) {
         return group.length === 1
-            ? `Runtime F ${formatNumber(frame)} · ${runtimeEventLabel(group[0])}`
-            : `Runtime F ${formatNumber(frame)} · ${group.length} eventi`;
+            ? `Prova reale, ${formatSeconds(frame)} · ${runtimeEventLabel(group[0])}`
+            : `Prova reale, ${formatSeconds(frame)} · ${group.length} eventi`;
     }
 
     function runtimeEventTooltip(event) {
-        const lines = [`${runtimeEventIcon(event)} F ${formatNumber(event.frame)} · ${runtimeEventLabel(event)}`];
+        const lines = [`${runtimeEventIcon(event)} ${formatSeconds(event.frame)} · ${runtimeEventLabel(event)}`];
         if (Number.isFinite(Number(event.skillId))) {
             lines.push(`   Skill #${event.skillId} · cast ${Number(event.castIndex) + 1}`);
         }
@@ -1289,15 +1291,15 @@
     }
 
     function schedulerGroupTitle(frame, group) {
-        const prefix = group.every(step => step.isStartExact !== false) ? "F" : "≥ F";
+        const prefix = group.every(step => step.isStartExact !== false) ? "" : "≥ ";
         return group.length === 1
-            ? `${prefix} ${formatNumber(frame)} · ${group[0].label}`
-            : `${prefix} ${formatNumber(frame)} · ${group.length} eventi`;
+            ? `${prefix}${formatSeconds(frame)} · ${group[0].label}`
+            : `${prefix}${formatSeconds(frame)} · ${group.length} eventi`;
     }
 
     function schedulerStepTooltip(step) {
-        const prefix = step.isStartExact === false ? "≥ F" : "F";
-        const lines = [`${schedulerStepIcon(step)} ${prefix} ${formatNumber(step.frame)} · ${step.label}`];
+        const prefix = step.isStartExact === false ? "≥ " : "";
+        const lines = [`${schedulerStepIcon(step)} ${prefix}${formatSeconds(step.frame)} · ${step.label}`];
         if (step.detail) lines.push(`   ${step.detail}`);
         if (step.attack) {
             const lifecycleImpact = Number(step.attack.lifecycleImpactFrame);
@@ -1308,14 +1310,14 @@
             lines.push(
                 `   Skill #${step.attack.skillId} ${step.attack.skillName || ""} · ` +
                     (hasLifecycleImpact
-                        ? `telegraph mantenuto · impatto ${step.attack.lifecycleImpactIsExact ? "F" : "≥ F"} ${formatNumber(executionFrame)}`
-                        : `telegraph ${step.attack.telegraphDurationFrames}f · impatto F ${formatNumber(executionFrame)}`),
-                `   ${step.attack.targetCount} target · avvii ×${step.attack.repeatOnUseCount} · hit ×${step.attack.hitRepeatCount}`
+                        ? `l'avviso resta fino al colpo, che arriva a ${step.attack.lifecycleImpactIsExact ? "" : "≥ "}${formatSeconds(executionFrame)}`
+                        : `avviso di ${formatSeconds(step.attack.telegraphDurationFrames)}, colpisce a ${formatSeconds(executionFrame)}`),
+                `   ${step.attack.targetCount === 1 ? "1 bersaglio" : `${step.attack.targetCount} bersagli`} · ripetuto ×${step.attack.repeatOnUseCount}`
             );
         } else if (Number.isFinite(Number(step.durationFrames)) && Number(step.durationFrames) > 0) {
-            lines.push(`   durata ${step.durationFrames}f · fine F ${Number(step.frame) + Number(step.durationFrames)}`);
+            lines.push(`   dura ${formatSeconds(step.durationFrames)}, finisce a ${formatSeconds(Number(step.frame) + Number(step.durationFrames))}`);
         } else if (Number.isFinite(Number(step.timeoutFrames)) && Number(step.timeoutFrames) > 0) {
-            lines.push(`   timeout ${step.timeoutFrames}f · durata dipendente dal runtime`);
+            lines.push(`   al massimo ${formatSeconds(step.timeoutFrames)}: la durata reale dipende dal gioco`);
         }
         return lines.join("\n");
     }
@@ -1859,7 +1861,7 @@
         const prefix = Number.isFinite(firstInexactFrame) && state.schedulerFrame >= firstInexactFrame
             ? "≥ "
             : "";
-        schedulerTime.textContent = `${prefix}F ${formatNumber(state.schedulerFrame)} / ${state.schedulerMaxFrame}`;
+        schedulerTime.textContent = `${prefix}${formatSeconds(state.schedulerFrame)} / ${formatSeconds(state.schedulerMaxFrame)}`;
         updateSchedulerMarkerSelection();
     }
 
@@ -1964,15 +1966,33 @@
             ? `probe ${formatNumber(probe.x)}, ${formatNumber(probe.y)} · doppio clic per spostarlo`
             : `punto ${formatNumber(probe.x)}, ${formatNumber(probe.y)}`;
         placement.textContent = `${target.displayText || "target runtime"} · origine ${origin} · ${probeAction}`;
-        attackInfo.replaceChildren(
-            title,
-            comparison,
-            timing,
-            repeats,
-            ...(geometry.kind === 2 ? [chain] : []),
-            limitation,
-            placement
-        );
+
+        // Riepilogo in parole semplici: è ciò che serve a chi non lavora sui frame.
+        const summaryParts = [
+            geometry.telegraphEnabled
+                ? `Avviso di ${formatSeconds(geometry.telegraphDurationFrames)}, poi il colpo arriva dopo ${formatSeconds(geometry.executionDelayFrames)}`
+                : "Nessun avviso: il colpo arriva subito",
+        ];
+        if (Number(geometry.repeatOnUseCount) > 1) {
+            const everyMs = Number(geometry.repeatDelayMilliseconds) || 0;
+            summaryParts.push(
+                `si ripete ${geometry.repeatOnUseCount} volte` +
+                    (everyMs > 0 ? `, a distanza di ${formatSeconds(everyMs * 60 / 1000)} l'una dall'altra` : "")
+            );
+        }
+        const summary = document.createElement("div");
+        summary.className = "summary";
+        summary.textContent = `${summaryParts.join(", ")}.`;
+        const aim = document.createElement("div");
+        aim.textContent = target.isDynamic
+            ? "Il bersaglio si decide durante la partita: con un doppio clic sulla mappa sposti il punto di prova."
+            : "Il bersaglio è un punto fisso dell'arena.";
+        const technicalTitle = document.createElement("div");
+        technicalTitle.className = "tech-title";
+        technicalTitle.textContent = "Dettagli tecnici";
+        const technical = [comparison, timing, repeats, ...(geometry.kind === 2 ? [chain] : []), limitation, placement];
+        for (const line of technical) line.className = "tech";
+        attackInfo.replaceChildren(title, summary, aim, technicalTitle, ...technical);
     }
 
     function describeAttackOrigin(target) {
@@ -1987,6 +2007,19 @@
 
     function formatNumber(value) {
         return Number(value).toFixed(2).replace(/\.00$/, "").replace(/(\.\d)0$/, "$1");
+    }
+
+    // I frame di gioco (60 al secondo) diventano secondi: è ciò che un designer ragiona.
+    function formatSeconds(frames) {
+        const seconds = Math.max(0, Number(frames) || 0) / 60;
+        if (seconds >= 60) {
+            let minutes = Math.floor(seconds / 60);
+            let rest = Math.round(seconds - minutes * 60);
+            if (rest === 60) { minutes += 1; rest = 0; }
+            return rest === 0 ? `${minutes} min` : `${minutes} min ${String(rest).padStart(2, "0")} s`;
+        }
+        const digits = seconds < 1 ? 2 : seconds < 10 ? 1 : 0;
+        return `${Number(seconds.toFixed(digits)).toString().replace(".", ",")} s`;
     }
 
     function resetCamera() {

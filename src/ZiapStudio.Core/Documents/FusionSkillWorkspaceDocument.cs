@@ -8,6 +8,13 @@ public sealed record FusionSkillWorkspaceDocument : StudioDocument
 
     public IReadOnlyList<FusionSkill> Skills { get; init; } = [];
 
+    // Skills.json come database RPG Maker: base della DocumentEditSession dell'editor.
+    public RpgMakerDatabaseDocument SkillsDatabase { get; init; } = new();
+
+    public FusionSkillLookups Lookups { get; init; } = new();
+
+    public FusionSkillDataSources Sources { get; init; } = new();
+
     public IReadOnlyList<FusionSkillClass> Classes { get; init; } = [];
 
     public IReadOnlyList<FusionSkillDiagnostic> Diagnostics { get; init; } = [];

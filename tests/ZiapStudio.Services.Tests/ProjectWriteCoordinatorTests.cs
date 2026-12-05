@@ -268,6 +268,60 @@ public sealed class ProjectWriteCoordinatorTests
     }
 
     [Fact]
+    public async Task ChangeMonitor_IgnoresCreationOfTheWriteLockDirectoryButTracksProjectMetadata()
+    {
+        using var workspace = new TestWorkspace();
+        var lockFile = workspace.WriteFile(".ziap/.write-locks/project.lock", "");
+        var metadata = workspace.WriteFile(".ziap/project.json", "{}");
+        using var monitor = new ProjectChangeMonitor(
+            new FileSystemService(), new SelfWriteRegistry(), startWatching: false);
+        monitor.OpenProject(workspace.RootPath);
+        var notifications = new List<ProjectChangeNotification>();
+        monitor.Changed += (_, notification) => notifications.Add(notification);
+
+        monitor.Queue(ProjectChangeKind.Created, Path.GetDirectoryName(lockFile)!);
+        monitor.Queue(ProjectChangeKind.Created, lockFile);
+        monitor.Queue(ProjectChangeKind.Deleted, lockFile);
+        monitor.Queue(ProjectChangeKind.Changed, Path.GetDirectoryName(metadata)!);
+        monitor.Queue(ProjectChangeKind.Changed, metadata);
+        await monitor.FlushAsync();
+
+        var notification = Assert.Single(notifications);
+        Assert.Equal(metadata, notification.Change.Path);
+        Assert.Equal(ProjectChangeOrigin.ExternalWrite, notification.Origin);
+    }
+
+    [Fact]
+    public async Task ChangeMonitor_AtomicReplaceDeletionUsesTheFinalHashButARealDeletionIsExternal()
+    {
+        using var workspace = new TestWorkspace();
+        workspace.WriteFile(".ziap/project.json", "{}");
+        var target = workspace.WriteFile("data/Enemies.json", "[]");
+        var selfWrites = new SelfWriteRegistry();
+        var coordinator = new ProjectWriteCoordinator(new FileSystemService(), selfWrites: selfWrites);
+        coordinator.OpenProject(workspace.RootPath);
+        using var monitor = new ProjectChangeMonitor(new FileSystemService(), selfWrites, startWatching: false);
+        monitor.OpenProject(workspace.RootPath);
+        var notifications = new List<ProjectChangeNotification>();
+        monitor.Changed += (_, notification) => notifications.Add(notification);
+
+        await coordinator.WriteAsync(Replace(workspace.RootPath, target, "[1]", Hash("[]")));
+        // MoveFile con overwrite su Windows segnala anche Deleted per il vecchio file.
+        monitor.Queue(ProjectChangeKind.Deleted, target);
+        monitor.Queue(ProjectChangeKind.Created, target);
+        await monitor.FlushAsync();
+
+        Assert.Equal(2, notifications.Count);
+        Assert.All(notifications, notification => Assert.Equal(ProjectChangeOrigin.SelfWrite, notification.Origin));
+
+        notifications.Clear();
+        File.Delete(target);
+        monitor.Queue(ProjectChangeKind.Deleted, target);
+        await monitor.FlushAsync();
+        Assert.Equal(ProjectChangeOrigin.ExternalWrite, Assert.Single(notifications).Origin);
+    }
+
+    [Fact]
     public async Task ChangeMonitor_CanCloseReopenAndDisposeWithoutLeakingEvents()
     {
         using var workspace = new TestWorkspace();

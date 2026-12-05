@@ -20,8 +20,17 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         FusionStoryDocumentViewModel? fusionStory = null,
         FusionSkillDocumentViewModel? fusionSkill = null,
         DocumentEditSession? editSession = null,
-        FusionBossEditSession? fusionBossEditSession = null)
+        FusionBossEditSession? fusionBossEditSession = null,
+        LightingDocumentViewModel? lighting = null,
+        FusionEnemyDocumentViewModel? fusionEnemy = null,
+        PrismaticConverterViewModel? prismatic = null,
+        DropTablesViewModel? dropTables = null)
     {
+        DropTables = dropTables;
+        if (DropTables is not null) DropTables.PropertyChanged += DropTablesChanged;
+        Prismatic = prismatic;
+        if (Prismatic is not null) Prismatic.PropertyChanged += PrismaticChanged;
+        FusionEnemy = fusionEnemy;
         Descriptor = descriptor;
         Database = database;
         RemoteLocalization = remoteLocalization;
@@ -34,6 +43,8 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         FusionSkill = fusionSkill;
         EditSession = editSession;
         FusionBossEditSession = fusionBossEditSession;
+        Lighting = lighting;
+        if (Lighting is not null) Lighting.PropertyChanged += Lighting_PropertyChanged;
         if (EditSession is not null)
         {
             EditSession.PropertyChanged += EditSession_PropertyChanged;
@@ -72,9 +83,21 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
 
     public bool IsFusionWorld => FusionWorld is not null;
 
+    public bool IsLighting => Lighting is not null;
+    public bool IsPrismatic => Prismatic is not null;
+    public bool IsDropTables => DropTables is not null;
+    public DropTablesViewModel? DropTables { get; }
+    public PrismaticConverterViewModel? Prismatic { get; }
+    public LightingDocumentViewModel? Lighting { get; }
+
     public bool IsFusionStory => FusionStory is not null;
 
     public bool IsFusionSkill => FusionSkill is not null;
+
+    public bool IsFusionEnemy => FusionEnemy is not null;
+
+    /// <summary>Il workspace Nemici; la sua sessione multi-file sta in <see cref="FusionBossEditSession"/>.</summary>
+    public FusionEnemyDocumentViewModel? FusionEnemy { get; private set; }
 
     public RpgMakerDatabaseDocumentViewModel? Database { get; }
 
@@ -99,13 +122,13 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
     public FusionBossEditSession? FusionBossEditSession { get; private set; }
 
     public bool IsDirty => EditSession?.IsDirty == true ||
-        FusionAudio?.IsDirty == true ||
+        FusionAudio?.IsDirty == true || Lighting?.IsDirty == true || Prismatic?.IsDirty == true || DropTables?.IsDirty == true ||
         FusionBossEditSession?.IsDirty == true;
 
-    public bool CanUndo => EditSession?.CanUndo == true ||
+    public bool CanUndo => EditSession?.CanUndo == true || Lighting?.CanUndo == true || Prismatic?.CanUndo == true || DropTables?.CanUndo == true ||
         FusionBossEditSession?.CanUndo == true;
 
-    public bool CanRedo => EditSession?.CanRedo == true ||
+    public bool CanRedo => EditSession?.CanRedo == true || Lighting?.CanRedo == true || Prismatic?.CanRedo == true || DropTables?.CanRedo == true ||
         FusionBossEditSession?.CanRedo == true;
 
     public static DocumentTabViewModel CreateProjectOverview(string projectId) => new(
@@ -174,6 +197,15 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         database: null,
         fusionWorld: fusionWorld);
 
+    public static DocumentTabViewModel CreateLighting(LightingWorkspaceDocument document, LightingDocumentViewModel lighting) =>
+        new(document.Descriptor, database: null, lighting: lighting);
+
+    public static DocumentTabViewModel CreatePrismatic(PrismaticConverterDocument document, PrismaticConverterViewModel model) =>
+        new(document.Descriptor, database: null, prismatic: model);
+
+    public static DocumentTabViewModel CreateDropTables(DropTablesDocument document, DropTablesViewModel model) =>
+        new(document.Descriptor, database: null, dropTables: model);
+
     public static DocumentTabViewModel CreateFusionStory(
         FusionStoryWorkspaceDocument document,
         FusionStoryDocumentViewModel fusionStory) => new(
@@ -183,10 +215,40 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
 
     public static DocumentTabViewModel CreateFusionSkill(
         FusionSkillWorkspaceDocument document,
-        FusionSkillDocumentViewModel fusionSkill) => new(
+        FusionSkillDocumentViewModel fusionSkill,
+        DocumentEditSession editSession) => new(
         document.Descriptor,
         database: null,
-        fusionSkill: fusionSkill);
+        fusionSkill: fusionSkill,
+        editSession: editSession);
+
+    public static DocumentTabViewModel CreateFusionEnemy(
+        FusionEnemyWorkspaceDocument document,
+        FusionEnemyDocumentViewModel fusionEnemy) => new(
+        document.Descriptor,
+        database: null,
+        fusionBossEditSession: fusionEnemy.Session,
+        fusionEnemy: fusionEnemy);
+
+    /// <summary>Dopo un salvataggio il workspace Nemici riparte dai file appena scritti.</summary>
+    public void ReplaceFusionEnemy(FusionEnemyDocumentViewModel fusionEnemy)
+    {
+        ArgumentNullException.ThrowIfNull(fusionEnemy);
+        FusionEnemy?.Dispose();
+        if (FusionBossEditSession is not null)
+        {
+            FusionBossEditSession.PropertyChanged -= FusionBossEditSession_PropertyChanged;
+        }
+        FusionEnemy = fusionEnemy;
+        FusionBossEditSession = fusionEnemy.Session;
+        FusionBossEditSession.PropertyChanged += FusionBossEditSession_PropertyChanged;
+        OnPropertyChanged(nameof(FusionEnemy));
+        OnPropertyChanged(nameof(FusionBossEditSession));
+        OnPropertyChanged(nameof(IsDirty));
+        OnPropertyChanged(nameof(Header));
+        OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(CanRedo));
+    }
 
     public void ReplaceFusionBoss(
         FusionBossDocumentViewModel fusionBoss,
@@ -221,6 +283,10 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
 
     public void Dispose()
     {
+        if (DropTables is not null) DropTables.PropertyChanged -= DropTablesChanged;
+        if (Prismatic is not null) Prismatic.PropertyChanged -= PrismaticChanged;
+        Lighting?.CloseExternalSurfaces();
+        if (Lighting is not null) Lighting.PropertyChanged -= Lighting_PropertyChanged;
         if (EditSession is not null)
         {
             EditSession.PropertyChanged -= EditSession_PropertyChanged;
@@ -235,6 +301,8 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         }
         FusionBoss?.CloseExternalSurfaces();
         FusionStory?.Dispose();
+        FusionSkill?.Dispose();
+        FusionEnemy?.Dispose();
     }
 
     private void EditSession_PropertyChanged(object? sender, PropertyChangedEventArgs args)
@@ -263,6 +331,24 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(IsDirty));
             OnPropertyChanged(nameof(Header));
         }
+    }
+
+    private void Lighting_PropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        OnPropertyChanged(nameof(IsDirty)); OnPropertyChanged(nameof(Header));
+        OnPropertyChanged(nameof(CanUndo)); OnPropertyChanged(nameof(CanRedo));
+    }
+
+    private void PrismaticChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        OnPropertyChanged(nameof(IsDirty)); OnPropertyChanged(nameof(Header));
+        OnPropertyChanged(nameof(CanUndo)); OnPropertyChanged(nameof(CanRedo));
+    }
+
+    private void DropTablesChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        OnPropertyChanged(nameof(IsDirty)); OnPropertyChanged(nameof(Header));
+        OnPropertyChanged(nameof(CanUndo)); OnPropertyChanged(nameof(CanRedo));
     }
 
     private void FusionBossEditSession_PropertyChanged(object? sender, PropertyChangedEventArgs args)

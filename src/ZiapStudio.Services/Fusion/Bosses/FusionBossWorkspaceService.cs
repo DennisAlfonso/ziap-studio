@@ -134,12 +134,28 @@ public sealed partial class FusionBossWorkspaceService
             project,
             Records(parsedDatabases, FusionBossDatabaseKind.Arenas, "arenas"),
             cancellationToken);
+        parsedDatabases.TryGetValue(
+            FusionBossDatabaseKind.Combat,
+            out var combatSource);
+        var enemyDatabase = await LoadEnemyDatabaseAsync(project, cancellationToken);
+        var lookups = await LoadLookupsAsync(project, enemyDatabase?.Root, cancellationToken);
+        var encounterEntities = BuildEncounterEntityLinks(
+            Records(parsedDatabases, FusionBossDatabaseKind.Encounters, "encounters"),
+            Records(parsedDatabases, FusionBossDatabaseKind.Arenas, "arenas"),
+            Records(parsedDatabases, FusionBossDatabaseKind.Combat, "bosses"),
+            Records(parsedDatabases, FusionBossDatabaseKind.Combat, "enemies"));
         return new FusionBossWorkspaceDocument
         {
             Descriptor = descriptor,
             ProjectPath = project.Path,
             EncounterSourceRoot = encounterSource?.SourceRoot.DeepClone(),
             EncounterSourceSnapshot = encounterSource?.SourceSnapshot,
+            CombatSourceRoot = combatSource?.SourceRoot.DeepClone(),
+            CombatSourceSnapshot = combatSource?.SourceSnapshot,
+            EnemySourceRoot = enemyDatabase?.Root,
+            EnemySourceSnapshot = enemyDatabase?.Snapshot,
+            Lookups = lookups,
+            EncounterEntities = encounterEntities,
             Plugins = plugins,
             Databases = summaries,
             Encounters = encounterDefinitions,
@@ -636,14 +652,22 @@ public sealed partial class FusionBossWorkspaceService
         if (phase.TryGetProperty("transitions", out var transitionDefinitions) &&
             transitionDefinitions.ValueKind == JsonValueKind.Array)
         {
+            var sequenceNames = ReadSequenceDisplayNames(phase);
+            // Le sequenze senza nome si mostrano leggibili ("Boss threshold flow"), non come ID.
+            string SequenceName(string id) =>
+                sequenceNames.TryGetValue(id, out var name) ? name : FusionBossLanguage.Humanize(id);
             foreach (var transition in transitionDefinitions.EnumerateArray())
             {
+                var hasCondition = transition.TryGetProperty("when", out var condition);
                 transitions.Add(new FusionBossTransitionDefinition
                 {
                     TargetPhaseId = ReadString(transition, "to") ?? string.Empty,
-                    ConditionSummary = transition.TryGetProperty("when", out var condition)
+                    ConditionSummary = hasCondition
                         ? SummarizeCondition(condition)
                         : "sempre",
+                    ConditionDescription = FusionBossConditionDescriber.DescribeTransition(
+                        hasCondition ? condition : null,
+                        SequenceName),
                 });
             }
         }
@@ -686,6 +710,26 @@ public sealed partial class FusionBossWorkspaceService
             Transitions = transitions,
             Sequences = sequences,
         };
+    }
+
+    private static Dictionary<string, string> ReadSequenceDisplayNames(JsonElement phase)
+    {
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!phase.TryGetProperty("sequences", out var sequences) ||
+            sequences.ValueKind != JsonValueKind.Array)
+        {
+            return names;
+        }
+        foreach (var sequence in sequences.EnumerateArray())
+        {
+            if (sequence.ValueKind == JsonValueKind.Object &&
+                ReadString(sequence, "id") is { Length: > 0 } id &&
+                ReadString(sequence, "displayName") is { Length: > 0 } displayName)
+            {
+                names[id] = displayName;
+            }
+        }
+        return names;
     }
 
     private static FusionBossSequenceDefinition BuildSequenceDefinition(
