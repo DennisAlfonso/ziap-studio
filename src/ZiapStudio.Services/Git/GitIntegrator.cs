@@ -1,3 +1,4 @@
+using System.Text;
 using LibGit2Sharp;
 using ZiapStudio.Core.Git;
 
@@ -52,27 +53,83 @@ internal static class GitIntegrator
             branch.Tip,
             tracked.Tip,
             new MergeTreeOptions { FailOnConflict = false });
+        var tree = merge.Tree;
         if (merge.Status != MergeTreeStatus.Succeeded)
         {
-            var files = merge.Conflicts
-                .Select(c => (c.Ours ?? c.Theirs ?? c.Ancestor)?.Path)
-                .Where(path => path is not null)
-                .Distinct()
-                .Take(6)
-                .ToList();
-            throw new GitOperationException(
-                "Tu e un'altra persona avete modificato le stesse parti di: " + string.Join(", ", files) +
-                ". Nulla è stato cambiato. Mettetevi d'accordo su quale versione tenere: uno dei due deve ripetere la modifica dopo la sincronizzazione.");
+            tree = ResolveEditorFiles(repository, branch.Tip, tracked.Tip, merge);
         }
 
         var mergeCommit = repository.ObjectDatabase.CreateCommit(
             signature,
             signature,
             $"Unisce {tracked.FriendlyName} in {branch.FriendlyName}",
-            merge.Tree,
+            tree,
             [branch.Tip, tracked.Tip],
             prettifyMessage: false);
         repository.Reset(ResetMode.Hard, mergeCommit);
         return GitPullOutcome.Merged;
+    }
+
+    /// <summary>
+    /// I file che l'editor di RPG Maker riscrive a ogni salvataggio (System.json, MapInfos.json) si uniscono
+    /// con la logica dedicata. Qualunque altro conflitto, o un conflitto vero in quei file, ferma tutto.
+    /// </summary>
+    private static Tree ResolveEditorFiles(Repository repository, Commit ours, Commit theirs, MergeTreeResult merge)
+    {
+        var conflicts = merge.Conflicts
+            .Select(c => (Conflict: c, Path: (c.Ours ?? c.Theirs ?? c.Ancestor)?.Path))
+            .ToList();
+        var blocking = conflicts
+            .Where(c => c.Path is null || !GitJsonMerger.CanHandle(c.Path) ||
+                        c.Conflict.Ours is null || c.Conflict.Theirs is null)
+            .Select(c => c.Path)
+            .Distinct()
+            .ToList();
+        var resolved = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (conflict, path) in conflicts.Where(c => !blocking.Contains(c.Path)))
+        {
+            var text = GitJsonMerger.TryMerge(
+                path!,
+                conflict.Ancestor is null ? null : ReadBlob(repository, conflict.Ancestor),
+                ReadBlob(repository, conflict.Ours!),
+                ReadBlob(repository, conflict.Theirs!));
+            if (text is null)
+            {
+                blocking.Add(path);
+            }
+            else
+            {
+                resolved[path!] = text;
+            }
+        }
+
+        if (blocking.Count > 0)
+        {
+            throw new GitOperationException(
+                "Tu e un'altra persona avete modificato le stesse parti di: " +
+                string.Join(", ", blocking.Take(6)) +
+                ". Nulla è stato cambiato. Mettetevi d'accordo su quale versione tenere: uno dei due deve ripetere la modifica dopo la sincronizzazione.");
+        }
+
+        // Stesso incrocio di prima, ma con i conflitti già risolti: poi si sostituiscono i file uniti.
+        var favored = repository.ObjectDatabase.MergeCommits(
+            ours,
+            theirs,
+            new MergeTreeOptions { MergeFileFavor = MergeFileFavor.Ours });
+        var definition = TreeDefinition.From(favored.Tree);
+        foreach (var (path, text) in resolved)
+        {
+            using var stream = new MemoryStream(new UTF8Encoding(false).GetBytes(text));
+            definition.Add(path, repository.ObjectDatabase.CreateBlob(stream), Mode.NonExecutableFile);
+        }
+
+        return repository.ObjectDatabase.CreateTree(definition);
+    }
+
+    private static string ReadBlob(Repository repository, IndexEntry entry)
+    {
+        var blob = repository.Lookup<Blob>(entry.Id);
+        using var reader = new StreamReader(blob.GetContentStream(), new UTF8Encoding(false));
+        return reader.ReadToEnd();
     }
 }

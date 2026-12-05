@@ -65,5 +65,10 @@ Cloud Function `ziapStudioGitAccess` (europe-west1), **scritta ma NON deployata*
   (libgit2 non conosce il peso in anticipo: stima dagli oggetti, mostrata solo dopo il 5%),
   velocità su finestra mobile di 4 s, tempo rimasto, poi fase «Estrazione dei file». Annulla
   disponibile durante il download (rimuove la cartella parziale), non durante l'estrazione.
+- File riscritti dall'editor di RPG Maker (6 dic 2026): `data/System.json` cambia a ogni salvataggio
+  per `versionId` e `editMapId`, `data/MapInfos.json` per `scrollX`, `scrollY`, `expanded` (in 40
+  commit su 40). Sono dati veri (non vanno esclusi da Git) con rumore dell'editor: in caso di unione
+  `GitJsonMerger` ignora il rumore e unisce il resto a tre vie; conflitti veri (stesso campo cambiato
+  in due modi) o formato inatteso fermano l'unione come per ogni altro file.
 - Da fare: verifica visiva del pannello con un login reale, creazione di branch dall'app,
   `.gitignore`/LFS per il progetto RPG Maker, strategia conflitti sui JSON.
