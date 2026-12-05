@@ -70,5 +70,8 @@ Cloud Function `ziapStudioGitAccess` (europe-west1), **scritta ma NON deployata*
   commit su 40). Sono dati veri (non vanno esclusi da Git) con rumore dell'editor: in caso di unione
   `GitJsonMerger` ignora il rumore e unisce il resto a tre vie; conflitti veri (stesso campo cambiato
   in due modi) o formato inatteso fermano l'unione come per ogni altro file.
+- Nessuna perdita di file nella sincronizzazione (6 dic 2026): mai force-push; pull solo con disco
+  pulito o file diversi; un file non tracciato con lo stesso nome di uno in arrivo ferma l'unione
+  (prima veniva sovrascritto: corretto, con test).
 - Da fare: verifica visiva del pannello con un login reale, creazione di branch dall'app,
   `.gitignore`/LFS per il progetto RPG Maker, strategia conflitti sui JSON.

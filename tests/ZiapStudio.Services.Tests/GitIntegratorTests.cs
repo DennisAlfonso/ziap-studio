@@ -156,6 +156,37 @@ public sealed class GitIntegratorTests : IDisposable
     }
 
     [Fact]
+    public void FastForward_NeverOverwritesAnUntrackedFileWithTheSameName()
+    {
+        CommitAndPush(_a, "Notes.txt", "versione di A", "A: Notes");
+        Write(_b, "Notes.txt", "mio file locale mai committato");
+        using var b = Fetched(_b);
+
+        try { GitIntegrator.Integrate(b, Sig); } catch (GitOperationException) { }
+
+        Assert.Equal("mio file locale mai committato", Read(_b, "Notes.txt"));
+    }
+
+    [Fact]
+    public void Merge_NeverOverwritesAnUntrackedFileWithTheSameName()
+    {
+        CommitAndPush(_a, "Notes.txt", "versione di A", "A: Notes");
+        using (var b0 = new Repository(_b))
+        {
+            Write(_b, "Map002.json", "{}");
+            Commands.Stage(b0, "Map002.json");
+            b0.Commit("B: mappa", Sig, Sig);
+        }
+
+        Write(_b, "Notes.txt", "mio file locale mai committato");
+        using var b = Fetched(_b);
+
+        try { GitIntegrator.Integrate(b, Sig); } catch (GitOperationException) { }
+
+        Assert.Equal("mio file locale mai committato", Read(_b, "Notes.txt"));
+    }
+
+    [Fact]
     public void Divergence_WithUncommittedChanges_IsRefusedWithoutLosingWork()
     {
         CommitAndPush(_a, "Items.json", "[1,2]\n", "A: item");

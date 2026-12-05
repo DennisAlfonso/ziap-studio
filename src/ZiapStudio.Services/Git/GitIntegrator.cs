@@ -59,6 +59,22 @@ internal static class GitIntegrator
             tree = ResolveEditorFiles(repository, branch.Tip, tracked.Tip, merge);
         }
 
+        // Il reset finale riscrive il disco: un file non tracciato con lo stesso nome di uno in arrivo
+        // verrebbe sovrascritto senza avviso. Si controlla prima, quando non è ancora cambiato nulla.
+        var collisions = repository.Diff.Compare<TreeChanges>(branch.Tip.Tree, tree)
+            .Where(change => change.Status is ChangeKind.Added or ChangeKind.Renamed or ChangeKind.Copied)
+            .Select(change => change.Path)
+            .Where(path => repository.Index[path] is null &&
+                           File.Exists(Path.Combine(repository.Info.WorkingDirectory, path)))
+            .Take(6)
+            .ToList();
+        if (collisions.Count > 0)
+        {
+            throw new GitOperationException(
+                "Hai file non salvati con lo stesso nome di file in arrivo: " + string.Join(", ", collisions) +
+                ". Nulla è stato cambiato. Rinominali o spostali fuori dal progetto, poi sincronizza.");
+        }
+
         var mergeCommit = repository.ObjectDatabase.CreateCommit(
             signature,
             signature,
