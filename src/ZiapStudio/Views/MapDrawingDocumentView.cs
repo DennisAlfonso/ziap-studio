@@ -1,0 +1,86 @@
+using System.ComponentModel;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.Web.WebView2.Core;
+using ZiapStudio.Services.Maps;
+using ZiapStudio.ViewModels;
+
+namespace ZiapStudio.Views;
+
+public sealed class MapDrawingDocumentView : UserControl
+{
+    private WebView2 _web=new(){DefaultBackgroundColor=Windows.UI.Color.FromArgb(255,24,28,34)};
+    private MapDrawingDocumentViewModel? _model;private bool _ready,_closed;private int _generation;
+    private readonly DispatcherTimer _safetyTimer=new(){Interval=TimeSpan.FromMilliseconds(250)};
+    private static readonly JsonSerializerOptions JsonOptions=new(JsonSerializerDefaults.Web);
+    public MapDrawingDocumentView()
+    {
+        Content=_web;Loaded+=async(_,_)=>await Initialize();
+        _safetyTimer.Tick+=(_,_)=>_model?.RefreshSafety();
+        Unloaded+=(_,_)=>{_safetyTimer.Stop();_generation++;if(_model is not null)_model.PropertyChanged-=Changed;_closed=true;_web.Close();};
+        DataContextChanged+=async(_,_)=>{if(IsLoaded&&!ReferenceEquals(DataContext,_model))await Initialize();};
+    }
+    private async Task Initialize()
+    {
+        if(DataContext is not MapDrawingDocumentViewModel model||ReferenceEquals(model,_model)&&!_closed)return;
+        var generation=++_generation;
+        if(_model is not null)_model.PropertyChanged-=Changed;
+        if(_closed||_model is not null){if(!_closed)_web.Close();_web=new(){DefaultBackgroundColor=Windows.UI.Color.FromArgb(255,24,28,34)};Content=_web;}
+        _closed=false;_ready=false;_model=model;model.PropertyChanged+=Changed;
+        model.RefreshSafety();_safetyTimer.Start();
+        try
+        {
+            await _web.EnsureCoreWebView2Async();if(_closed||generation!=_generation)return;
+            var core=_web.CoreWebView2;core.Settings.AreDevToolsEnabled=false;core.Settings.AreHostObjectsAllowed=false;core.Settings.IsZoomControlEnabled=false;
+            core.Settings.AreDefaultScriptDialogsEnabled=false;core.Settings.IsStatusBarEnabled=false;
+            core.PermissionRequested+=(_,a)=>a.State=CoreWebView2PermissionState.Deny;core.NewWindowRequested+=(_,a)=>a.Handled=true;
+            core.NavigationStarting+=(_,a)=>{if(!Uri.TryCreate(a.Uri,UriKind.Absolute,out var uri)||uri.Scheme!="https"||uri.Host!="drawing.ziap")a.Cancel=true;};
+            core.SetVirtualHostNameToFolderMapping("drawing.ziap",Path.Combine(AppContext.BaseDirectory,"Assets/MapDrawing"),CoreWebView2HostResourceAccessKind.DenyCors);
+            EditorUiAssets.Map(core);core.SetVirtualHostNameToFolderMapping("project.ziap",model.Document.ProjectPath,CoreWebView2HostResourceAccessKind.Allow);
+            core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
+            core.WebResourceRequested+=(_,a)=>{if(!IsAllowedResource(a.Request.Uri))a.Response=core.Environment.CreateWebResourceResponse(null,403,"Forbidden","");};
+            core.WebMessageReceived+=Message;core.Navigate("https://drawing.ziap/index.html");
+        }
+        catch(Exception e){Content=new TextBlock{Text="Disegno mappe: "+e.Message,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(24)};}
+    }
+    internal static bool IsAllowedResource(string raw)
+    {
+        if(!Uri.TryCreate(raw,UriKind.Absolute,out var uri))return false;
+        if(uri.Scheme is "blob" or "data" or "about")return true;
+        if(uri.Scheme!="https")return false;
+        if(uri.Host=="drawing.ziap"||EditorUiAssets.IsAllowed(uri))return true;
+        if(uri.Host!="project.ziap")return false;
+        var p=Uri.UnescapeDataString(uri.AbsolutePath).Replace('\\','/');if(p.Split('/').Any(s=>s is "." or ".."))return false;
+        return p=="/js/libs/pixi.js"||new[]{"core","managers","objects","scenes","sprites","windows"}.Any(n=>p==$"/js/rmmz_{n}.js")||
+            p.StartsWith("/data/",StringComparison.Ordinal)&&p.EndsWith(".json",StringComparison.OrdinalIgnoreCase)||
+            p.StartsWith("/img/",StringComparison.Ordinal)&&(p.EndsWith(".png",StringComparison.OrdinalIgnoreCase)||p.EndsWith(".png_",StringComparison.OrdinalIgnoreCase));
+    }
+    private void Post(object message){if(!_closed)_web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(message,JsonOptions));}
+    private void Changed(object? sender,PropertyChangedEventArgs e){if(_ready)Post(new{type="editing",state=_model?.EditingState()});}
+    private async void Message(object? sender,CoreWebView2WebMessageReceivedEventArgs args)
+    {
+        if(_model is null||_closed)return;var generation=_generation;int? request=null;
+        try
+        {
+            if(args.WebMessageAsJson.Length>32*1024*1024)throw new InvalidOperationException("Messaggio troppo grande.");
+            var m=JsonNode.Parse(args.WebMessageAsJson)!.AsObject();request=m["requestId"]?.GetValue<int>();
+            switch(m["type"]?.GetValue<string>())
+            {
+                case "ready":_ready=true;Post(new{type="bootstrap",workspace=_model.Document,viewState=_model.ViewState,safety=_model.RefreshSafety()});break;
+                case "loadMap":var data=await _model.LoadMapAsync(m["mapId"]!.GetValue<int>());if(generation==_generation)Post(new{type="map",requestId=request,data,state=_model.EditingState()});break;
+                case "edit":
+                    var cells=m["cells"]!.AsArray().Select(c=>new FusionMapCell(c![0]!.GetValue<int>(),c[1]!.GetValue<int>(),c[2]!.GetValue<int>(),c[3]!.GetValue<int>(),c[4]!.GetValue<int>())).ToArray();
+                    _model.Apply(m["mapId"]!.GetValue<int>(),cells,m["revision"]!.GetValue<int>());Post(new{type="ack",requestId=request,state=_model.EditingState()});break;
+                case "undo":if(!_model.Undo())Post(new{type="editing",state=_model.EditingState()});break;
+                case "redo":if(!_model.Redo())Post(new{type="editing",state=_model.EditingState()});break;
+                case "save":var saved=await _model.SaveFromUiAsync();if(generation==_generation)Post(new{type="result",message=saved?.Message??"Bozza salvata.",state=_model.EditingState()});break;
+                case "publish":var result=await _model.PublishAsync();if(generation==_generation)Post(new{type="result",message=result?.Message??"Disegno applicato.",state=_model.EditingState()});break;
+                case "revalidate":await _model.RevalidateAsync();if(generation==_generation)Post(new{type="revalidated",state=_model.EditingState()});break;
+                case "viewState":_model.ViewState=m["state"]?.DeepClone() as JsonObject;break;
+            }
+        }
+        catch(Exception e){if(generation==_generation)Post(new{type="hostError",requestId=request,message=e.Message,state=_model.EditingState()});}
+    }
+}

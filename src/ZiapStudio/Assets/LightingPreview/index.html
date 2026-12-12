@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Illuminazione · ZIAP Studio</title>
 <link rel="stylesheet" href="lighting.css">
-</head>
-<body>
+<link rel="stylesheet" href="https://studio.ziap/EditorUi/editor-ui.css"></head>
+<body data-editor="lighting">
 <header><div><span class="eyebrow">MAPS</span><h1>Illuminazione</h1></div><div id="identity" class="muted">Caricamento del progetto…</div><span class="grow"></span><button id="detach" disabled>Sgancia da ZIAP Studio</button><button id="undo" title="Annulla (Ctrl+Z)" disabled>↶</button><button id="redo" title="Ripeti (Ctrl+Y)" disabled>↷</button><button id="discard" disabled>Ripristina mappa</button><button id="save" class="primary" disabled>Salva</button></header>
 <main>
 <aside class="navigator">
@@ -73,7 +73,7 @@
  <section data-panel="environment" hidden><h2>Ambiente della mappa</h2><p class="muted small">La tinta CL si combina con le luci. La tonalità schermo RPG Maker viene applicata dal suo filtro originale.</p>
   <label class="check"><input id="daynight" type="checkbox"> Ciclo giorno / notte nella nota mappa</label>
   <label>Comando sorgente<select id="ambient-sources"></select></label><p id="ambient-origin" class="muted small"></p>
-  <div class="color-row"><input id="ambient-color" type="color" value="#594d41" aria-label="Colore ambientale"><input id="ambient-hex" type="text" value="#594d41" spellcheck="false" aria-label="Colore esadecimale ambiente"></div>
+  <div class="color-row"><input id="ambient-color" type="color" value="#29241e" aria-label="Colore ambientale"><input id="ambient-hex" type="text" value="#29241e" spellcheck="false" aria-label="Colore esadecimale ambiente"></div>
   <label>Velocità transizione<input id="ambient-fade" type="number" min="0" max="20" step="1" value="0"></label>
   <button id="create-ambient">Crea inizializzazione ambiente</button>
   <h3>Altri comandi luce</h3><select id="commands" aria-label="Comando luce"></select><div id="command-fields"></div><button id="preview-command">Esegui nell’anteprima</button><p class="muted small">Eseguire un comando qui modifica solo lo stato di prova. I campi modificano il comando sorgente.</p>
@@ -108,5 +108,5 @@
  <div class="two"><label>Colore<input id="tile-new-color" type="color" value="#ffe599"></label><label>Raggio in pixel<input id="tile-new-radius" type="number" min="0" max="999999" step="1" value="96"></label></div>
  <p id="tile-new-hint" class="muted small"></p><div><button id="tile-new-cancel">Annulla</button><button id="tile-new-confirm" class="primary">Crea regola</button></div>
 </dialog>
-<script src="lighting-navigation.js"></script><script src="lighting-tile-runtime.js"></script><script src="lighting-runtime.js"></script><script src="lighting-tiles.js"></script><script src="lighting-editor.js"></script>
+<script src="https://studio.ziap/EditorUi/editor-icons.js"></script><script src="https://studio.ziap/MapRuntime/ZDP_FusionMaps.js"></script><script src="lighting-navigation.js"></script><script src="lighting-tile-runtime.js"></script><script src="lighting-runtime.js"></script><script src="lighting-tiles.js"></script><script src="lighting-editor.js"></script>
 </body></html>

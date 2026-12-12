@@ -158,6 +158,10 @@
         const generation = ++state.sceneGeneration;
         try {
             validateScene(scene);
+            const fusionMap={width:scene.width,height:scene.height,scrollType:scene.scrollType,tilesetId:scene.tilesetId,data:scene.mapData};
+            const fusionPlan=await FHD.FusionMaps.loadProject(scene.mapId,fusionMap,null,scene.tileWidth,'https://project.ziap/');
+            if (generation !== state.sceneGeneration) return;
+            if(fusionPlan) scene={...scene,mapData:fusionMap.data,tilesetFlags:fusionPlan.flags,fusionPlan};
             applyRequestedLayerVisibility(layerVisibility);
             ensureApp();
             clearScene();
@@ -224,7 +228,7 @@
     }
 
     function createTilemap(scene) {
-        const tilemap = new Tilemap();
+        const tilemap = FHD.FusionMaps.createTilemap(scene.fusionPlan);
         tilemap.tileWidth = scene.tileWidth;
         tilemap.tileHeight = scene.tileHeight;
         tilemap.width = state.app.screen.width;
@@ -234,13 +238,14 @@
         tilemap.setData(scene.width, scene.height, scene.mapData);
         tilemap.flags = scene.tilesetFlags;
         const assets = [];
-        const bitmaps = scene.tilesetNames.map(name => {
+        const loadBitmap = name => {
             if (!name) return new Bitmap();
             const bitmap = Bitmap.load(projectUrl(`img/tilesets/${name}.png`));
             assets.push({ bitmap, name: `tileset ${name}` });
             return bitmap;
-        });
-        tilemap.setBitmaps(bitmaps);
+        };
+        if(scene.fusionPlan) FHD.FusionMaps.configureTilemap(tilemap,scene.fusionPlan,loadBitmap);
+        else tilemap.setBitmaps(scene.tilesetNames.map(loadBitmap));
         state.app.stage.addChild(tilemap);
         state.tilemap = tilemap;
         return assets;

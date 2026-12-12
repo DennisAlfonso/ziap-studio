@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Disegno mappe · ZIAP Studio</title><link rel="stylesheet" href="drawing.css"></head>
+<body>
+<header class="toolbar" aria-label="Strumenti di disegno">
+ <div class="brand"><span class="brand-mark">Z</span><strong>Disegno</strong></div>
+ <div class="tool-group"><button id="save" data-icon="save-outline" title="Salva bozza (Ctrl+S)"><span>Salva bozza</span></button><button id="publish" class="primary" data-icon="rocket-outline" title="Pubblica il disegno nel progetto di gioco"><span>Applica nel gioco</span></button></div>
+ <div class="tool-group"><button id="undo" data-icon="arrow-undo-outline" title="Annulla (Ctrl+Z)" aria-label="Annulla" disabled></button><button id="redo" data-icon="arrow-redo-outline" title="Ripeti (Ctrl+Y)" aria-label="Ripeti" disabled></button></div>
+ <div class="tool-group tools" role="toolbar" aria-label="Pennelli">
+  <button data-tool="pencil" data-icon="pencil-outline" title="Matita (P)" aria-label="Matita" aria-pressed="true" class="active"></button>
+  <button data-tool="erase" data-icon="backspace-outline" title="Gomma (E)" aria-label="Gomma" aria-pressed="false"></button>
+  <button data-tool="rectangle" data-icon="square-outline" title="Rettangolo (R)" aria-label="Rettangolo" aria-pressed="false"></button>
+  <button data-tool="ellipse" data-icon="ellipse-outline" title="Ellisse (O)" aria-label="Ellisse" aria-pressed="false"></button>
+  <button data-tool="fill" data-icon="color-fill-outline" title="Riempimento (F)" aria-label="Riempimento" aria-pressed="false"></button>
+  <button data-tool="pick" data-icon="eyedrop-outline" title="Contagocce (I), oppure tasto destro sulla mappa" aria-label="Contagocce" aria-pressed="false"></button>
+  <button data-tool="pan" data-icon="hand-left-outline" title="Sposta la vista (H), Spazio o tasto centrale" aria-label="Sposta la vista" aria-pressed="false"></button>
+ </div>
+ <label class="brush-size">Pennello <select id="size" aria-label="Dimensione del pennello"><option value="1">1 × 1</option><option value="2">2 × 2</option><option value="3">3 × 3</option><option value="4">4 × 4</option><option value="8">8 × 8</option></select></label>
+ <div class="tool-group zoom-tools"><button id="zoom-out" data-icon="remove-outline" title="Riduci" aria-label="Riduci zoom"></button><button id="fit" data-icon="scan-outline" title="Adatta tutta la mappa (0)" aria-label="Adatta la mappa"></button><button id="one" title="Scala reale · 1:1">100%</button><button id="zoom-in" data-icon="add-outline" title="Ingrandisci" aria-label="Ingrandisci zoom"></button></div>
+</header>
+<nav class="layerbar" aria-label="Livelli della mappa">
+ <span class="bar-caption">Livello</span><button data-layer="auto" class="active" aria-pressed="true" title="Sceglie il livello adatto al materiale">Auto</button>
+ <div class="layer-control"><button data-layer="0" aria-pressed="false" title="Disegna sul livello 1 (tasto 1)">1 · Fondo</button><input data-visible="0" type="checkbox" checked aria-label="Mostra livello 1" title="Mostra livello 1"></div>
+ <div class="layer-control"><button data-layer="1" aria-pressed="false" title="Disegna sul livello 2 (tasto 2)">2 · Terreno</button><input data-visible="1" type="checkbox" checked aria-label="Mostra livello 2" title="Mostra livello 2"></div>
+ <div class="layer-control"><button data-layer="2" aria-pressed="false" title="Disegna sul livello 3 (tasto 3)">3 · Oggetti</button><input data-visible="2" type="checkbox" checked aria-label="Mostra livello 3" title="Mostra livello 3"></div>
+ <div class="layer-control"><button data-layer="3" aria-pressed="false" title="Disegna sul livello 4 (tasto 4)">4 · Dettagli</button><input data-visible="3" type="checkbox" checked aria-label="Mostra livello 4" title="Mostra livello 4"></div>
+ <div class="view-options"><label><input id="grid" type="checkbox" checked>Griglia</label><label><input id="events" type="checkbox" checked>Eventi</label><label title="Anima acqua e cascate"><input id="animations" type="checkbox" checked>Animazioni</label></div>
+</nav>
+<div id="notice" role="status" hidden></div>
+<main>
+ <aside class="sidebar" aria-label="Materiali e mappe">
+  <div class="palette-controls"><div class="section-heading"><strong>Tileset</strong><span id="source-count" class="badge">—</span></div><input id="tileset-search" type="search" placeholder="Cerca fra tutti i tileset…" aria-label="Cerca tileset"><select id="tilesets" aria-label="Tileset della palette"></select></div>
+  <div class="palette-area"><div id="source-chips" aria-label="Tileset usati nella mappa"></div><div id="palette-scroll"><canvas id="palette" aria-label="Palette dei tile; trascina per selezionare un gruppo"></canvas><div id="palette-selection" hidden></div></div></div>
+  <div class="sheet-tabs" role="tablist" aria-label="Tipi di materiale"><button data-sheet="A" class="active" role="tab" aria-selected="true">A</button><button data-sheet="B" role="tab" aria-selected="false">B</button><button data-sheet="C" role="tab" aria-selected="false">C</button><button data-sheet="D" role="tab" aria-selected="false">D</button><button data-sheet="E" role="tab" aria-selected="false">E</button></div>
+  <section class="map-navigation"><div class="section-heading"><strong>Mappe</strong><span id="map-count" class="muted"></span></div><input id="map-search" type="search" placeholder="Cerca una mappa…" aria-label="Cerca mappe"><div id="map-tree" role="tree" aria-label="Albero delle mappe"></div></section>
+ </aside>
+ <div id="sidebar-splitter" role="separator" aria-label="Larghezza della palette" aria-orientation="vertical" tabindex="0"></div>
+ <section id="viewport" aria-label="Area di disegno della mappa" tabindex="0">
+  <canvas id="stage"></canvas><div id="loading">Caricamento dell’editor…</div>
+  <div id="safety-block" role="alert" hidden><div><strong>Disegno sospeso</strong><p id="safety-message"></p><button id="revalidate" class="primary">Rivalida e riprendi</button></div></div>
+  <div id="map-title"><strong id="map-name">Nessuna mappa selezionata</strong><span id="map-dimensions"></span><span id="draft-state" class="badge">Bozza</span></div>
+  <div id="brush-card"><canvas id="brush-preview" width="48" height="48"></canvas><div><strong id="brush-name">Scegli un materiale</strong><span id="brush-hint">Maiusc: conserva il raccordo esatto</span></div></div>
+ </section>
+</main>
+<footer><span id="status-tool">Matita</span><span id="status-material">—</span><span id="status-cell">—</span><span id="status-layer">Livello automatico</span><span id="status-zoom">100%</span><span class="footer-hint">Rotella: zoom · Spazio: sposta · Tasto destro: copia tile</span></footer>
+<script src="https://studio.ziap/MapRuntime/ZDP_FusionMaps.js"></script><script src="map-authoring.js"></script><script src="drawing-editor.js"></script>
+</body></html>

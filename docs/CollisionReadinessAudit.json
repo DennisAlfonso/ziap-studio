@@ -1,0 +1,244 @@
+{
+  "reviewDate": "2026-12-12",
+  "generatedAt": "2026-12-12T11:37:24.617Z",
+  "bridgeVersion": "1.0.1",
+  "verdict": "Blocchi dell’audit 1.0.1 risolti nel bridge 1.1.0 e in Studio 0.4.0/build 8; evidenze attuali in CollisionFixesAudit.json.",
+  "runtimeChangedByThisAudit": false,
+  "productionMapsEdited": false,
+  "installation": {
+    "installedSha256": "718231d0e953edd204dd3296a64263b97304b4c0c0692073e651defc2deaefd7",
+    "canonicalSha256": "718231d0e953edd204dd3296a64263b97304b4c0c0692073e651defc2deaefd7",
+    "publishedMapCount": 0,
+    "savedDraftExists": false
+  },
+  "findings": [
+    {
+      "id": "AI-01",
+      "priority": "P1",
+      "status": "confirmed",
+      "title": "Percorso errato per proprietario ABS senza collider fisico",
+      "evidence": {
+        "name": "Bodyless ABS actor versus generic path on the same open bridge",
+        "eventId": 27,
+        "eventName": "Uovo Umbra",
+        "isABS": true,
+        "hasMovementCollider": false,
+        "ownedPathNodes": 0,
+        "genericPathNodes": 24,
+        "node": {
+          "x": 225,
+          "y": 106,
+          "ownedWalkable": false,
+          "genericWalkable": true
+        },
+        "regressionConfirmed": true
+      },
+      "nativeBeforeBridgeOwnerPathNodes": 24,
+      "baselineProbe": {
+        "source": "Actual MZ/Alpha/GridFree sections in native VM helper",
+        "mapId": 29,
+        "nativeBeforeBridgeOwnerPathNodes": 24,
+        "ownedPathNodes": 0,
+        "genericPathNodes": 24,
+        "regressionConfirmed": true,
+        "warnings": []
+      },
+      "source": "src/ZiapStudio/Assets/CollisionPreview/ZDP_FusionCollisions.js:138",
+      "cause": "rawProbe usa il collider generico quando manca il corpo, ma navigationContext seleziona coordinate e posizionamento in base alla presenza del proprietario, traslando la griglia di ripiego.",
+      "action": "Distinguere proprietario da presenza del corpo fisico e aggiungere la regressione nativa per ABS senza collider."
+    },
+    {
+      "id": "FLOW-01",
+      "priority": "P1",
+      "status": "confirmed-by-source-and-tests",
+      "title": "Le modifiche successive delle sorgenti bloccano le bozze senza recupero guidato",
+      "source": "src/ZiapStudio.Services/Collisions/CollisionWorkspaceService.cs:30",
+      "scope": "Hash completi di mappa, System, Tilesets, registry e plugin; salvataggio/pubblicazione ricontrollano tutte le mappe del documento.",
+      "consequence": "Anche una modifica grafica o di illuminazione alla mappa richiede rivalidazione. La UI non la implementa e una mappa obsoleta può impedire il salvataggio di modifiche sulle altre.",
+      "action": "Rivalidazione per mappa con confronto, conservazione geometrie, esportazione/recupero e commit protetto dei nuovi riferimenti."
+    },
+    {
+      "id": "DIST-01",
+      "priority": "P2",
+      "status": "confirmed",
+      "title": "Lo ZIP Stabile locale non contiene il workspace Collisioni",
+      "evidence": {
+        "collisionAssets": 0,
+        "manifest": {
+          "version": "0.3.4",
+          "build": 7,
+          "publishedAt": "2026-12-07T19:43:00Z"
+        },
+        "archive": "artifacts/ZIAP-Studio-0.3.4-win-x64.zip",
+        "lightingAssets": 7
+      },
+      "action": "Creare un nuovo pacchetto con build distinta dopo la correzione dei blocchi."
+    }
+  ],
+  "currentCoverage": {
+    "playerNativeMaps": [
+      22,
+      24,
+      29
+    ],
+    "previewMaps": [
+      1,
+      21,
+      22,
+      24,
+      29,
+      30,
+      51,
+      56,
+      59,
+      91
+    ],
+    "puzzleAudit": {
+      "assertions": 7302,
+      "cellStateGroups": 85,
+      "physicalRoutes": 42,
+      "followedWaypoints": 580,
+      "exceptions": [],
+      "gridQueryMilliseconds": {
+        "min": 8.100000001490116,
+        "median": 17.299999997019768,
+        "max": 156,
+        "includesColdBuilds": true
+      }
+    },
+    "interpretation": "Le prove precedenti restano valide per Yato e i puzzle; non coprivano il nuovo caso del proprietario ABS senza corpo."
+  },
+  "benchmarks": [
+    {
+      "mapId": 22,
+      "width": 25,
+      "height": 25,
+      "scrollType": 0,
+      "routeFound": true,
+      "nodes": 20,
+      "coldFirstMs": 15.700000002980232,
+      "warmMedianMs": 2.0999999940395355,
+      "warmP95Ms": 3.2000000029802322,
+      "warmMaxMs": 3.7999999970197678,
+      "samples": 20
+    },
+    {
+      "mapId": 24,
+      "width": 70,
+      "height": 70,
+      "scrollType": 0,
+      "routeFound": false,
+      "coldFirstMs": 57.30000001192093
+    },
+    {
+      "mapId": 29,
+      "width": 80,
+      "height": 90,
+      "scrollType": 0,
+      "routeFound": true,
+      "nodes": 16,
+      "coldFirstMs": 68.79999999701977,
+      "warmMedianMs": 7.700000002980232,
+      "warmP95Ms": 11,
+      "warmMaxMs": 20.099999994039536,
+      "samples": 20
+    },
+    {
+      "mapId": 53,
+      "width": 144,
+      "height": 70,
+      "scrollType": 0,
+      "routeFound": true,
+      "nodes": 16,
+      "coldFirstMs": 96.69999998807907,
+      "warmMedianMs": 7.700000002980232,
+      "warmP95Ms": 11.199999988079071,
+      "warmMaxMs": 20.600000008940697,
+      "samples": 20
+    },
+    {
+      "mapId": 56,
+      "width": 29,
+      "height": 17,
+      "scrollType": 1,
+      "routeFound": true,
+      "nodes": 15,
+      "coldFirstMs": 5.299999997019768,
+      "warmMedianMs": 2.699999988079071,
+      "warmP95Ms": 3.5,
+      "warmMaxMs": 4.200000002980232,
+      "samples": 20
+    }
+  ],
+  "benchmarkLimits": [
+    "20 ricerche ripetute per percorso semplice trovato; nessuna simulazione di folla.",
+    "Per Map024 il seed scelto non ha prodotto un percorso campione: non è una conclusione sulla mappa, già verificata nei test del puzzle.",
+    "Map056 verifica una rotta interna al periodo, non attraversamenti della giunzione ciclica."
+  ],
+  "yato": {
+    "actorId": 1,
+    "name": "Yato",
+    "explicitColliderTag": null,
+    "currentProfile": "Default Alpha: cerchio raggio 10 px, dx 0, dy 12. Il profilo fisico e le hurtbox non sono modificabili dalla nuova pagina."
+  },
+  "notImplemented": [
+    "Rivalidazione/migrazione guidata delle bozze",
+    "Editor del profilo fisico di attori/eventi e assegnazione esplicita a Yato",
+    "Categorie separate di movimento per giocatore/nemici/volanti/veicoli",
+    "Regole condizionali delle forme e promozione a profili tileset condivisi",
+    "Simulazione live completa in Studio",
+    "Nuovi percorsi attraverso giunzioni cicliche",
+    "Poligoni, importazione maschere e materiali fisici"
+  ],
+  "preservedSources": [
+    {
+      "file": "data/Map024.json",
+      "unchangedSincePuzzleAudit": true
+    },
+    {
+      "file": "data/Map029.json",
+      "unchangedSincePuzzleAudit": true
+    },
+    {
+      "file": "data/FusionPuzzles.json",
+      "unchangedSincePuzzleAudit": true
+    },
+    {
+      "file": "data/Tilesets.json",
+      "unchangedSincePuzzleAudit": true
+    },
+    {
+      "file": "js/plugins/Alpha_ABSZ.js",
+      "unchangedSincePuzzleAudit": true
+    },
+    {
+      "file": "js/plugins/Alpha_ABSZ_Ext_GridFreeMovement.js",
+      "unchangedSincePuzzleAudit": true
+    },
+    {
+      "file": "js/plugins/zenkaiDevPlugins/ZDP_YEPHitbox_GridFreeCompat.js",
+      "unchangedSincePuzzleAudit": true
+    },
+    {
+      "file": "js/plugins/zenkaiDevPlugins/ZDP_FusionPuzzle.js",
+      "unchangedSincePuzzleAudit": true
+    },
+    {
+      "file": "js/plugins/zenkaiDevPlugins/ZDP_FusionPuzzle_Movement.js",
+      "unchangedSincePuzzleAudit": true
+    },
+    {
+      "file": "js/plugins/zenkaiDevPlugins/ZDP_FusionPuzzle_HexellaWeight.js",
+      "unchangedSincePuzzleAudit": true
+    }
+  ],
+  "exceptions": [],
+  "resolution": {
+    "status": "resolved",
+    "bridgeVersion": "1.1.0",
+    "studioVersion": "0.4.0",
+    "report": "CollisionFixesAudit.json",
+    "date": "2026-12-12"
+  },
+  "originalVerdict": "MVP operativo per prove controllate; non ancora pronto per uso esteso prima della correzione IA e della rivalidazione delle bozze."
+}

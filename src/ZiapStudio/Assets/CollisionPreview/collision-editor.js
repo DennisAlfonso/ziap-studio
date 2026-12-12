@@ -1,0 +1,688 @@
+(() => {
+    'use strict';
+    const $ = id => document.getElementById(id), bridge = window.ZiapCollisionBridge, authoring = window.ZiapCollisionAuthoring;
+    const root = window.ZIAP_PROJECT_ROOT || 'https://project.ziap/';
+    const channels = {
+        native: { name: 'Passabilità MZ', note: 'Flag e bordi direzionali', color: 0xf1777d, visible: false },
+        grid: { name: 'Terreno Grid Free', note: 'Collisioni generate dai tile', color: 0xf4a35a, visible: true },
+        body: { name: 'Corpi degli eventi', note: 'Commenti e default Alpha', color: 0x60b5ef, visible: true },
+        yep: { name: 'Estensioni YEP', note: 'Hitbox convertite dal bridge', color: 0xc98aee, visible: true },
+        interaction: { name: 'Interazioni', note: 'Aree che attivano gli eventi', color: 0x62d3ba, visible: false },
+        hurtbox: { name: 'Ricezione danni', note: 'Hitbox dei bersagli ABS', color: 0xed728e, visible: false },
+        projectile: { name: 'Proiettili', note: 'Regioni, terrain e abilità', color: 0xf5d46e, visible: false },
+        vision: { name: 'Visione', note: 'Ostacoli globali dell’IA', color: 0xb29cf5, visible: false },
+        enhancer: { name: 'MapEnhancer', note: 'Database e condizioni dei layer', color: 0xa2d56c, visible: true },
+        player: { name: 'Corpo del giocatore', note: 'Attore e profilo ereditato', color: 0xf5f9ff, visible: true },
+        draftMovement: { name: 'Bozza · movimento', note: 'Forme locali non attive nel gioco', color: 0x4fe6dc, visible: true },
+        draftProjectile: { name: 'Bozza · proiettili', note: 'Blocco dei proiettili', color: 0xffdf74, visible: true },
+        draftVision: { name: 'Bozza · visione', note: 'Blocco della visione', color: 0xcdadff, visible: true },
+        draftGround: { name: 'Bozza · terreno sostituito', note: 'Celle che usano il terreno locale', color: 0x59d9df, visible: true },
+    };
+    const state = { workspace: null, map: null, mapId: 0, scene: null, requestId: 0, loading: false, scenario: {}, pins: {},
+        camera: { x: 0, y: 0, zoom: 1 }, cameras: {}, selectedId: null, selectedCell: null, runtime: null, eventSprites: [],
+        selectedTab: 'sources', placing: false, enhancer: { collisions: [], layers: [] }, rendererErrors: [],
+        editing: null, editPending: false, stroke: null };
+    let app, tilemap, overlay, ink, selectionInk, actorSprite, nativeFindPage, resizeObserver, memoryTimer, renderTick = 0;
+    const actorFrames = new WeakMap();
+    const url = file => new URL(file.split('/').map(encodeURIComponent).join('/'), root).href;
+    function post(message) {
+        if (window.ZIAP_TEST_HOST) window.ZIAP_TEST_HOST(message);
+        else window.chrome?.webview?.postMessage(message);
+    }
+    function notice(message) { $('notice').textContent = message || ''; $('notice').hidden = !message; }
+    function setLoading(value, message = 'Caricamento della mappa…') {
+        state.loading = value; $('loading').textContent = message; $('loading').hidden = !value;
+        for (const id of ['reload', 'tileset', 'actor', 'skill', 'place-player']) $(id).disabled = value || state.editPending;
+        syncEditing();
+    }
+    function element(tag, text, className) { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; if (className) el.className = className; return el; }
+    const color = channel => '#' + channels[channel].color.toString(16).padStart(6, '0');
+    function option(select, value, text) { const o = element('option', text); o.value = value; select.append(o); return o; }
+    async function json(file) { const r = await fetch(url(file), { cache: 'no-store' }); if (!r.ok) throw Error(`${file}: ${r.status}`); return r.json(); }
+    async function script(file) { await new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = url(file); s.onload = resolve; s.onerror = () => reject(Error('Sorgente non disponibile: ' + file)); document.head.append(s); }); }
+    async function initialize(workspace, viewState, runtimeSnapshot) {
+        state.workspace = workspace;
+        $('identity').textContent = `${workspace.maps.filter(m => m.exists).length} mappe · sorgenti del progetto`;
+        await script('js/libs/pixi.js');
+        for (const name of ['core', 'managers', 'objects', 'scenes', 'sprites', 'windows']) await script(`js/rmmz_${name}.js`);
+        FHD.FusionMaps.installQueries();
+        const names = ['System', 'Actors', 'Classes', 'Skills', 'Items', 'Weapons', 'Armors', 'Enemies', 'Troops', 'States', 'Animations', 'Tilesets', 'CommonEvents', 'MapInfos'];
+        const data = await Promise.all(names.map(name => json('data/' + name + '.json')));
+        names.forEach((name, i) => { window['$data' + name] = data[i]; DataManager.onLoad(data[i]); });
+        Utils.setEncryptionInfo(!!$dataSystem.hasEncryptedImages, !!$dataSystem.hasEncryptedAudio, $dataSystem.encryptionKey || '');
+        const loadBitmap = ImageManager.loadBitmap;
+        ImageManager.loadBitmap = function (folder, filename) { return loadBitmap.call(this, new URL(folder, root).href, filename); };
+        const yep = bridge.registration(workspace.plugins, 'YEP_EventHitboxResize');
+        if (yep) {
+            if (!yep.exists) throw Error('Sorgente YEP mancante. Riapri Collisioni dopo aver ripristinato il plugin.');
+            const r = await fetch(url(yep.sourcePath), { cache: 'no-store' }), bytes = await r.arrayBuffer();
+            const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+            if (hash !== yep.hash) throw Error('Il plugin YEP è cambiato: riapri Collisioni.');
+            const blob = URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));
+            try { await new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = blob; s.onload = resolve; s.onerror = reject; document.head.append(s); }); }
+            finally { URL.revokeObjectURL(blob); }
+        }
+        if (bridge.registration(workspace.plugins, 'PKD_MapEnhancer')) {
+            for (const [key, file] of [['collisions', 'CollisionsDatabase'], ['layers', 'LayersDatabase']]) {
+                try { const values = await json('data/PKD_MapEnhancer/' + file + '.json'); if (!Array.isArray(values)) throw Error('Atteso un array'); state.enhancer[key] = values; }
+                catch (e) { state.rendererErrors.push(`MapEnhancer: ${file} non disponibile (${e.message}).`); }
+            }
+        }
+        nativeFindPage = Game_Event.prototype.findProperPageIndex;
+        Game_Event.prototype.findProperPageIndex = function () {
+            const pin = state.pins[this.eventId()]; return Number.isInteger(pin) && this.event().pages[pin] ? pin : nativeFindPage.call(this);
+        };
+        restore(viewState);
+        if (!viewState && (!bridge.registration(workspace.plugins, 'Alpha_ABSZ_Ext_GridFreeMovement') || !bridge.registration(workspace.plugins, 'Alpha_ABSZ'))) {
+            channels.native.visible = true; channels.grid.visible = false;
+        }
+        state.runtime = runtimeSnapshot || null;
+        createRenderer(); populateState(); ruleOptions($('draft-options')); buildLayers(); showMaps(); showPlugins();
+        const initial = workspace.maps.find(m => m.id === viewState?.mapId && m.exists) || workspace.maps.find(m => m.id === 22 && m.exists) || workspace.maps.find(m => m.exists);
+        if (initial) loadMap(initial.id); else { setLoading(false); $('empty').hidden = false; }
+    }
+    function restore(view) {
+        if (!view) return;
+        state.cameras = view.cameras || {}; state.scenario = view.scenario || {}; state.pins = view.pins || {};
+        state.restoredMapId = view.mapId;
+        state.selectedId = view.selectedId || null; state.selectedTab = view.tab || 'sources';
+        $('map-search').value = view.mapSearch || ''; $('source-search').value = view.sourceSearch || '';
+        $('inactive').checked = !!view.inactive; $('grid').checked = view.grid !== false;
+        for (const [key, value] of Object.entries(view.layers || {})) if (channels[key]) channels[key].visible = !!value;
+        tab(state.selectedTab);
+    }
+    function exportViewState() {
+        if (state.mapId) state.cameras[state.mapId] = { ...state.camera };
+        return { mapId: state.mapId, cameras: state.cameras, scenario: state.scenario, pins: state.pins, selectedId: state.selectedId,
+            layers: Object.fromEntries(Object.entries(channels).map(([k, v]) => [k, v.visible])), tab: state.selectedTab,
+            mapSearch: $('map-search').value, sourceSearch: $('source-search').value, inactive: $('inactive').checked, grid: $('grid').checked };
+    }
+    function remember() { clearTimeout(memoryTimer); memoryTimer = setTimeout(() => post({ type: 'viewState', state: exportViewState() }), 120); }
+    function showMaps() {
+        const query = $('map-search').value.trim().toLocaleLowerCase('it'); $('maps').replaceChildren();
+        const all = state.workspace.maps, included = all.filter(m => !query || (String(m.id).padStart(3, '0') + ' ' + m.name).toLocaleLowerCase('it').includes(query));
+        const byId = new Map(all.map(m => [m.id, m]));
+        function depth(m) { let d = 0, seen = new Set([m.id]); while (byId.has(m.parentId) && !seen.has(m.parentId) && d < 6) { seen.add(m.parentId); m = byId.get(m.parentId); d++; } return d; }
+        const sorted = [], visited = new Set();
+        function visit(parent) { for (const m of all.filter(m => m.parentId === parent)) if (!visited.has(m.id)) { visited.add(m.id); sorted.push(m); visit(m.id); } }
+        visit(0); for (const m of all) if (!visited.has(m.id)) { visited.add(m.id); sorted.push(m); visit(m.id); }
+        for (const m of sorted.filter(m => included.includes(m))) { const o = option($('maps'), m.id, `${'　'.repeat(query ? 0 : depth(m))}${String(m.id).padStart(3, '0')} · ${m.name}${m.exists ? '' : ' · mancante'}`); o.disabled = !m.exists; o.title = m.name; }
+        $('maps').value = state.mapId || ''; $('map-count').textContent = `${included.length}/${all.length}`;
+    }
+    function populateState() {
+        for (const ts of $dataTilesets.filter(Boolean)) option($('tileset'), ts.id, `#${ts.id} · ${ts.name}`);
+        for (const actor of $dataActors.filter(Boolean)) option($('actor'), actor.id, `#${actor.id} · ${actor.name}`);
+        option($('skill'), '', 'Nessuna abilità selezionata');
+        for (const s of $dataSkills.filter(s => s && /<ABS>/i.test(s.note))) option($('skill'), s.id, `#${s.id} · ${s.name}`);
+        for (const [i, name] of $dataSystem.switches.entries()) if (i > 0) option($('switch-id'), i, `#${i} · ${name || 'Senza nome'}`);
+        for (const [i, name] of $dataSystem.variables.entries()) if (i > 0) option($('variable-id'), i, `#${i} · ${name || 'Senza nome'}`);
+    }
+    function loadMap(id) {
+        if (state.editPending || state.editing?.saving) return;
+        state.stroke = null;
+        if (state.mapId) state.cameras[state.mapId] = { ...state.camera };
+        state.placing = false; $('place-player').textContent = 'Posiziona sulla mappa';
+        setLoading(true, `Lettura di Map${String(id).padStart(3, '0')}.json…`); notice('');
+        post({ type: 'loadMap', mapId: +id, requestId: ++state.requestId });
+    }
+    async function receive(message) {
+        try {
+            if (message.type === 'sourceReview') {
+                state.editPending = false; state.reviewToken = message.review.token; syncEditing();
+                $('source-review').replaceChildren(...message.review.changes.map(s => element('p', s)), element('p', `${message.review.archivedItems} elementi da archiviare; nessuna modifica alle mappe RPG Maker.`));
+                $('commit-review').hidden = false; return;
+            }
+            if (message.type === 'revalidated') { notice('Bozza riallineata. Copia precedente: ' + message.backup); location.reload(); return; }
+            if (message.type === 'recoverySaved') { notice('Copia di recupero creata: ' + message.path); return; }
+            if (message.type === 'draftRecovered') {
+                state.editPending = false; state.editing = message.state; refreshDraft(); notice('Bozza importata. Confronta le sorgenti. Copia precedente: ' + message.path); return;
+            }
+            if (message.type === 'bootstrap') { await initialize(message.workspace, message.viewState, message.runtimeSnapshot); return; }
+            if (message.type === 'editing' || message.type === 'saved' || message.type === 'published') {
+                if (message.state?.mapId === state.mapId) {
+                    const changed = JSON.stringify(state.editing?.actors) !== JSON.stringify(message.state.actors);
+                    state.editing = message.state; state.editPending = false;
+                    if (changed && state.scene) await rebuild(false); refreshDraft();
+                }
+                if (message.type === 'saved') notice(message.success ? 'Bozza salvata. Non ancora applicata nel gioco.' : message.message || 'Salvataggio non completato. La bozza resta in memoria.');
+                if (message.type === 'published') notice(message.success ? 'Collisioni applicate. Riavvia il playtest o usa FHD.FusionCollisions.reload() nel gioco.' : message.message || 'Applicazione non completata. La bozza resta conservata.');
+                return;
+            }
+            if (message.type === 'hostError') {
+                if (message.requestId != null && message.requestId !== state.requestId) return;
+                state.editPending = false; state.stroke = null;
+                if (message.editing?.mapId === state.mapId) state.editing = message.editing;
+                setLoading(false); notice(message.message); return;
+            }
+            if (message.type !== 'map' || message.requestId !== state.requestId) return;
+            const previousMap = state.mapId, generation = message.requestId;
+            state.mapId = message.data.mapId; state.map = message.data.map; state.sourceHash = message.data.sourceHash;
+            state.editing = message.editing || null; state.editPending = false; state.stroke = null;
+            const mapEntry = state.workspace.maps.find(m => m.id === state.mapId), query = $('map-search').value.trim().toLowerCase();
+            if (query && !(`${String(state.mapId).padStart(3, '0')} ${mapEntry?.name || ''}`.toLowerCase().includes(query))) $('map-search').value = '';
+            if (previousMap !== state.mapId && state.restoredMapId !== state.mapId) { state.selectedId = null; state.selectedCell = null; state.pins = {}; state.scenario = {}; }
+            state.restoredMapId = null;
+            if (state.runtime && state.runtime.mapId !== state.mapId) { state.runtime = null; post({ type: 'runtimeState', state: null }); }
+            if (state.runtime) {
+                try { bridge.validateSnapshot(state.runtime, state.mapId, state.map,
+                    { [`data/Map${String(state.mapId).padStart(3, '0')}.json`]: state.sourceHash, 'js/plugins.js': state.workspace.registryHash }); }
+                catch (e) { state.runtime = null; post({ type: 'runtimeState', state: null }); notice('Cattura rimossa: ' + e.message); }
+            }
+            const scenario = state.scenario;
+            scenario.actorId ||= $dataSystem.partyMembers?.[0] || 1;
+            scenario.playerX ??= Math.floor(state.map.width / 2); scenario.playerY ??= Math.floor(state.map.height / 2);
+            scenario.direction ||= 2; scenario.tilesetId ??= state.map.tilesetId;
+            await rebuild(true, generation);
+            if (generation !== state.requestId) return;
+            state.camera = state.cameras[state.mapId] ? { ...state.cameras[state.mapId] } : fitCamera();
+            showMaps(); draw(); setLoading(false); remember();
+        } catch (e) { if (message.type === 'map' && message.requestId !== state.requestId) return; setLoading(false); notice(e.message || String(e)); state.rendererErrors.push(String(e)); }
+    }
+    function createRenderer() {
+        app = new PIXI.Application({ view: $('stage'), width: 800, height: 600, backgroundAlpha: 0, antialias: false, resolution: 1, autoDensity: false });
+        Graphics._app = app;
+        overlay = new PIXI.Container(); ink = new PIXI.Graphics(); selectionInk = new PIXI.Graphics();
+        overlay.addChild(ink); overlay.addChild(selectionInk); app.stage.addChild(overlay);
+        app.ticker.add(() => {
+            renderTick++;
+            if (tilemap) {
+                tilemap.update();
+                for (const s of state.eventSprites) { s.x = (s._character.x + .5) * state.scene.tw - tilemap.origin.x; s.y = (s._character.y + 1) * state.scene.th - s._character.shiftY() - tilemap.origin.y; }
+            }
+        });
+        resizeObserver = new ResizeObserver(() => { app.renderer.resize($('viewport').clientWidth, $('viewport').clientHeight); if (state.scene) draw(); });
+        resizeObserver.observe($('viewport'));
+    }
+    async function waitForBitmap(bitmap, name) {
+        const start = performance.now();
+        while (!bitmap.isReady()) { if (bitmap.isError() || performance.now() - start > 15000) throw Error('Immagine non disponibile: ' + name); await new Promise(resolve => setTimeout(resolve, 30)); }
+    }
+    async function rebuild(recreateTiles = false, generation = state.requestId) {
+        if (!state.map) return;
+        const currentMap = state.map;
+        $dataMap = structuredClone(currentMap); DataManager.onLoad($dataMap);
+        const fusionPlan = await FHD.FusionMaps.loadProject(state.mapId,$dataMap,$dataTilesets,$dataSystem.tileSize||48,root);
+        if (generation !== state.requestId || currentMap !== state.map) return;
+        DataManager.createGameObjects(); $gameParty.setupStartingMembers();
+        for (const [id, value] of Object.entries(state.scenario.switches || {})) $gameSwitches.setValue(+id, !!value);
+        for (const [id, value] of Object.entries(state.scenario.variables || {})) $gameVariables.setValue(+id, +value);
+        for (const [key, value] of Object.entries(state.scenario.selfSwitches || {})) { const [eventId, letter] = key.split(':'); $gameSelfSwitches.setValue([state.mapId, +eventId, letter], !!value); }
+        $gameMap.setup(state.mapId);
+        if ($dataTilesets[state.scenario.tilesetId]) $gameMap.changeTileset(+state.scenario.tilesetId);
+        $gameMap._interpreter.clear();
+        $gamePlayer.locate(state.scenario.playerX, state.scenario.playerY); $gamePlayer.setDirection(state.scenario.direction);
+        state.scene = bridge.build({ mapId: state.mapId, map: $dataMap, gameMap: $gameMap, plugins: state.workspace.plugins,
+            actorProfiles: state.editing?.actors,
+            actor: $dataActors[state.scenario.actorId], actorPosition: { x: +state.scenario.playerX, y: +state.scenario.playerY },
+            skill: $dataSkills[state.scenario.skillId], enhancer: state.enhancer });
+        if (tilemap) { app.stage.removeChild(tilemap); tilemap.destroy({ children: true, texture: false, baseTexture: false }); }
+        state.eventSprites = [];
+        tilemap = FHD.FusionMaps.createTilemap(fusionPlan); tilemap.tileWidth = state.scene.tw; tilemap.tileHeight = state.scene.th;
+        tilemap.setData(currentMap.width, currentMap.height, $dataMap.data); tilemap.flags = $gameMap.tilesetFlags();
+        const images = $gameMap.tileset()?.tilesetNames;
+        if (!images || images.length < 9) throw Error('Tileset mancante o incompleto.');
+        const bitmaps = fusionPlan ? FHD.FusionMaps.configureTilemap(tilemap,fusionPlan,name=>ImageManager.loadTileset(name)) : images.map(name => name ? ImageManager.loadTileset(name) : new Bitmap());
+        if (!fusionPlan) tilemap.setBitmaps(bitmaps);
+        for (const event of $gameMap.events()) if (event.page()) { const sprite = new Sprite_Character(event); tilemap.addChild(sprite); state.eventSprites.push(sprite); }
+        app.stage.addChildAt(tilemap, 0);
+        await Promise.all(bitmaps.map((bitmap, i) => waitForBitmap(bitmap, images[i] || 'slot vuoto')));
+        if (generation !== state.requestId || currentMap !== state.map) return;
+        await showActor();
+        populateEventSelector(); syncStateFields(); syncActorProfile(); showSources(); showDiagnostics(); updateHeader();
+        if (!recreateTiles) draw();
+    }
+    async function showActor() {
+        if (actorSprite) { overlay.removeChild(actorSprite); actorSprite.destroy({ texture: false, baseTexture: false }); actorSprite = null; }
+        const actor = $dataActors[state.scenario.actorId]; if (!actor) return;
+        const anim = bridge.registration(state.workspace.plugins, 'PKD_AnimaX_MZ');
+        const profileId = actor.note.match(/<xAnima:([^>]+)>/)?.[1];
+        const profiles = bridge.decode(anim?.parameters?.['xAnimations:structA'] || '[]');
+        const profile = Array.isArray(profiles) ? profiles.find(p => p.id === profileId) : null;
+        const move = profile?.['base:s']?.['move:s'];
+        let bitmap, fw, fh, sx, sy, dx = 0, dy = 0;
+        if (move?.['isSpritesheet:bool']) {
+            bitmap = ImageManager.loadBitmap('img/charactersAA/' + profileId + '/', 'Move');
+            await waitForBitmap(bitmap, profileId + '/Move');
+            fw = bitmap.width / +move['frames:i']; fh = bitmap.height / (move['isOneDirection:b'] ? 1 : move['is8Way:b'] ? 8 : 4);
+            sx = 0; sy = move['isOneDirection:b'] ? 0 : ({ 2: 0, 4: 1, 6: 2, 8: 3 }[state.scenario.direction] || 0) * fh;
+            dx = +move['dx:int'] || 0; dy = +move['dy:int'] || 0;
+        } else {
+            if (!actor.characterName) return;
+            bitmap = ImageManager.loadCharacter(actor.characterName); await waitForBitmap(bitmap, actor.characterName);
+            const big = ImageManager.isBigCharacter(actor.characterName), index = actor.characterIndex || 0;
+            fw = bitmap.width / (big ? 3 : 12); fh = bitmap.height / (big ? 4 : 8);
+            sx = ((big ? 0 : index % 4 * 3) + 1) * fw; sy = ((big ? 0 : Math.floor(index / 4) * 4) + (state.scenario.direction - 2) / 2) * fh;
+        }
+        let frames = actorFrames.get(bitmap); if (!frames) { frames = new Map(); actorFrames.set(bitmap, frames); }
+        const key = [sx, sy, fw, fh].join(',');
+        if (!frames.has(key) || frames.get(key)._destroyed) { const frame = new Bitmap(fw, fh); frame.blt(bitmap, sx, sy, fw, fh, 0, 0); frames.set(key, frame); }
+        const sprite = new Sprite(frames.get(key)); sprite.setFrame(0, 0, fw, fh); sprite.anchor.set(.5, 1);
+        sprite.x = (+state.scenario.playerX + .5) * state.scene.tw + dx;
+        sprite.y = (+state.scenario.playerY + 1) * state.scene.th - (ImageManager.isObjectCharacter(actor.characterName) ? 0 : 6) + dy;
+        actorSprite = sprite; overlay.addChildAt(sprite, 0);
+    }
+    function currentVariant() { return authoring.variant(state.editing?.map, state.scene?.tilesetId); }
+    function draftRecords() {
+        if(state.editing?.error)return [];
+        const records=authoring.records(currentVariant(),state.mapId,state.scene?.tilesetId,state.scenario.switches);
+        return state.editing?.published?records.map(r=>({...r,certainty:'published',reason:'Configurazione pubblicata in data/fusion/collisions.json. Riavvia o ricarica il playtest per usarla.'})):records;
+    }
+    function displayedRecords() { return state.runtime ? state.runtime.records : [...(state.scene?.records || []), ...draftRecords()]; }
+    function sourceRecords() { return state.runtime ? [...state.runtime.records, ...state.scene.records.map(r => ({ ...r, id: 'config:' + r.id, active: false, reason: 'Configurazione locale di riferimento' }))] : displayedRecords(); }
+    function buildLayers() {
+        $('layers').replaceChildren();
+        for (const [key, c] of Object.entries(channels)) {
+            const label = element('label', undefined, 'layer');
+            const input = document.createElement('input'); input.type = 'checkbox'; input.checked = c.visible; input.id = 'layer-' + key;
+            input.onchange = () => { c.visible = input.checked; draw(); showSources(); remember(); };
+            const swatch = element('span', undefined, 'swatch'); swatch.style.backgroundColor = color(key);
+            const title = element('span', c.name); title.append(element('small', c.note));
+            const count = element('span', '0', 'count'); count.id = 'count-' + key;
+            label.append(input, swatch, title, count); $('layers').append(label);
+        }
+    }
+    function visibleRecord(r) { return channels[r.channel]?.visible && (r.active !== false || $('inactive').checked); }
+    function showSources() {
+        const q = $('source-search').value.trim().toLocaleLowerCase('it'); const all = sourceRecords();
+        const filtered = all.filter(r => (r.active !== false || $('inactive').checked) && (!q || `${r.title} ${channels[r.channel]?.name} ${r.source?.file} ${r.owner?.eventId || ''}`.toLocaleLowerCase('it').includes(q)));
+        $('source-count').textContent = `${filtered.length}/${all.length}`; $('source-list').replaceChildren();
+        for (const r of filtered) {
+            const b = element('button', undefined, 'source' + (r.id === state.selectedId ? ' selected' : '') + (r.active === false ? ' inactive' : ''));
+            b.style.setProperty('--color', color(r.channel)); b.dataset.sourceId = r.id;
+            b.append(element('span', r.title + (r.cells?.length ? ` · ${r.cells.length} celle` : ''), 'title'),
+                element('span', channels[r.channel].name + ' · ' + (r.source?.kind === 'parameter' ? 'parametro ereditato' : r.source?.file || 'Sorgente'), 'origin'));
+            b.onclick = () => { selectRecord(r.id); focusRecord(r); }; $('source-list').append(b);
+        }
+        for (const key of Object.keys(channels)) $('count-' + key).textContent = all.filter(r => r.channel === key && r.active !== false).reduce((n, r) => n + (r.cells?.length || 1), 0);
+        if (state.selectedId) selectRecord(state.selectedId, false);
+    }
+    function property(parent, key, value) { const p = element('div', undefined, 'property'); p.append(element('span', key, 'key'), element('span', String(value), 'value')); parent.append(p); }
+    function raw(parent, value) { const d = element('details'); d.append(element('summary', 'Dati sorgente'), element('pre', typeof value === 'string' ? value : JSON.stringify(value, null, 2))); parent.append(d); }
+    function selectRecord(id, rememberSelection = true) {
+        const r = sourceRecords().find(r => r.id === id); if (!r) { state.selectedId = null; $('selection').replaceChildren(element('p', 'Seleziona una sorgente o una casella.', 'empty-inspector')); return; }
+        state.selectedId = id; state.selectedCell = null; const p = element('div', undefined, 'detail'); p.append(element('h3', r.title));
+        property(p, 'Canale', channels[r.channel].name); property(p, 'Origine', r.source?.file || 'Runtime');
+        if (r.source?.pointer) property(p, 'Posizione nella sorgente', r.source.pointer);
+        if (r.source?.plugin) property(p, 'Plugin', r.source.plugin);
+        property(p, 'Stato', r.certainty === 'published' ? 'Configurazione pubblicata · ricaricare il playtest' : r.certainty === 'draft' ? 'Bozza locale · non attiva nel gioco' : r.certainty === 'runtime' ? 'Cattura del runtime completo' : r.active === null ? 'Condizione non risolta' : r.active === false ? 'Esclusa / non assegnata' : 'Configurazione ricostruita');
+        if (r.reason) property(p, 'Regola', r.reason);
+        if (r.owner?.eventId) {
+            property(p, 'Evento / pagina', `#${r.owner.eventId} · pagina ${r.owner.pageIndex + 1}`);
+            if (state.pins[r.owner.eventId] !== undefined) property(p, 'Scenario', 'Pagina scelta manualmente');
+            const button = element('button', 'Ispeziona pagina evento'); button.onclick = () => { tab('state'); $('event').value = r.owner.eventId; populatePages(); }; p.append(button);
+        }
+        if (r.shape) property(p, 'Geometria · pixel logici', r.shape.type === 'circle' ? `Cerchio · r ${r.shape.radius} · centro (${r.shape.x.toFixed(2)}, ${r.shape.y.toFixed(2)})` : `Rettangolo ${r.shape.width} × ${r.shape.height} · (${r.shape.x.toFixed(2)}, ${r.shape.y.toFixed(2)})`);
+        if (r.cells) property(p, 'Occorrenze', `${r.cells.length} celle in questa mappa`);
+        raw(p, r.source?.raw ?? r.config ?? r.source); $('selection').replaceChildren(p);
+        if (r.draftId) { const edit = element('button', 'Modifica questa forma'); edit.onclick = () => { tab('editing'); syncDraftProperties(); }; p.prepend(edit); }
+        syncDraftProperties();
+        for (const b of $('source-list').children) b.classList.toggle('selected', b.dataset.sourceId === id);
+        drawSelection(); if (rememberSelection) remember();
+    }
+    function inspectCell(x, y) {
+        const info = state.scene.inspectCell(x, y); if (!info) return;
+        state.selectedId = null; state.selectedCell = { x, y }; tab('sources');
+        const p = element('div', undefined, 'detail'); p.append(element('h3', `Casella (${x}, ${y})`));
+        property(p, 'Pixel logici', `${x * state.scene.tw} … ${(x + 1) * state.scene.tw} / ${y * state.scene.th} … ${(y + 1) * state.scene.th}`);
+        property(p, 'Regione / Terrain', `${info.region} / ${info.terrain}`);
+        property(p, 'Passabilità MZ · ↓ ← → ↑', info.decisions.map(d => d.pass ? 'Libero' : 'Bloccato').join(' · '));
+        property(p, 'Terreno Grid Free', bridge.registration(state.workspace.plugins, 'Alpha_ABSZ_Ext_GridFreeMovement') ? info.gridBlocked ? 'Cella piena' : 'Libero' : 'Plugin non attivo');
+        if (currentVariant().groundOverrides.some(c => c.x === x && c.y === y)) property(p, 'Bozza del terreno', groundCleared().has(`${x},${y}`) ? 'Terreno ereditato sospeso nell’anteprima; si applicano le forme locali' : 'Terreno ereditato conservato: cella riservata a evento/puzzle o divieto di regione/terrain');
+        property(p, 'Proiettili / vista', `${info.projectile ? 'Blocco configurato' : 'Nessun divieto configurato'} / ${info.vision ? 'Blocco configurato' : 'Nessun divieto globale'}`);
+        p.append(element('h3', 'Stack dei tile · dall’alto'));
+        for (const layer of info.stack) {
+            const d = element('div', undefined, 'tile-stack' + (layer.flag & 16 ? ' muted' : ''));
+            d.textContent = `${layer.source === 'eventTile' ? 'Evento #' + layer.eventId + ', pagina ' + (layer.pageIndex + 1) : 'Strato ' + layer.layer} · tile ${layer.tileId}\nFlag ${layer.flag} (0x${layer.flag.toString(16)})${layer.flag & 16 ? ' · ★ non determina il passaggio' : ''}`;
+            d.append(element('div', `data/Tilesets.json / ${layer.tilesetId ?? state.scene.tilesetId}/flags/${layer.localTileId ?? layer.tileId}`)); p.append(d);
+        }
+        for (const d of info.decisions) property(p, `Origine ${ { 1: '↓', 2: '←', 4: '→', 8: '↑' }[d.bit] }`, d.tileId === null ? d.source : `Tile ${d.tileId} · ${d.source === 'eventTile' ? 'evento #' + d.eventId : 'strato ' + d.layer}`);
+        if (state.runtime) p.append(element('p', 'I dati dello stack appartengono alla configurazione locale. Le forme sovrapposte provengono dalla cattura.', 'hint'));
+        const related = sourceRecords().filter(r => r.cells?.some(c => c.x === x && c.y === y) || bridge.contains(r.shape, (x + .5) * state.scene.tw, (y + .5) * state.scene.th));
+        for (const r of related) { const b = element('button', r.title); b.style.margin = '3px'; b.onclick = () => selectRecord(r.id); p.append(b); }
+        $('selection').replaceChildren(p); drawSelection(); remember();
+    }
+    function focusRecord(r) {
+        const s = r.shape, c = r.cells?.[0];
+        if (s) { state.camera.x = s.type === 'circle' ? s.x : s.x + s.width / 2; state.camera.y = s.type === 'circle' ? s.y : s.y + s.height / 2; }
+        else if (c) { state.camera.x = (c.x + .5) * state.scene.tw; state.camera.y = (c.y + .5) * state.scene.th; }
+        else if (r.owner) { state.camera.x = (r.owner.x + .5) * state.scene.tw; state.camera.y = (r.owner.y + .5) * state.scene.th; }
+        draw(); remember();
+    }
+    function fitCamera() { return { x: state.scene.width * state.scene.tw / 2, y: state.scene.height * state.scene.th / 2,
+        zoom: Math.min(4, Math.max(.04, Math.min(($('viewport').clientWidth - 36) / (state.scene.width * state.scene.tw), ($('viewport').clientHeight - 36) / (state.scene.height * state.scene.th)))) }; }
+    function frame() { const z = state.camera.zoom; return { left: state.camera.x - app.screen.width / (2 * z), top: state.camera.y - app.screen.height / (2 * z), width: app.screen.width / z, height: app.screen.height / z }; }
+    function drawShape(g, s) { if (s.type === 'circle') g.drawCircle(s.x, s.y, s.radius); else g.drawRect(s.x, s.y, s.width, s.height); }
+    function draw() {
+        window.ZiapEditorUi?.syncTools();
+        if (!state.scene || !tilemap || !app) return;
+        const scene = state.scene, z = state.camera.zoom, f = frame();
+        tilemap.scale.set(z); tilemap.width = Math.ceil(f.width); tilemap.height = Math.ceil(f.height); tilemap.origin.x = f.left; tilemap.origin.y = f.top;
+        overlay.scale.set(z); overlay.position.set(-f.left * z, -f.top * z); ink.clear();
+        const minX = Math.max(0, Math.floor(f.left / scene.tw)), maxX = Math.min(scene.width - 1, Math.ceil((f.left + f.width) / scene.tw));
+        const minY = Math.max(0, Math.floor(f.top / scene.th)), maxY = Math.min(scene.height - 1, Math.ceil((f.top + f.height) / scene.th));
+        const selected = sourceRecords().find(r => r.id === state.selectedId);
+        if (!state.runtime) {
+            for (const key of ['grid', 'projectile', 'vision']) if (channels[key].visible) {
+                ink.lineStyle(0); ink.beginFill(channels[key].color, key === 'grid' ? .26 : .3);
+                const cleared = groundCleared();
+                for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) { const c = scene.cells[y * scene.width + x]; if (key === 'grid' ? c.gridBlocked && !cleared.has(`${x},${y}`) : c[key]) ink.drawRect(x * scene.tw, y * scene.th, scene.tw, scene.th); }
+                ink.endFill();
+            }
+        }
+        if (channels.native.visible) {
+            ink.lineStyle(1.7 / z, channels.native.color, .9);
+            for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+                const c = scene.cells[y * scene.width + x], px = x * scene.tw, py = y * scene.th;
+                for (const [bit, a, b, d, e] of [[1, 0, 1, 1, 1], [2, 0, 0, 0, 1], [4, 1, 0, 1, 1], [8, 0, 0, 1, 0]]) if (c.nativeMask & bit) { ink.moveTo(px + a * scene.tw, py + b * scene.th); ink.lineTo(px + d * scene.tw, py + e * scene.th); }
+            }
+        }
+        for (const r of displayedRecords()) if (r.shape && visibleRecord(r)) {
+            const s = r.shape, radius = s.radius || 0;
+            if (s.x + (s.width || radius) < f.left || s.y + (s.height || radius) < f.top || s.x - radius > f.left + f.width || s.y - radius > f.top + f.height) continue;
+            ink.lineStyle(1.5 / z, channels[r.channel].color, r.active === false ? .35 : 1); ink.beginFill(channels[r.channel].color, r.active === false ? .03 : r.channel === 'grid' ? .2 : .1); drawShape(ink, s); ink.endFill();
+        }
+        if ($('grid').checked) {
+            ink.lineStyle(.7 / z, 0x96a6b8, .2);
+            for (let x = minX; x <= maxX + 1; x++) { ink.moveTo(x * scene.tw, minY * scene.th); ink.lineTo(x * scene.tw, (maxY + 1) * scene.th); }
+            for (let y = minY; y <= maxY + 1; y++) { ink.moveTo(minX * scene.tw, y * scene.th); ink.lineTo((maxX + 1) * scene.tw, y * scene.th); }
+            if (z >= 8) { ink.lineStyle(.5 / z, 0x96a6b8, .13); for (let x = Math.max(0, Math.floor(f.left)); x < Math.min(scene.width * scene.tw, f.left + f.width); x++) { ink.moveTo(x, Math.max(0, f.top)); ink.lineTo(x, Math.min(scene.height * scene.th, f.top + f.height)); }
+                for (let y = Math.max(0, Math.floor(f.top)); y < Math.min(scene.height * scene.th, f.top + f.height); y++) { ink.moveTo(Math.max(0, f.left), y); ink.lineTo(Math.min(scene.width * scene.tw, f.left + f.width), y); } }
+        }
+        ink.lineStyle(1 / z, 0xffffff, .65); ink.drawRect(0, 0, scene.width * scene.tw, scene.height * scene.th);
+        if (!state.runtime && !state.editing?.error && channels.draftGround.visible) {
+            ink.lineStyle(1 / z, channels.draftGround.color, .8);
+            for (const c of currentVariant().groundOverrides) if (c.x >= minX && c.x <= maxX && c.y >= minY && c.y <= maxY) {
+                const x = c.x * scene.tw, y = c.y * scene.th; ink.drawRect(x, y, scene.tw, scene.th); ink.moveTo(x, y + scene.th); ink.lineTo(x + scene.tw, y);
+            }
+        }
+        if (state.stroke?.shapes) { ink.lineStyle(1.5 / z, 0xffffff); ink.beginFill(0x4fe6dc, .3); for (const s of state.stroke.shapes) drawShape(ink, s); ink.endFill(); }
+        $('zoom').textContent = `${Math.round(z * 100)}%${z >= 8 ? ' · griglia pixel' : ''}`;
+        if (selected && !channels[selected.channel].visible) $('coverage').textContent = 'Il livello della sorgente selezionata è nascosto';
+        drawSelection();
+    }
+    function drawSelection() {
+        if (!selectionInk || !state.scene) return;
+        selectionInk.clear(); selectionInk.lineStyle(2 / state.camera.zoom, 0xffffff, 1); selectionInk.beginFill(0xffffff, .07);
+        const r = sourceRecords().find(r => r.id === state.selectedId);
+        if (r?.shape) drawShape(selectionInk, r.shape);
+        else if (r?.cells) for (const c of r.cells) selectionInk.drawRect(c.x * state.scene.tw, c.y * state.scene.th, state.scene.tw, state.scene.th);
+        else if (state.selectedCell) selectionInk.drawRect(state.selectedCell.x * state.scene.tw, state.selectedCell.y * state.scene.th, state.scene.tw, state.scene.th);
+        selectionInk.endFill();
+    }
+    function updateHeader() {
+        const m = state.workspace.maps.find(m => m.id === state.mapId), scene = state.scene;
+        $('map-title').textContent = `${String(state.mapId).padStart(3, '0')} · ${m?.name || 'Mappa'}`;
+        $('map-meta').textContent = `${scene.width} × ${scene.height} tile · ${scene.tw} px · tileset #${scene.tilesetId} ${$dataTilesets[scene.tilesetId]?.name || ''}${state.map.scrollType ? ' · ciclica (un periodo)' : ''}`;
+        $('mode').textContent = state.runtime ? 'Cattura dal gioco' : 'Configurazione locale';
+        const verified = state.runtime?.sourceHashes?.[`data/Map${String(state.mapId).padStart(3, '0')}.json`] && state.runtime?.sourceHashes?.['js/plugins.js'];
+        $('coverage').textContent = state.runtime ? `${state.runtime.capturedAt || 'Fotogramma'} · ${verified ? 'sorgenti verificate' : 'identità sorgenti non verificata'} · flag MZ locali di riferimento` : 'Pagine MZ risolte · eventi e script non eseguiti';
+        $('clear-runtime').hidden = !state.runtime;
+        syncEditing();
+    }
+    function showPlugins() {
+        $('plugin-list').replaceChildren();
+        for (const p of state.workspace.plugins) {
+            const d = element('details', undefined, 'plugin' + (p.active ? '' : ' off'));
+            d.append(element('summary', `${p.active ? p.exists ? '●' : '!' : '○'} ${p.order} · ${p.name}`));
+            property(d, 'Stato', p.active ? p.exists ? 'Attivo' : 'Attivo · sorgente mancante' : 'Disattivato'); property(d, 'File', p.sourcePath);
+            if (p.hash) property(d, 'SHA-256', p.hash); d.append(element('pre', JSON.stringify(p.parameters, null, 2))); $('plugin-list').append(d);
+        }
+    }
+    function showDiagnostics() {
+        $('diagnostics').replaceChildren();
+        for (const text of [...state.workspace.diagnostics, ...state.rendererErrors, ...(state.scene?.diagnostics || []), 'Le forme AnimaX di attacco e i layer equipaggiamento non modificano automaticamente i collider. Il corpo grafico del giocatore mostra il frame base.']) $('diagnostics').append(element('div', text, 'diagnostic'));
+    }
+    function syncStateFields() {
+        for (const [id, key] of [['actor', 'actorId'], ['tileset', 'tilesetId'], ['player-x', 'playerX'], ['player-y', 'playerY'], ['direction', 'direction'], ['skill', 'skillId']]) $(id).value = state.scenario[key] ?? '';
+        $('tileset-origin').textContent = `La mappa dichiara il tileset #${state.map.tilesetId}. La scelta qui cambia solo lo scenario.`;
+        $('scenario-summary').textContent = JSON.stringify({ switch: state.scenario.switches || {}, variabili: state.scenario.variables || {}, selfSwitch: state.scenario.selfSwitches || {}, pagineForzate: state.pins }, null, 2);
+    }
+    function populateEventSelector() {
+        const previous = $('event').value; $('event').replaceChildren();
+        for (const e of state.scene.events) option($('event'), e.id, `#${e.id} · ${e.name}${e.pageIndex >= 0 ? ' · pagina ' + (e.pageIndex + 1) : ' · nessuna pagina'}`);
+        if (state.scene.events.some(e => e.id === +previous)) $('event').value = previous;
+        populatePages();
+    }
+    function populatePages() {
+        const e = state.scene?.events.find(e => e.id === +$('event').value); $('event-page').replaceChildren(); option($('event-page'), 'auto', 'Automatica · condizioni MZ');
+        for (const p of e?.pages || []) option($('event-page'), p.index, `Pagina ${p.index + 1} · ${p.through ? 'Through' : 'Solida se applicabile'} · trigger ${p.trigger}`);
+        $('event-page').value = state.pins[e?.id] ?? 'auto';
+    }
+    function tab(name) { if (!['sources', 'editing', 'state', 'plugins'].includes(name)) name = 'sources'; state.selectedTab = name; for (const n of ['sources', 'editing', 'state', 'plugins']) { $('tab-' + n).hidden = n !== name; document.querySelector(`[data-tab="${n}"]`).classList.toggle('selected', n === name); } remember(); }
+    let clearedCache;
+    function groundCleared() {
+        if (state.runtime || state.editing?.error || !state.scene) return new Set();
+        const scene = state.scene, value = currentVariant();
+        if (clearedCache?.scene === scene && clearedCache.value === value) return clearedCache.cells;
+        const protectedCells = new Set(scene.records.filter(r => r.channel === 'grid' && r.id !== 'grid:passage').flatMap(r => (r.cells || []).map(c => `${c.x},${c.y}`)));
+        for(const cell of authoring.protectedCells(state.map))protectedCells.add(cell);
+        const cells = new Set(value.groundOverrides.filter(c => !protectedCells.has(`${c.x},${c.y}`) &&
+            !scene.inspectCell(c.x, c.y)?.decisions.some(d => !d.pass && d.source === 'eventTile')).map(c => `${c.x},${c.y}`));
+        clearedCache = { scene, value, cells }; return cells;
+    }
+    function editingAllowed() { return !!state.editing && !state.editing.error && !state.editing.saving && !state.editPending && !state.loading && !state.runtime; }
+    function syncEditing() {
+        const e = state.editing, enabled = editingAllowed();
+        for(const button of $('actor-profile').querySelectorAll('button'))button.disabled=!enabled;
+        for (const id of ['draft-tool', 'draft-operation', 'draft-snap', 'draft-brush']) $(id).disabled = !enabled;
+        $('maps').disabled = !!state.editPending || !!e?.saving;
+        for (const id of ['reload', 'tileset', 'actor', 'skill', 'place-player', 'import-runtime']) $(id).disabled = state.loading || state.editPending || !!e?.saving;
+        $('draft-save').disabled = !e?.dirty || !!e.saving || state.editPending || state.loading;
+        $('draft-publish').disabled = !enabled || !e?.runtimeInstalled || !!e.published;
+        $('draft-publish').title = e?.runtimeInstalled ? 'Salva e applica tutte le varianti nel database del bridge' : 'Installa ZDP_FusionCollisions e riapri Collisioni';
+        $('draft-undo').disabled = !enabled || !e?.canUndo; $('draft-redo').disabled = !enabled || !e?.canRedo;
+        $('draft-status').textContent = e?.error || (state.runtime ? 'Cattura: editing sospeso' : e?.saving ? 'Salvataggio…' : state.editPending ? 'Registrazione…' : e?.published ? 'Versione pubblicata nel gioco · ricarica il playtest' : `${e?.dirty ? 'Modifiche da salvare' : 'Bozza locale'} · non ancora applicata`);
+        $('draft-rule').textContent = $('draft-operation').value === 'replace' ? 'Sostituisce nell’anteprima il terreno Grid Free nelle intere celle toccate, poi aggiunge la forma disegnata a pixel. Restano eventi, regioni, terrain tag e bordi.' : $('draft-operation').value === 'restore' ? 'Ripristina l’eredità del terreno nelle celle toccate. Le forme locali restano: eliminale separatamente.' : 'Aggiunge forme alle collisioni ereditate.';
+    }
+    function refreshDraft() { clearedCache = null; syncEditing(); if (state.scene) { showSources(); syncDraftProperties(); syncActorProfile(); draw(); } }
+    function syncActorProfile() {
+        const panel=$('actor-profile'),id=state.scenario.actorId,actor=$dataActors[id];panel.replaceChildren();if(!actor)return;
+        const stored=state.editing?.actors?.[id]?.body;
+        const config=stored||bridge.actorBodyConfig(actor,state.workspace.plugins);
+        panel.append(element('p',`#${id} · ${actor.name} · ${stored?'Profilo esplicito nella bozza':'Profilo ereditato'}`));
+        const shape=element('select');option(shape,'c','Cerchio');option(shape,'b','Rettangolo');shape.value=config.type||'c';panel.append(shape);
+        const inputs={};
+        for(const [key,title,value] of [['dx','Offset X',config.dx??0],['dy','Offset Y',config.dy??12],['radius','Raggio',config.radius??10],['width','Larghezza',config.width??20],['height','Altezza',config.height??20]]){
+            const label=element('label',title+' · px','field'),input=element('input');input.type='number';input.step='1';input.value=value;inputs[key]=input;label.append(input);panel.append(label);
+        }
+        const apply=element('button','Assegna corpo'),reset=element('button','Usa profilo ereditato');apply.disabled=reset.disabled=!editingAllowed();
+        apply.onclick=()=>{
+            const body={type:shape.value};for(const key of ['dx','dy',...(body.type==='c'?['radius']:['width','height'])]){
+                const n=Number(inputs[key].value);if(inputs[key].value===''||!Number.isSafeInteger(n)){notice('Inserisci pixel interi.');return;}body[key]=n;
+            }
+            state.editPending=true;syncEditing();post({type:'actorProfile',actorId:+id,profile:{body},revision:state.editing.revision});
+        };
+        reset.onclick=()=>{state.editPending=true;syncEditing();post({type:'actorProfile',actorId:+id,profile:null,revision:state.editing.revision});};
+        panel.append(apply,document.createTextNode(' '),reset);
+    }
+    function submitVariant(value) {
+        if (!editingAllowed()) return;
+        if (JSON.stringify(value) === JSON.stringify(currentVariant())) return;
+        state.editPending = true; notice(''); syncEditing();
+        post({ type: 'edit', mapId: state.mapId, tilesetId: state.scene.tilesetId, tw: state.scene.tw, th: state.scene.th,
+            revision: state.editing.revision, variant: value });
+    }
+    function draftSettings() { return { operation: $('draft-operation').value, label: $('draft-label').value.trim(),
+        channels: ['movement', 'projectiles', 'vision'].filter(c => $('draft-' + c).checked), ...readRuleOptions($('draft-options')) }; }
+    const groupNames={player:'Giocatore e seguaci',enemies:'Nemici',events:'Altri eventi',flying:'Volanti',vehicles:'Veicoli'};
+    function ruleOptions(panel,item={}){
+        panel.replaceChildren(element('p','Categorie del movimento · le altre regole native restano attive','hint'));
+        for(const [key,title] of Object.entries(groupNames)){
+            const label=element('label',undefined,'draft-channel'),input=element('input');input.type='checkbox';input.dataset.group=key;input.checked=!item.movementGroups||item.movementGroups.includes(key);label.append(input,document.createTextNode(title));panel.append(label);
+        }
+        const select=element('select');select.dataset.conditionSwitch='';option(select,'','Sempre attiva');
+        for(const [id,title] of $dataSystem.switches.entries())if(id)option(select,id,`Switch #${id} · ${title||'Senza nome'}`);
+        select.value=item.condition?.switchId||'';
+        const value=element('select');value.dataset.conditionValue='';option(value,'true','Quando ON');option(value,'false','Quando OFF');value.value=String(item.condition?.value??true);
+        panel.append(element('p','Attivazione','hint'),select,value);
+    }
+    function readRuleOptions(panel){
+        const movementGroups=[...panel.querySelectorAll('[data-group]')].filter(e=>e.checked).map(e=>e.dataset.group);
+        if(!movementGroups.length)throw Error('Seleziona almeno una categoria del movimento.');
+        const id=+panel.querySelector('[data-condition-switch]').value;
+        return {...(movementGroups.length===5?{}:{movementGroups}),...(id?{condition:{switchId:id,value:panel.querySelector('[data-condition-value]').value==='true'}}:{})};
+    }
+    function syncDraftProperties() {
+        const record = draftRecords().find(r => r.id === state.selectedId), item = currentVariant().shapes.find(s => s.id === record?.draftId), panel = $('draft-properties');
+        if (!item) { panel.replaceChildren(element('p', 'Seleziona una forma locale dal pannello Origini per modificarne geometria e canali.')); return; }
+        panel.replaceChildren();
+        function field(name, value, type = 'number') { const label = element('label', name, 'field'), input = document.createElement('input'); input.type = type; input.value = value; if (type === 'number') { input.step = '1'; input.min = '0'; } else input.maxLength = 120; label.append(input); panel.append(label); return input; }
+        const name = field('Nome', item.label, 'text'), inputs = {};
+        for (const key of ['x', 'y', ...(item.shape.type === 'circle' ? ['radius'] : ['width', 'height'])]) inputs[key] = field(({x:'X · pixel',y:'Y · pixel',radius:'Raggio · pixel',width:'Larghezza · pixel',height:'Altezza · pixel'})[key], item.shape[key]);
+        const boxes = {};
+        for (const [key, title] of [['movement', 'Movimento'], ['projectiles', 'Proiettili'], ['vision', 'Visione']]) {
+            const label = element('label', undefined, 'draft-channel'), input = document.createElement('input'); input.type = 'checkbox'; input.checked = item.channels.includes(key); boxes[key] = input; label.append(input, document.createTextNode(title)); panel.append(label);
+        }
+        const rules=element('div');ruleOptions(rules,item);panel.append(rules);
+        const apply = element('button', 'Applica proprietà'), remove = element('button', 'Elimina forma'); apply.disabled = remove.disabled = !editingAllowed();
+        apply.onclick = () => {
+            if (!editingAllowed()) return;
+            const next = structuredClone(currentVariant()), edited = next.shapes.find(s => s.id === item.id);
+            edited.label = name.value.trim() || 'Collisione locale'; edited.channels = Object.keys(boxes).filter(k => boxes[k].checked);
+            try { delete edited.movementGroups; delete edited.condition;Object.assign(edited,readRuleOptions(rules)); }catch(e){notice(e.message);return;}
+            if (!edited.channels.length) { notice('Seleziona almeno un canale.'); return; }
+            for (const [key, input] of Object.entries(inputs)) { const n = Number(input.value); if (input.value === '' || !Number.isSafeInteger(n) || n < 0) { notice('La geometria richiede pixel interi positivi.'); return; } edited.shape[key] = n; }
+            submitVariant(next);
+        };
+        remove.onclick = () => { const next = structuredClone(currentVariant()); next.shapes = next.shapes.filter(s => s.id !== item.id); submitVariant(next); };
+        panel.append(apply, document.createTextNode(' '), remove);
+    }
+    function strokeShapes(stroke, point) {
+        if (stroke.tool === 'brush') {
+            if (stroke.points.length > 2048) throw Error('Tratto troppo lungo: disegna un nuovo tratto.');
+            const last = stroke.points.at(-1); if (Math.hypot(last.x - point.x, last.y - point.y) >= .5) stroke.points.push(point);
+            return authoring.brush(stroke.points, stroke.size, state.scene.width * state.scene.tw, state.scene.height * state.scene.th);
+        }
+        const g = authoring.geometry(stroke.start, point, stroke.tool, stroke.snap, state.scene.width * state.scene.tw, state.scene.height * state.scene.th);
+        return g ? [g] : [];
+    }
+    function inside(p) { return p.x >= 0 && p.y >= 0 && p.x < state.scene.width * state.scene.tw && p.y < state.scene.height * state.scene.th; }
+    $('draft-panel').onclick = () => tab('editing');
+    function reviewSources(allMaps) {
+        if (state.editPending || state.editing?.saving) return;
+        state.editPending = true; state.reviewToken = null; $('commit-review').hidden = true; syncEditing();
+        post({ type: 'reviewSources', allMaps, archiveInvalid: $('archive-invalid').checked });
+    }
+    $('review-map').onclick = () => reviewSources(false);
+    $('review-all').onclick = () => reviewSources(true);
+    $('commit-review').onclick = () => {
+        if (!state.reviewToken || state.editPending || state.editing?.saving) return;
+        state.editPending = true; syncEditing(); post({ type: 'viewState', state: exportViewState() });
+        post({ type: 'revalidateSources', token: state.reviewToken });
+    };
+    $('export-draft').onclick = () => post({ type: 'exportDraft' });
+    $('restore-draft').onclick = () => $('recovery-file').click();
+    $('recovery-file').onchange = async () => {
+        const file = $('recovery-file').files[0]; $('recovery-file').value = '';
+        if (!file || state.editPending || state.editing?.saving) return;
+        try {
+            if (file.size > 16 * 1024 * 1024) throw Error('Bozza troppo grande.');
+            const draft = JSON.parse(await file.text()); state.editPending = true; syncEditing(); post({ type: 'restoreDraft', draft });
+        } catch (e) { notice(e.message); }
+    };
+    $('draft-tool').onchange = () => { state.stroke = null; state.placing = false; $('place-player').textContent = 'Posiziona sulla mappa'; if ($('draft-tool').value !== 'inspect') tab('editing'); draw(); };
+    $('draft-operation').onchange = syncEditing;
+    $('draft-undo').onclick = () => { if (editingAllowed()) { state.editPending = true; syncEditing(); post({ type: 'undo' }); } };
+    $('draft-redo').onclick = () => { if (editingAllowed()) { state.editPending = true; syncEditing(); post({ type: 'redo' }); } };
+    $('draft-save').onclick = () => { if (!state.editPending && !state.editing?.saving) post({ type: 'save' }); };
+    $('draft-publish').onclick = () => { if (editingAllowed()) { state.editPending = true; syncEditing(); post({ type: 'publish' }); } };
+    document.addEventListener('keydown', e => {
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        if ((e.ctrlKey || e.metaKey) && ['z', 'y', 's'].includes(e.key.toLowerCase())) {
+            e.preventDefault(); const key = e.key.toLowerCase(); $(key === 's' ? 'draft-save' : key === 'y' || e.shiftKey ? 'draft-redo' : 'draft-undo').click();
+        }
+        if (e.key === 'Escape') { state.stroke = null; drag = null; $('draft-tool').value = 'inspect'; state.placing = false; draw(); }
+    });
+    async function changeScenario(change) {
+        if (state.loading || !state.scene || state.editPending || state.editing?.saving) return;
+        if (state.runtime) { state.runtime = null; post({ type: 'runtimeState', state: null }); }
+        const generation = state.requestId;
+        setLoading(true, 'Risoluzione dello scenario…');
+        try { change(); await rebuild(); if (generation !== state.requestId) return; setLoading(false); remember(); }
+        catch (e) { if (generation !== state.requestId) return; setLoading(false); notice(e.message); }
+    }
+    function worldPoint(event) { const r = $('viewport').getBoundingClientRect(), f = frame(); return { x: f.left + (event.clientX - r.left) / state.camera.zoom, y: f.top + (event.clientY - r.top) / state.camera.zoom }; }
+    function zoom(factor, point) {
+        if (!state.scene) return;
+        const before = point && worldPoint(point); state.camera.zoom = Math.max(.04, Math.min(24, state.camera.zoom * factor));
+        if (before) { const after = worldPoint(point); state.camera.x += before.x - after.x; state.camera.y += before.y - after.y; } draw(); remember();
+    }
+    let drag = null;
+    $('viewport').addEventListener('pointerdown', e => {
+        if (!state.scene || state.loading || state.editPending || state.editing?.saving) return;
+        if (e.button !== 0 && e.button !== 1) return;
+        $('viewport').focus();
+        if (e.button === 0 && $('draft-tool').value !== 'inspect' && !state.placing && !state.runtime) {
+            if (!editingAllowed()) return;
+            const p = worldPoint(e); if (!inside(p)) return;
+            let settings;try{settings=draftSettings();}catch(error){notice(error.message);return;}
+            state.stroke = { tool: $('draft-tool').value, start: p, points: [p], settings,
+                snap: $('draft-snap').value === 'tile' ? state.scene.tw : 1, size: Math.max(1, Math.min(64, Math.round(+$('draft-brush').value || 1))) };
+            state.stroke.shapes = strokeShapes(state.stroke, p); $('viewport').setPointerCapture(e.pointerId); draw(); return;
+        }
+        drag = { x: e.clientX, y: e.clientY, cx: state.camera.x, cy: state.camera.y, moved: false }; $('viewport').setPointerCapture(e.pointerId);
+    });
+    $('viewport').addEventListener('pointermove', e => {
+        if (!state.scene) return;
+        if (state.stroke) {
+            try { state.stroke.shapes = strokeShapes(state.stroke, worldPoint(e)); draw(); }
+            catch (error) { state.stroke = null; notice(error.message); draw(); }
+        }
+        if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) drag.moved = true;
+        if (drag?.moved) { state.camera.x = drag.cx - (e.clientX - drag.x) / state.camera.zoom; state.camera.y = drag.cy - (e.clientY - drag.y) / state.camera.zoom; draw(); }
+        const p = worldPoint(e); $('coordinates').textContent = `Pixel (${Math.floor(p.x)}, ${Math.floor(p.y)}) · Casella (${Math.floor(p.x / state.scene.tw)}, ${Math.floor(p.y / state.scene.th)})`;
+    });
+    $('viewport').addEventListener('pointerup', e => {
+        if (state.stroke) {
+            const stroke = state.stroke; state.stroke = null;
+            try { const shapes = strokeShapes(stroke, worldPoint(e)); if (shapes.length) submitVariant(authoring.apply(currentVariant(), shapes, stroke.settings, state.scene, () => crypto.randomUUID())); }
+            catch (error) { notice(error.message); }
+            draw(); return;
+        }
+        const previous = drag; drag = null; if (!previous || state.loading) return;
+        if (previous.moved) { remember(); return; } if (e.button !== 0) return;
+        const p = worldPoint(e), x = Math.floor(p.x / state.scene.tw), y = Math.floor(p.y / state.scene.th);
+        if (x < 0 || y < 0 || x >= state.scene.width || y >= state.scene.height) return;
+        if (state.placing) { state.placing = false; $('place-player').textContent = 'Posiziona sulla mappa'; changeScenario(() => { state.scenario.playerX = p.x / state.scene.tw - .5; state.scenario.playerY = p.y / state.scene.th - 1; }); return; }
+        const hits = displayedRecords().filter(r => r.shape && visibleRecord(r) && bridge.contains(r.shape, p.x, p.y));
+        if (hits.length && !e.altKey) {
+            const current = hits.findIndex(r => r.id === state.selectedId); const selected = hits[(current + 1) % hits.length]; tab('sources'); selectRecord(selected.id);
+        } else inspectCell(x, y);
+    });
+    $('viewport').addEventListener('pointercancel', () => { drag = null; state.stroke = null; draw(); });
+    $('viewport').addEventListener('wheel', e => { e.preventDefault(); if (!state.scene || state.stroke) return; if (e.shiftKey || e.altKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) { state.camera.x += (e.shiftKey ? e.deltaY : e.deltaX) / state.camera.zoom; if (e.altKey) state.camera.y += e.deltaY / state.camera.zoom; draw(); remember(); } else zoom(Math.exp(-e.deltaY * .0015), e); }, { passive: false });
+    $('viewport').addEventListener('keydown', e => { if (!state.scene) return; if (e.key === 'Escape') { state.placing = false; $('place-player').textContent = 'Posiziona sulla mappa'; } if (e.key === 'Home') { state.camera = fitCamera(); draw(); remember(); e.preventDefault(); } });
+    $('map-search').oninput = () => { if (state.workspace) showMaps(); remember(); };
+    $('maps').onchange = () => loadMap(+$('maps').value); $('reload').onclick = () => state.mapId && loadMap(state.mapId);
+    $('source-search').oninput = () => { showSources(); remember(); }; $('inactive').onchange = () => { showSources(); draw(); remember(); };
+    $('grid').onchange = () => { draw(); remember(); }; $('fit').onclick = () => { if (state.scene) { state.camera = fitCamera(); draw(); remember(); } };
+    $('zoom-in').onclick = () => zoom(1.5); $('zoom-out').onclick = () => zoom(1 / 1.5); $('one').onclick = () => { if (state.scene) { state.camera.zoom = 1; draw(); remember(); } };
+    $('reset-layers').onclick = () => { for (const [key, c] of Object.entries(channels)) c.visible = key.startsWith('draft') || ['grid', 'body', 'yep', 'enhancer', 'player'].includes(key); buildLayers(); showSources(); draw(); remember(); };
+    for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => tab(b.dataset.tab);
+    for (const [id, key] of [['actor', 'actorId'], ['tileset', 'tilesetId'], ['player-x', 'playerX'], ['player-y', 'playerY'], ['direction', 'direction'], ['skill', 'skillId']]) $(id).onchange = () => changeScenario(() => { const n = Number($(id).value); if (!Number.isFinite(n)) throw Error('Valore numerico non valido.'); state.scenario[key] = n; });
+    $('place-player').onclick = () => { state.placing = !state.placing; $('place-player').textContent = state.placing ? 'Clicca sulla mappa · Esc annulla' : 'Posiziona sulla mappa'; };
+    $('set-switch').onclick = () => changeScenario(() => { state.scenario.switches ||= {}; state.scenario.switches[$('switch-id').value] = $('switch-value').value === 'true'; });
+    $('set-variable').onclick = () => changeScenario(() => { const n = Number($('variable-value').value); if (!Number.isFinite(n)) throw Error('Variabile non valida.'); state.scenario.variables ||= {}; state.scenario.variables[$('variable-id').value] = n; });
+    $('event').onchange = populatePages;
+    $('event-page').onchange = () => changeScenario(() => { const id = $('event').value; if ($('event-page').value === 'auto') delete state.pins[id]; else state.pins[id] = +$('event-page').value; });
+    $('set-self').onclick = () => { if (!$('event').value) return; changeScenario(() => { state.scenario.selfSwitches ||= {}; state.scenario.selfSwitches[$('event').value + ':' + $('self-id').value] = $('self-value').value === 'true'; }); };
+    $('import-runtime').onchange = async () => {
+        const file = $('import-runtime').files[0]; if (!file || !state.scene) return;
+        try { if (file.size > 16 * 1024 * 1024) throw Error('Cattura troppo grande (massimo 16 MiB).');
+            const snapshot = bridge.validateSnapshot(JSON.parse(await file.text()), state.mapId, state.map,
+                { [`data/Map${String(state.mapId).padStart(3, '0')}.json`]: state.sourceHash, 'js/plugins.js': state.workspace.registryHash });
+            if (snapshot.tw !== state.scene.tw || snapshot.th !== state.scene.th) throw Error('Dimensione tile diversa dalla mappa corrente.');
+            if (!$dataTilesets[snapshot.tilesetId]) throw Error('Il tileset della cattura non esiste nel progetto.');
+            setLoading(true, 'Allineamento alla cattura…');
+            state.scenario.tilesetId = snapshot.tilesetId;
+            const player = snapshot.records.find(r => r.channel === 'player')?.owner;
+            if (player && Number.isFinite(player.x) && Number.isFinite(player.y)) { state.scenario.playerX = player.x; state.scenario.playerY = player.y; if ($dataActors[player.actorId]) state.scenario.actorId = player.actorId; }
+            await rebuild(); setLoading(false);
+            state.runtime = snapshot; post({ type: 'runtimeState', state: snapshot }); state.selectedId = null; showSources(); updateHeader(); draw(); notice(''); }
+        catch (e) { setLoading(false); notice(e.message); } finally { $('import-runtime').value = ''; }
+    };
+    $('clear-runtime').onclick = () => { state.runtime = null; state.selectedId = null; post({ type: 'runtimeState', state: null }); showSources(); updateHeader(); draw(); };
+    window.chrome?.webview?.addEventListener('message', e => receive(e.data));
+    window.ZiapCollisionEditor = { receive, state, exportViewState, loadMap, inspectCell, selectRecord, rebuild, channels, frame };
+    post({ type: 'ready' });
+})();

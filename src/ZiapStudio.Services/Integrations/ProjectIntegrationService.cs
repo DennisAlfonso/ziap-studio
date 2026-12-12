@@ -93,12 +93,12 @@ public sealed class ProjectIntegrationService
                 result[databaseIndex] = database with { Children = children };
             }
         }
-        var lightingDocuments = documents.Where(document => document.ResourceId.Scheme == "lighting").ToArray();
+        var lightingDocuments = documents.Where(document => document.ResourceId.Scheme is "lighting" or "collisions" or "mapdrawing").OrderBy(d=>d.ResourceId.Scheme=="mapdrawing"?0:1).ToArray();
         if (lightingDocuments.Length > 0)
         {
             ProjectExplorerNode AddLighting(ProjectExplorerNode node) => node with
             {
-                Children = node.Name.Equals("Mappe", StringComparison.OrdinalIgnoreCase)
+                Children = node.Kind == ProjectExplorerNodeKind.Category && node.Name.Equals("Mappe", StringComparison.OrdinalIgnoreCase)
                     ? lightingDocuments.Select(document => new ProjectExplorerNode
                     {
                         Name = document.DisplayName, Kind = ProjectExplorerNodeKind.Integration,

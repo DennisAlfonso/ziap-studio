@@ -24,6 +24,9 @@ The coordinator validates containment and reparse points, acquires a bounded
 cross-process lease, checks the live hash, writes a uniquely named temporary
 file with flush-to-disk, validates it, checks the live target again immediately
 before commit, atomically moves it, reads it back, and records the new snapshot.
+The RPG Maker process state and ownership policy are checked again after temporary
+validation. An optional `BeforeCommitCheck` repeats feature-specific restrictions
+at entry, after the lease, and immediately before the final move.
 
 `CreateNew` requires absence both before temporary creation and immediately
 before the non-overwriting move. A concurrent writer therefore becomes an
@@ -35,6 +38,16 @@ explicit conflict rather than an overwrite.
 project into Protected Coexistence Mode; `RpgMakerOwned` commits fail closed.
 After process closure, tracked snapshots are revalidated before those commits
 are enabled again. Dirty documents are never automatically rebased.
+
+Map Drawing applies a stricter policy to **all** its operations, including
+in-memory edits and Studio/shared files: all RPGMZ instances must be closed.
+Its process provider fails closed on detection errors. An observed launch latches
+the workspace until explicit source revalidation; only a local draft save is
+allowed before revalidation, and only after MZ is confirmed closed. The native
+view polls every 250 ms and write requests repeat the guard before commit.
+See [MapDrawingWorkspace.md](MapDrawingWorkspace.md). This cannot prevent an OS
+launch between the final check and atomic move; RPG Maker does not share the
+Studio lease. Multi-file rollback and crash recovery are separate future work.
 
 `ProjectChangeMonitor` is advisory UI infrastructure. It coalesces watcher
 events and distinguishes Studio writes only when both the normalized path and

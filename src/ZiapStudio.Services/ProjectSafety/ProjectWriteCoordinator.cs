@@ -142,6 +142,7 @@ public sealed class ProjectWriteCoordinator
         EnsureCurrentProject(root);
         _processMonitor.Refresh();
         EnsureCoexistenceAllowsWrite(ownership, target);
+        request.BeforeCommitCheck?.Invoke();
         ValidateRequest(request);
 
         try
@@ -150,6 +151,7 @@ public sealed class ProjectWriteCoordinator
             // Lease acquisition is not the concurrency authority; hash checks
             // happen after it and immediately before replacement.
             await AssertLiveTargetAsync(target, request.Operation, request.ExpectedContentHash, cancellationToken);
+            request.BeforeCommitCheck?.Invoke();
 
             var directory = Path.GetDirectoryName(target) ?? throw new ProjectWriteException(
                 ProjectWriteFailure.InvalidProjectPath,
@@ -175,6 +177,9 @@ public sealed class ProjectWriteCoordinator
                 // Mandatory second live check narrows the TOCTOU window.
                 ProjectPathSafety.NormalizeContainedPath(root, target);
                 await AssertLiveTargetAsync(target, request.Operation, request.ExpectedContentHash, cancellationToken);
+                _processMonitor.Refresh();
+                EnsureCoexistenceAllowsWrite(ownership,target);
+                request.BeforeCommitCheck?.Invoke();
                 var selfWriteOperation = _selfWrites.RegisterPending(target, resultingHash);
                 _fileSystem.MoveFile(temporary, target, overwrite: request.Operation == ProjectWriteOperation.ReplaceExisting);
 

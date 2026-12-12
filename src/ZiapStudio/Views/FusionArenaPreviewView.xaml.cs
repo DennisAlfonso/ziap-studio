@@ -196,6 +196,7 @@ public sealed partial class FusionArenaPreviewView : UserControl
 
     private void ConfigureResourceMappings(CoreWebView2 core, string projectPath)
     {
+        EditorUiAssets.Map(core);
         var previewRoot = Path.Combine(AppContext.BaseDirectory, "Assets", "ArenaPreview");
         if (!Directory.Exists(previewRoot))
         {
@@ -248,12 +249,16 @@ public sealed partial class FusionArenaPreviewView : UserControl
         {
             return true;
         }
+        if (EditorUiAssets.IsAllowed(uri)) return true;
         if (!uri.Host.Equals("project.ziap", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
         var path = Uri.UnescapeDataString(uri.AbsolutePath).Replace('\\', '/');
         return path.Equals("/js/libs/pixi.js", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/data/fusion/maps.json", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/data/Tilesets.json", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/js/plugins.js", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/js/rmmz_core.js", StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith("/img/tilesets/", StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith("/img/parallaxes/", StringComparison.OrdinalIgnoreCase);

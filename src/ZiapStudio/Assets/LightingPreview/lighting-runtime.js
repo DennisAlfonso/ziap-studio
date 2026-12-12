@@ -22,6 +22,8 @@
         state.workspace = workspace;
         await script("js/libs/pixi.js");
         for (const name of ["core", "managers", "objects", "scenes", "sprites", "windows"]) await script(`js/rmmz_${name}.js`);
+        FHD.FusionMaps.installQueries();
+        FHD.FusionMaps.installPreviewSprites();
         const names = ["Actors", "Classes", "Skills", "Items", "Weapons", "Armors", "Enemies", "Troops", "States", "Animations", "Tilesets", "CommonEvents", "System", "MapInfos"];
         const data = await Promise.all(names.map(name => json(`data/${name}.json`)));
         names.forEach((name, i) => { window[`$data${name}`] = data[i]; DataManager.onLoad(data[i]); });
@@ -90,6 +92,7 @@
         clearSprites(); state.mapId = mapId; state.frame = 0; state.clock = Math.max(state.clock, NativeDate.now()); state.renderOnly = true;
         state.diagnostics = []; state.pins.clear();state.managedEvents=[];
         $dataMap = structuredClone(map); DataManager.onLoad($dataMap);
+        await FHD.FusionMaps.loadProject(mapId,$dataMap,$dataTilesets,$dataSystem.tileSize||48,root);
         DataManager.createGameObjects(); $gameParty.setupStartingMembers(); $gamePlayer.refresh();
         applyScenario(scenario);
         $gameMap.setup(mapId);

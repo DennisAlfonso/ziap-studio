@@ -1,0 +1,542 @@
+{
+  "reviewDate": "2026-12-12",
+  "generatedAt": "2026-12-12T12:27:15.145Z",
+  "studio": {
+    "version": "0.4.0",
+    "build": 8,
+    "localPackage": "artifacts/ZIAP-Studio-0.4.0-win-x64.zip",
+    "packageSha256": "9c9dc48e3cd0ddcfddb0a2d9fa05ad5e443bd051cf0d663a7906f8fe160f7523",
+    "cloudPublishedByThisTask": false
+  },
+  "bridge": {
+    "version": "1.1.0",
+    "active": true,
+    "order": 337,
+    "totalPlugins": 337,
+    "sha256": {
+      "installed": "24c08e20d034ca5a95ff64213ae9290ea497dec133695f9f39304aea33463153",
+      "canonical": "24c08e20d034ca5a95ff64213ae9290ea497dec133695f9f39304aea33463153",
+      "packaged": "24c08e20d034ca5a95ff64213ae9290ea497dec133695f9f39304aea33463153"
+    },
+    "copiesMatch": true,
+    "publishedMapCount": 0,
+    "publishedActorProfiles": {
+      "1": {
+        "body": {
+          "type": "c",
+          "radius": 10,
+          "dx": 0,
+          "dy": 12
+        }
+      }
+    },
+    "savedDraftMatchesPublished": true,
+    "draftActorsMatch": true
+  },
+  "resolvedFindings": [
+    {
+      "id": "AI-01",
+      "status": "resolved",
+      "proof": {
+        "name": "Bodyless ABS actor versus generic path on the same open bridge",
+        "eventId": 27,
+        "eventName": "Uovo Umbra",
+        "isABS": true,
+        "hasMovementCollider": false,
+        "ownedPathNodes": 24,
+        "genericPathNodes": 24,
+        "node": {
+          "x": 225,
+          "y": 106,
+          "ownedWalkable": true,
+          "genericWalkable": true
+        },
+        "regressionConfirmed": false,
+        "regressionFixed": true
+      }
+    },
+    {
+      "id": "FLOW-01",
+      "status": "resolved",
+      "proof": "Draft save independent of source freshness; per-map/all-source review, revision/source CAS, complete backup before commit, archival and JSON recovery. Native UI published after a real source edit."
+    },
+    {
+      "id": "DIST-01",
+      "status": "resolved-locally",
+      "proof": "Complete 0.4.0/build 8 archive with six CollisionPreview assets; no cloud publication performed."
+    }
+  ],
+  "addedCompatibility": [
+    "MZ terrain query masks 1/2/4/8 with scoped translation",
+    "Visible MapEnhancer layers and refresh after conditions change",
+    "Actor body assignments without editing Actors.json",
+    "Movement categories for local shapes",
+    "Switch activation of local shapes",
+    "Periodic path search and native following across loop seams",
+    "First player navigation preparation during Scene_Map loading"
+  ],
+  "verification": {
+    "servicesTests": 68,
+    "javascriptChecks": [
+      "authoring",
+      "source bridge",
+      "runtime"
+    ],
+    "package": {
+      "sha256": "9c9dc48e3cd0ddcfddb0a2d9fa05ad5e443bd051cf0d663a7906f8fe160f7523",
+      "bytes": 93059062,
+      "build": 8,
+      "reflectionSerializationEnabled": true,
+      "version": "0.4.0",
+      "entries": 531,
+      "assets": [
+        {
+          "asset": "collision-authoring.js",
+          "matches": true
+        },
+        {
+          "asset": "collision-bridge.js",
+          "matches": true
+        },
+        {
+          "asset": "collision-editor.js",
+          "matches": true
+        },
+        {
+          "asset": "collisions.css",
+          "matches": true
+        },
+        {
+          "asset": "index.html",
+          "matches": true
+        },
+        {
+          "asset": "ZDP_FusionCollisions.js",
+          "matches": true
+        }
+      ],
+      "collisionAssets": 6
+    },
+    "manifestChecks": 34,
+    "nativeUi": {
+      "passed": true,
+      "initial": "\"{\\\"maps\\\":90,\\\"sources\\\":26,\\\"notice\\\":\\\"\\\"}\"",
+      "yepWidth": 768,
+      "modelSwitch": true,
+      "reopenRestoresMap": true,
+      "draftHostEditing": true,
+      "nativePublication": true,
+      "nativeRecovery": true,
+      "actorProfilePublication": true,
+      "nativeWebView2": "158.0.4370.61"
+    },
+    "browser": {
+      "mapsInNavigator": 90,
+      "testedMaps": [
+        1,
+        21,
+        22,
+        24,
+        29,
+        30,
+        51,
+        56,
+        59,
+        91
+      ],
+      "runtimeImported": true,
+      "errors": [],
+      "readOnly": true,
+      "editingVerified": true,
+      "screenshot": "D:\\Zenkaiverse\\ziap-studio\\.codex-temp\\collision-tests\\editor.png"
+    },
+    "nativeCases": {
+      "runtime": {
+        "bridgeVersion": "1.1.0",
+        "generatedAt": "2026-12-12T12:22:09.975Z",
+        "results": [
+          {
+            "name": "Native pixel movement",
+            "stoppedCenter": 468.99999999999994,
+            "radius": 10,
+            "collisions": 154,
+            "speedUnchanged": true
+          },
+          {
+            "name": "Movement/projectile channels separate",
+            "passed": true
+          },
+          {
+            "name": "Native path and pixel traversal agree",
+            "nodes": 16,
+            "reachedCenter": {
+              "type": "circle",
+              "x": 548.16,
+              "y": 544.3199999999999,
+              "radius": 10
+            }
+          },
+          {
+            "name": "Native projectiles, no forbidden regions, 1px swept wall",
+            "fossaPasses": true,
+            "impactCenterX": 618,
+            "impactCount": 1,
+            "pierceBudgetUnchanged": true,
+            "explicitIgnore": true,
+            "visionPasses": true
+          },
+          {
+            "name": "Vision channel separate and native enemy vision caller",
+            "passed": true
+          },
+          {
+            "name": "Large circle and active tileset",
+            "passed": true
+          },
+          {
+            "name": "Ground replacement, event protection, bounds and restore",
+            "cell": {
+              "x": 2,
+              "y": 2
+            },
+            "passed": true
+          }
+        ],
+        "exceptions": []
+      },
+      "puzzles": {
+        "bridgeVersion": "1.1.0",
+        "generatedAt": "2026-12-12T12:22:34.639Z",
+        "assertions": 7302,
+        "results": [
+          {
+            "name": "Map029 gates, bridges and native event commands",
+            "gateSwitches": [
+              136,
+              137,
+              138,
+              139,
+              140
+            ],
+            "bridgeEvents": [
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              70,
+              71,
+              72,
+              73,
+              74
+            ],
+            "doorRoutes": [
+              {
+                "mode": "inherited",
+                "x": 29,
+                "y": 48,
+                "through": false,
+                "frames": 134
+              },
+              {
+                "mode": "local",
+                "x": 29,
+                "y": 48,
+                "through": false,
+                "frames": 134
+              }
+            ],
+            "timerCases": [
+              {
+                "mode": "inherited",
+                "expiryFrames": 661,
+                "authoredWaitFrames": 660,
+                "cancellation": true
+              },
+              {
+                "mode": "local",
+                "expiryFrames": 661,
+                "authoredWaitFrames": 660,
+                "cancellation": true
+              }
+            ],
+            "states": 48
+          },
+          {
+            "name": "Map024 visibility, physical bodies, consumed extensions and cache refresh",
+            "switch": 127,
+            "eventIds": [
+              4,
+              6,
+              7,
+              8,
+              9,
+              10,
+              12
+            ],
+            "extensionIds": [
+              6,
+              10,
+              12
+            ]
+          },
+          {
+            "name": "Map024 all three native carry routes and deliveries",
+            "deliveries": [
+              {
+                "mode": "inherited",
+                "sourceId": 4,
+                "extensionId": 6,
+                "maxBudget": 11,
+                "budgetBeforeExtension": 5,
+                "toExtensionCost": 6.472893370996072,
+                "toGoalCost": 8,
+                "blockedBudgetStable": true,
+                "delivered": true
+              },
+              {
+                "mode": "inherited",
+                "sourceId": 7,
+                "extensionId": 10,
+                "maxBudget": 9,
+                "budgetBeforeExtension": 5,
+                "toExtensionCost": 3.914054378898129,
+                "toGoalCost": 5,
+                "blockedBudgetStable": true,
+                "delivered": true
+              },
+              {
+                "mode": "inherited",
+                "sourceId": 8,
+                "extensionId": 12,
+                "maxBudget": 10,
+                "budgetBeforeExtension": 4,
+                "toExtensionCost": 5.756383532662088,
+                "toGoalCost": 5.25,
+                "blockedBudgetStable": true,
+                "delivered": true
+              },
+              {
+                "mode": "local",
+                "sourceId": 4,
+                "extensionId": 6,
+                "maxBudget": 11,
+                "budgetBeforeExtension": 5,
+                "toExtensionCost": 6.472893370996072,
+                "toGoalCost": 8,
+                "blockedBudgetStable": true,
+                "delivered": true
+              },
+              {
+                "mode": "local",
+                "sourceId": 7,
+                "extensionId": 10,
+                "maxBudget": 9,
+                "budgetBeforeExtension": 5,
+                "toExtensionCost": 3.914054378898129,
+                "toGoalCost": 5,
+                "blockedBudgetStable": true,
+                "delivered": true
+              },
+              {
+                "mode": "local",
+                "sourceId": 8,
+                "extensionId": 12,
+                "maxBudget": 10,
+                "budgetBeforeExtension": 4,
+                "toExtensionCost": 5.756383532662088,
+                "toGoalCost": 5.25,
+                "blockedBudgetStable": true,
+                "delivered": true
+              }
+            ]
+          },
+          {
+            "name": "Map isolation on shared tileset 4",
+            "before29": true,
+            "passed": true
+          }
+        ],
+        "exceptions": []
+      },
+      "readiness": {
+        "bridgeVersion": "1.1.0",
+        "generatedAt": "2026-12-12T12:22:41.060Z",
+        "results": [
+          {
+            "name": "Bodyless ABS actor versus generic path on the same open bridge",
+            "eventId": 27,
+            "eventName": "Uovo Umbra",
+            "isABS": true,
+            "hasMovementCollider": false,
+            "ownedPathNodes": 24,
+            "genericPathNodes": 24,
+            "node": {
+              "x": 225,
+              "y": 106,
+              "ownedWalkable": true,
+              "genericWalkable": true
+            },
+            "regressionConfirmed": false,
+            "regressionFixed": true
+          }
+        ],
+        "exceptions": []
+      },
+      "compat": {
+        "bridgeVersion": "1.1.0",
+        "generatedAt": "2026-12-12T12:22:45.603Z",
+        "assertions": 106,
+        "results": [
+          {
+            "name": "Movement categories, switch activation, actor assignment and restoration",
+            "passed": true
+          },
+          {
+            "name": "Map059 MZ mask translation is scoped to GFM",
+            "cell": {
+              "x": 8,
+              "y": 15
+            },
+            "passed": true
+          },
+          {
+            "name": "Map001 native MapEnhancer visible-layer integration",
+            "cells": [
+              {
+                "x": 13,
+                "y": 9
+              },
+              {
+                "x": 13,
+                "y": 10
+              }
+            ],
+            "visibilityRefresh": true,
+            "passed": true
+          },
+          {
+            "name": "Map056 vertical seam, continuous collision and native path following",
+            "inheritedSeamBlocked": true,
+            "processLocalQACorridor": true,
+            "from": {
+              "x": 14,
+              "y": 15.5
+            },
+            "to": {
+              "x": 14,
+              "y": 0.5
+            },
+            "nodes": 8,
+            "frames": 76,
+            "wrapped": true,
+            "passed": true
+          }
+        ],
+        "exceptions": []
+      },
+      "load": {
+        "bridgeVersion": "1.1.0",
+        "generatedAt": "2026-12-12T12:22:51.292Z",
+        "results": [
+          {
+            "mapId": 53,
+            "shapes": 10000,
+            "channels": 3,
+            "additionalCharacterBodies": 40,
+            "bodyProfiles": 4,
+            "queries": 48,
+            "routes": 48,
+            "preparationMs": [
+              391.29999999701977,
+              87.5,
+              90.70000000298023,
+              96
+            ],
+            "warmMedianMs": 6.299999997019768,
+            "warmP95Ms": 13.700000002980232,
+            "warmMaxMs": 15.199999988079071,
+            "scope": "Collision/path queries, not full combat FPS"
+          }
+        ],
+        "exceptions": []
+      },
+      "movement": {
+        "bridgeVersion": "1.1.0",
+        "generatedAt": "2026-12-12T12:22:55.735Z",
+        "results": [
+          {
+            "normalTilesIn16Frames": 0.5,
+            "sprintRate": 1.75,
+            "slowRate": 0.75
+          },
+          {
+            "speed": 120,
+            "dodgeDistance": 2.5
+          },
+          {
+            "dodgeTicks": 41,
+            "dodgeTiles": 2.5,
+            "cooldownFrames": 30
+          },
+          {
+            "carryLifecycle": [
+              "cancelled",
+              "delivered",
+              "expired"
+            ],
+            "jumpCapabilityRequired": false
+          },
+          {
+            "validatedPuzzles": [
+              "broodQueenWeights",
+              "broodQueenWeightsStory",
+              "worldHexellaWeight068",
+              "worldHexellaWeight048",
+              "worldHexellaWeight049",
+              "worldHexellaWeight023Crossing",
+              "worldHexellaWeight023Altars"
+            ]
+          },
+          {
+            "jetboardDodgePreservesPace": true,
+            "nativeOldSaveMigration": true
+          },
+          {
+            "uniqueSpeedRows": true,
+            "prismaZeroActorSpeed": 200,
+            "prismaFormaAndOrdinaryEquipmentCovered": true
+          }
+        ],
+        "exceptions": []
+      }
+    }
+  },
+  "preservedSources": {
+    "data/Map022.json": true,
+    "data/Map024.json": true,
+    "data/Map029.json": true,
+    "data/Map056.json": true,
+    "data/Actors.json": true,
+    "data/Tilesets.json": true,
+    "data/FusionPuzzles.json": true,
+    "js/plugins/Alpha_ABSZ.js": true,
+    "js/plugins/Alpha_ABSZ_Ext_GridFreeMovement.js": true,
+    "js/plugins/zenkaiDevPlugins/FHD_MovementSpeed.js": true,
+    "js/plugins/zenkaiDevPlugins/FHD_DodgeStat.js": true
+  },
+  "unrelatedRegistryEntriesPreserved": true,
+  "scope": [
+    "Map056 inherited solid top edge remains blocked; seam following uses an explicitly temporary in-memory corridor.",
+    "Stress timing covers path/collision queries with 10,000 shapes and 40 character bodies, not an FPS guarantee for complete combat.",
+    "Vision integrates the actual enemy/follower callers; other plugin integrations can call the exported isLocalVisionFree API.",
+    "Existing target hit cadence, damage/hurtboxes, Speed, sprint and dodge formulas remain native.",
+    "Authoring uses map/active-tileset variants and circles/rectangles/raster brush. Shared tile-ID libraries, polygons, height/material simulation and story execution in Studio are separate feature work."
+  ]
+}

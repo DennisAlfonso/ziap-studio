@@ -75,6 +75,7 @@ public sealed class LightingEditorView : UserControl
             await _web.EnsureCoreWebView2Async();
             if (_released) return;
             var core = _web.CoreWebView2;
+            EditorUiAssets.Map(core);
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.AreDefaultScriptDialogsEnabled = false;
             core.Settings.AreHostObjectsAllowed = false;
@@ -107,10 +108,11 @@ public sealed class LightingEditorView : UserControl
         if (uri.Scheme is "blob" or "data" or "about") return true;
         if (uri.Scheme != "https") return false;
         if (uri.Host == "lighting.ziap") return true;
+        if (EditorUiAssets.IsAllowed(uri)) return true;
         if (uri.Host != "project.ziap") return false;
         var path = Uri.UnescapeDataString(uri.AbsolutePath).Replace('\\', '/');
         if (path.Split('/').Any(segment => segment is "." or "..")) return false;
-        return path == "/js/libs/pixi.js" ||
+        return path == "/js/libs/pixi.js" || path == "/js/plugins.js" ||
             new[] { "core", "managers", "objects", "scenes", "sprites", "windows" }.Any(name => path == $"/js/rmmz_{name}.js") ||
             path == "/js/plugins/" + pluginName + ".js" ||
             path.StartsWith("/data/", StringComparison.Ordinal) && path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ||

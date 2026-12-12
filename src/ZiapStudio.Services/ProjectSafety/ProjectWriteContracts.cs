@@ -17,6 +17,7 @@ public enum ProjectWriteFailure
     InvalidProjectPath,
     AtomicWriteFailed,
     ValidationFailed,
+    SafetyCheckUnavailable,
 }
 
 public sealed class ProjectWriteException : IOException
@@ -45,6 +46,8 @@ public sealed record ProjectWriteRequest
     public bool ValidateJson { get; init; } = true;
 
     public Func<ReadOnlyMemory<byte>, CancellationToken, Task>? Validator { get; init; }
+    // Feature-specific policy, repeated immediately before the final atomic move.
+    public Action? BeforeCommitCheck {get;init;}
 }
 
 public sealed record ProjectWriteResult(

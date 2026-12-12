@@ -28,6 +28,8 @@ public sealed class ProjectProviderService
             new FusionStoryIntegrationProvider(fileSystem),
             new FusionSkillIntegrationProvider(fileSystem),
             new LightingIntegrationProvider(pluginRegistry),
+            new CollisionIntegrationProvider(fileSystem),
+            new MapDrawingIntegrationProvider(fileSystem),
         ]);
     }
 

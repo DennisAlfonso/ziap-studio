@@ -1,0 +1,27 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
+const studio=path.resolve(__dirname,'..'),game=path.resolve(process.argv[2]||'../Fusion-Hexella-Dive');
+const target=path.resolve(process.argv[3]||'.codex-temp/fusion-maps-lab/project');
+if(!target.startsWith(path.join(studio,'.codex-temp')+path.sep)||fs.existsSync(target))throw Error('Choose a new lab below this checkout/.codex-temp');
+const setup=spawnSync(process.execPath,[path.join(__dirname,'collision-e2e.setup.cjs'),game,target,'--runtime-copy'],{stdio:'inherit'});
+if(setup.status)process.exit(setup.status);
+const tilesets=JSON.parse(fs.readFileSync(path.join(target,'data/Tilesets.json'))),map=JSON.parse(fs.readFileSync(path.join(target,'data/Map022.json')));
+const floor=tilesets[13].flags.findIndex((f,id)=>id>=2816&&id<4352&&id%48===32&&(f&31)===0);
+const blocked=tilesets[2].flags.findIndex((f,id)=>id>0&&id<1024&&(f&31)===15);
+const star=tilesets[2].flags.findIndex((f,id)=>id>0&&id<1024&&(f&16)!==0);
+const terrain=tilesets[4].flags.findIndex((f,id)=>id>0&&id<1024&&(f>>12)>0);
+map.width=25;map.height=25;map.tilesetId=13;map.scrollType=0;map.data=Array(25*25*6).fill(0);map.data.fill(floor,0,625);
+const page=tileId=>({conditions:{actorId:1,actorValid:false,itemId:1,itemValid:false,selfSwitchCh:'A',selfSwitchValid:false,switch1Id:1,switch1Valid:false,switch2Id:1,switch2Valid:false,variableId:1,variableValid:false,variableValue:0},
+    directionFix:true,image:{characterIndex:0,characterName:'',direction:2,pattern:1,tileId},list:[{code:0,indent:0,parameters:[]}],moveFrequency:3,moveRoute:{list:[{code:0,parameters:[]}],repeat:true,skippable:false,wait:false},moveSpeed:3,moveType:0,priorityType:1,stepAnime:false,through:false,trigger:0,walkAnime:false});
+map.events=[null,{id:1,name:'ZIAP Lab · tile-event nativo',note:'',x:7,y:3,pages:[page(1)]},{id:2,name:'ZIAP Lab · luce',note:'<cl: light 160 #ffe599>',x:9,y:5,pages:[page(0)]}];
+fs.writeFileSync(path.join(target,'data/Map022.json'),JSON.stringify(map));
+const cells=[];const add=(x,y,layer,tilesetId,tileId)=>cells.push({x,y,layer,tilesetId,tileId});
+add(5,3,2,2,blocked);add(6,3,2,2,star);add(10,3,2,4,terrain);
+for(let y=8;y<12;y++)for(let x=3;x<8;x++)add(x,y,0,2,2816);
+for(let y=8;y<11;y++)for(let x=10;x<14;x++)add(x,y,0,2,2048+47);
+for(let x=3;x<9;x++)add(x,14,2,2,256+x);
+const cellsPath=path.join(path.dirname(target),'cells.json');fs.writeFileSync(cellsPath,JSON.stringify(cells));
+const publish=spawnSync('dotnet',[path.join(studio,'tools/ZiapStudio.MapLab/bin/Debug/net8.0/ZiapStudio.MapLab.dll'),'publish',target,'22',cellsPath],{stdio:'inherit'});
+if(publish.status)process.exit(publish.status);
+fs.writeFileSync(path.join(path.dirname(target),'lab.json'),JSON.stringify({target,floor,blocked,star,terrain,terrainTag:tilesets[4].flags[terrain]>>12,cells:cells.length},null,2));
+console.log('Lab ready: '+target);

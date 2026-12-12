@@ -63,6 +63,12 @@ public partial class App : Application
     {
         StudioDiagnostics.Record("App.OnLaunched");
 #if ZIAP_UI_SMOKE_TEST
+        if (Environment.GetCommandLineArgs().Contains("--collision-smoke", StringComparer.Ordinal))
+        {
+            _window = Diagnostics.CollisionUiSmoke.CreateWindow();
+            _window.Activate();
+            return;
+        }
         if (Environment.GetCommandLineArgs().Contains("--git-panel-smoke", StringComparer.Ordinal))
         {
             _window = Diagnostics.GitPanelUiSmoke.CreateWindow();
@@ -106,6 +112,8 @@ public partial class App : Application
             fusionStoryIntegrationProvider,
             fusionSkillIntegrationProvider,
             new LightingIntegrationProvider(pluginRegistry),
+            new CollisionIntegrationProvider(fileSystem),
+            new MapDrawingIntegrationProvider(fileSystem),
             new PrismaticConverterIntegrationProvider(fileSystem),
             new DropTablesIntegrationProvider(fileSystem),
         ]);
@@ -149,6 +157,8 @@ public partial class App : Application
             new FusionStoryDocumentProvider(fusionStoryWorkspaceService),
             new FusionSkillDocumentProvider(fusionSkillWorkspaceService),
             new LightingDocumentProvider(new LightingWorkspaceService(fileSystem, pluginRegistry, atomicJsonWriter, projectWriteCoordinator)),
+            new CollisionDocumentProvider(new ZiapStudio.Services.Collisions.CollisionWorkspaceService(fileSystem, pluginRegistry)),
+            new MapDrawingDocumentProvider(new ZiapStudio.Services.Maps.MapDrawingWorkspaceService(fileSystem,atomicJsonWriter,projectWriteCoordinator)),
             new PrismaticConverterDocumentProvider(prismaticService),
             new DropTablesDocumentProvider(dropTablesService),
         ]);

@@ -1819,6 +1819,13 @@
                         Grid.Row="2"
                         DataContext="{x:Bind ViewModel.ActiveLightingDocument, Mode=OneWay}"
                         x:Load="{x:Bind ViewModel.IsLightingDocumentSelected, Mode=OneWay}" />
+                    <views:CollisionDocumentView
+                        x:Name="CollisionDocument"
+                        Grid.Row="2"
+                        DataContext="{x:Bind ViewModel.ActiveCollisionDocument, Mode=OneWay}"
+                        x:Load="{x:Bind ViewModel.IsCollisionDocumentSelected, Mode=OneWay}" />
+                    <views:MapDrawingDocumentView x:Name="MapDrawingDocument" Grid.Row="2" DataContext="{x:Bind ViewModel.ActiveMapDrawingDocument, Mode=OneWay}"
+                        x:Load="{x:Bind ViewModel.IsMapDrawingDocumentSelected, Mode=OneWay}" />
                     <views:FusionSkillDocumentView
                         x:Name="FusionSkillDocument"
                         Grid.Row="2"

@@ -1,6 +1,7 @@
 (() => {
     "use strict";
     const $ = id => document.getElementById(id), runtime = window.ZiapLightingRuntime;
+    function commandLabel(button,label,icon){if(window.ZiapEditorUi)window.ZiapEditorUi.setButtonLabel(button,label,icon);else button.textContent=label;}
     const state = { workspace: null, mapId: 0, map: null, sources: [], commands: [], selected: null, ambient: null, command: null,
         dirty: false, scenario: {}, loading: false, newLight: false, activeTab: "light", detached: false, restoredView: null, copying: false, copyRequest: null, pendingCopy: null };
     let queue = Promise.resolve();
@@ -26,7 +27,7 @@
             drafts:Object.fromEntries([...document.querySelectorAll('.inspector input[id],.inspector textarea[id]')].map(input=>[input.id,{value:input.value,checked:input.checked}]))};
         return view;
     }
-    function updateWindowState(detached){state.detached=!!detached;$("detach").textContent=state.detached?"Riaggancia a ZIAP Studio":"Sgancia da ZIAP Studio";}
+    function updateWindowState(detached){state.detached=!!detached;commandLabel($("detach"),state.detached?"Riaggancia a ZIAP Studio":"Sgancia da ZIAP Studio",state.detached?"contract-outline":"open-outline");}
     async function receive(message) {
         if(message.type==="bootstrap") {
             state.workspace=message.workspace; state.scenario=message.viewState?.scenario||{};
@@ -270,7 +271,7 @@
     function fillAmbient(){
         const source=state.ambient;$("ambient-origin").textContent=source?`Map${String(state.mapId).padStart(3,"0")}.json → Evento ${source.eventId}, Pagina ${source.pageIndex+1}, comando ${source.commandIndex+1}${source.indent?" · condizionale":""}`:"Nessun Set Tint presente. Puoi creare un evento di inizializzazione eseguito una volta per ingresso.";
         if(Community.Lighting.daynightset)$("ambient-origin").textContent+=" Il ciclo giorno/notte controlla la tinta effettiva; Set Tint verrà usato quando il ciclo sarà disattivato.";
-        const color=source?.arguments.color||"#594d41";$("ambient-hex").value=color;$("ambient-color").value=/^#[0-9a-f]{6}$/i.test(color)?color:"#594d41";$("ambient-fade").value=source?.arguments.fadeSpeed||"0";
+        const color=source?.arguments.color||"#29241e";$("ambient-hex").value=color;$("ambient-color").value=/^#[0-9a-f]{6}$/i.test(color)?color:"#29241e";$("ambient-fade").value=source?.arguments.fadeSpeed||"0";
         $("ambient-color").disabled=!source;$("ambient-hex").disabled=!source;$("ambient-fade").disabled=!source;$("create-ambient").hidden=!!source;
     }
     function editCommand(source,args,gesture){
@@ -307,7 +308,7 @@
     $("hour").oninput=()=>{updateHourLabel();if(!state.map)return;state.scenario.hour=+$("hour").value;runtime.setHour(state.scenario.hour);runtime.refresh();remember();};
     $("save-scenario").onclick=()=>{try{state.scenario=readState();localStorage.setItem(memoryKey()+":"+state.mapId,JSON.stringify(state.scenario));remember();notice("Scenario salvato nelle preferenze locali di Studio.");}catch(e){notice(e.message,true);}};
     $("reset-state").onclick=async()=>{const camera=runtime.navigation.camera();state.scenario={};await runtime.loadMap(state.mapId,currentMap(),state.scenario,camera);fillState();buildSources();runtime.select(state.selected);tileUi.sceneChanged();remember();};
-    $("import-state").onclick=async()=>{try{const snapshot=JSON.parse($("runtime-state").value);state.scenario={...state.scenario,runtime:snapshot};await runtime.loadMap(state.mapId,currentMap(),state.scenario);runtime.state.playing=false;$("play").textContent="▶ Riproduci";fillState();runtime.select(state.selected);tileUi.sceneChanged();notice("Stato runtime importato. Anteprima in pausa.");remember();}catch(e){notice(e.message,true);}};
+    $("import-state").onclick=async()=>{try{const snapshot=JSON.parse($("runtime-state").value);state.scenario={...state.scenario,runtime:snapshot};await runtime.loadMap(state.mapId,currentMap(),state.scenario);runtime.state.playing=false;commandLabel($("play"),"Riproduci","play-outline");fillState();runtime.select(state.selected);tileUi.sceneChanged();notice("Stato runtime importato. Anteprima in pausa.");remember();}catch(e){notice(e.message,true);}};
     runtime.setCallbacks({change:updateSceneStatus,select:eventId=>{const candidates=state.sources.filter(s=>s.eventId===eventId);selectSource(candidates.find(sourceActive)||candidates[0],false);},drag:(values,gesture)=>{
         if("placeX"in values){
             const copy=state.pendingCopy;cancelPlacement();state.loading=true;$("light-fields").disabled=true;fillSourceActions();
@@ -331,7 +332,7 @@
         $("diagnostics").textContent=runtime.state.diagnostics.join("\n")||"Inizializzazioni supportate risolte dal runtime MZ. Movimento ed eventi di storia si verificano nel playtest.";
         if(state.selected){const ev=$gameMap.event(state.selected.eventId),active=sourceActive(state.selected);$("source-state").textContent=active?`Attiva · pagina ${ev._pageIndex+1}`:`Non attiva in questo stato · pagina evento ${ev?ev._pageIndex+1:"—"}`;$("source-state").classList.toggle("warn",!active);}
         for(const source of state.sources){const button=$("sources").querySelector(`[data-key="${source.key}"]`);if(button)button.classList.toggle("inactive",!sourceActive(source));}
-        $("play").textContent=paused?"▶ Riproduci":"Ⅱ Pausa";
+        commandLabel($("play"),paused?"Riproduci":"Pausa",paused?"play-outline":"pause-outline");
         tileUi.refresh();
     }
     $("maps").onchange=()=>{if(!$("maps").value)return;cancelPlacement(false);state.scenario=JSON.parse(localStorage.getItem(memoryKey()+":"+$("maps").value)||"{}");state.loading=true;fillSourceActions();$("light-fields").disabled=true;$("loading").hidden=false;$("loading").textContent="Caricamento della mappa…";post({type:"loadMap",mapId:+$("maps").value});};

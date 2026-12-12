@@ -8,6 +8,14 @@ namespace ZiapStudio.Services.Tests;
 public sealed class ProjectWriteCoordinatorTests
 {
     [Fact]
+    public async Task NativeCommitRechecksMakerAfterValidation()
+    {
+        using var workspace=new TestWorkspace();var maker=new FakeProcessProvider();var coordinator=new ProjectWriteCoordinator(new FileSystemService(),processMonitor:new RpgMakerProcessMonitor(maker));coordinator.OpenProject(workspace.RootPath);
+        var target=workspace.WriteFile("data/Map001.json","{}");
+        var failure=await Assert.ThrowsAsync<ProjectWriteException>(()=>coordinator.WriteAsync(Replace(workspace.RootPath,target,"{\"changed\":true}",Hash("{}"),(_,_)=>{maker.IsRunning=true;return Task.CompletedTask;})));
+        Assert.Equal(ProjectWriteFailure.RpgMakerActive,failure.Failure);Assert.Equal("{}",File.ReadAllText(target));
+    }
+    [Fact]
     public void Classifier_AppliesRpgMakerExceptionsBeforeSharedSubtrees()
     {
         using var workspace = new TestWorkspace();

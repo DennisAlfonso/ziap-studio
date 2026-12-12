@@ -1,0 +1,8322 @@
+{
+  "reviewDate": "2026-12-12",
+  "generatedAt": "2026-12-11T23:51:58.824Z",
+  "bridgeVersion": "1.0.1",
+  "pluginSha256": "718231d0e953edd204dd3296a64263b97304b4c0c0692073e651defc2deaefd7",
+  "fixtureSha256": "677030497b24697da6624cbbd7a97979601f999f797542fe754c7e71a71d0ec7",
+  "sourceHashes": {
+    "data/Map024.json": "73406456645356f2163ee2cc24adb895a7b583488d41121eff23d3e48050f1a9",
+    "data/Map029.json": "470e39da96473dcf81b2d9fb8e49e1a1be68d2367148f62f94c3b235f3833a03",
+    "data/FusionPuzzles.json": "25711d2f3c732a4f8802a6dc0973ca8ef794ce8851b7920131f491cec3dec53b",
+    "data/Tilesets.json": "436e332df296512def616d82e51ec44a571071f1297136f7f7898b023d295cd6",
+    "js/plugins/Alpha_ABSZ.js": "a18d27717bcd7beeaf6aeea103b30dee0b4c1037e86f8bdeb7d714753e5453e3",
+    "js/plugins/Alpha_ABSZ_Ext_GridFreeMovement.js": "4888a1f8ba3d3ad2cc75849756b6e2e0dc2d9a075cc2e0bc2ba079bb711978e5",
+    "js/plugins/zenkaiDevPlugins/ZDP_YEPHitbox_GridFreeCompat.js": "af0821eea3ebb1d88f65ce3fd0803a37d8f4aeefcea7249dd96024472cf1b4ac",
+    "js/plugins/zenkaiDevPlugins/ZDP_FusionPuzzle.js": "309bec2e5c5fc84a58cb8b907d36023481bc6d19af54644f6689917bb3b42905",
+    "js/plugins/zenkaiDevPlugins/ZDP_FusionPuzzle_Movement.js": "ab9bcfd44e04fc872637115c3847331563a3934c971d0c9e13aff8cc56b561a5",
+    "js/plugins/zenkaiDevPlugins/ZDP_FusionPuzzle_HexellaWeight.js": "838fd5565cb7afd25dbb43cf9cb991f7e5868bcd91cd8a977c8350f3bd113efb"
+  },
+  "temporaryLayouts": true,
+  "productionMapEdits": false,
+  "beforeFix": {
+    "bridgeVersion": "1.0.0",
+    "pluginSha256": "fe103fecf73606a05648423ac85ef1a99dc21f5b9c7f77627d0bec8d43e5a2cd",
+    "nativeRasterMismatch": {
+      "mapId": 29,
+      "gridNode": {
+        "x": 225,
+        "y": 106
+      },
+      "bodyAt": {
+        "x": 55.92,
+        "y": 25.84
+      },
+      "nativeGridWalkable": true,
+      "actualBodyBlocked": true
+    },
+    "bridgeHidden": [
+      {
+        "x": 56,
+        "y": 26,
+        "passage": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "blocked": true
+      },
+      {
+        "x": 57,
+        "y": 26,
+        "passage": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "blocked": true
+      },
+      {
+        "x": 58,
+        "y": 26,
+        "passage": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "blocked": true
+      },
+      {
+        "x": 59,
+        "y": 26,
+        "passage": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "blocked": true
+      },
+      {
+        "x": 60,
+        "y": 26,
+        "passage": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "blocked": true
+      }
+    ],
+    "bridgeHiddenWithGroundOverride": [
+      {
+        "x": 56,
+        "y": 26,
+        "passage": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "blocked": false
+      },
+      {
+        "x": 57,
+        "y": 26,
+        "passage": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "blocked": false
+      },
+      {
+        "x": 58,
+        "y": 26,
+        "passage": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "blocked": false
+      },
+      {
+        "x": 59,
+        "y": 26,
+        "passage": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "blocked": false
+      },
+      {
+        "x": 60,
+        "y": 26,
+        "passage": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "blocked": false
+      }
+    ]
+  },
+  "verification": {
+    "assertions": 7302,
+    "cellStateGroups": 85,
+    "physicalRoutes": 42,
+    "followedWaypoints": 580,
+    "exceptions": [],
+    "gridQueryMilliseconds": {
+      "min": 8.100000001490116,
+      "median": 17.299999997019768,
+      "max": 156,
+      "includesColdBuilds": true
+    }
+  },
+  "results": [
+    {
+      "name": "Map029 gates, bridges and native event commands",
+      "gateSwitches": [
+        136,
+        137,
+        138,
+        139,
+        140
+      ],
+      "bridgeEvents": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        70,
+        71,
+        72,
+        73,
+        74
+      ],
+      "doorRoutes": [
+        {
+          "mode": "inherited",
+          "x": 29,
+          "y": 48,
+          "through": false,
+          "frames": 134
+        },
+        {
+          "mode": "local",
+          "x": 29,
+          "y": 48,
+          "through": false,
+          "frames": 134
+        }
+      ],
+      "timerCases": [
+        {
+          "mode": "inherited",
+          "expiryFrames": 661,
+          "authoredWaitFrames": 660,
+          "cancellation": true
+        },
+        {
+          "mode": "local",
+          "expiryFrames": 661,
+          "authoredWaitFrames": 660,
+          "cancellation": true
+        }
+      ],
+      "states": 48
+    },
+    {
+      "name": "Map024 visibility, physical bodies, consumed extensions and cache refresh",
+      "switch": 127,
+      "eventIds": [
+        4,
+        6,
+        7,
+        8,
+        9,
+        10,
+        12
+      ],
+      "extensionIds": [
+        6,
+        10,
+        12
+      ]
+    },
+    {
+      "name": "Map024 all three native carry routes and deliveries",
+      "deliveries": [
+        {
+          "mode": "inherited",
+          "sourceId": 4,
+          "extensionId": 6,
+          "maxBudget": 11,
+          "budgetBeforeExtension": 5,
+          "toExtensionCost": 6.472893370996072,
+          "toGoalCost": 8,
+          "blockedBudgetStable": true,
+          "delivered": true
+        },
+        {
+          "mode": "inherited",
+          "sourceId": 7,
+          "extensionId": 10,
+          "maxBudget": 9,
+          "budgetBeforeExtension": 5,
+          "toExtensionCost": 3.914054378898129,
+          "toGoalCost": 5,
+          "blockedBudgetStable": true,
+          "delivered": true
+        },
+        {
+          "mode": "inherited",
+          "sourceId": 8,
+          "extensionId": 12,
+          "maxBudget": 10,
+          "budgetBeforeExtension": 4,
+          "toExtensionCost": 5.756383532662088,
+          "toGoalCost": 5.25,
+          "blockedBudgetStable": true,
+          "delivered": true
+        },
+        {
+          "mode": "local",
+          "sourceId": 4,
+          "extensionId": 6,
+          "maxBudget": 11,
+          "budgetBeforeExtension": 5,
+          "toExtensionCost": 6.472893370996072,
+          "toGoalCost": 8,
+          "blockedBudgetStable": true,
+          "delivered": true
+        },
+        {
+          "mode": "local",
+          "sourceId": 7,
+          "extensionId": 10,
+          "maxBudget": 9,
+          "budgetBeforeExtension": 5,
+          "toExtensionCost": 3.914054378898129,
+          "toGoalCost": 5,
+          "blockedBudgetStable": true,
+          "delivered": true
+        },
+        {
+          "mode": "local",
+          "sourceId": 8,
+          "extensionId": 12,
+          "maxBudget": 10,
+          "budgetBeforeExtension": 4,
+          "toExtensionCost": 5.756383532662088,
+          "toGoalCost": 5.25,
+          "blockedBudgetStable": true,
+          "delivered": true
+        }
+      ]
+    },
+    {
+      "name": "Map isolation on shared tileset 4",
+      "before29": true,
+      "passed": true
+    }
+  ],
+  "cellStateEvidence": [
+    {
+      "label": "Map029 inherited S136 closed",
+      "rows": [
+        {
+          "id": 12,
+          "page": 0,
+          "tile": 712,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 13,
+          "page": 0,
+          "tile": 713,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 14,
+          "page": 0,
+          "tile": 714,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 15,
+          "page": 0,
+          "tile": 706,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 16,
+          "page": 0,
+          "tile": 705,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 17,
+          "page": 0,
+          "tile": 704,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S136 open",
+      "rows": [
+        {
+          "id": 12,
+          "page": 1,
+          "tile": 715,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 13,
+          "page": 1,
+          "tile": 716,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 14,
+          "page": 1,
+          "tile": 717,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 15,
+          "page": 1,
+          "tile": 709,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 16,
+          "page": 1,
+          "tile": 708,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 17,
+          "page": 1,
+          "tile": 707,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S136 closed",
+      "rows": [
+        {
+          "id": 12,
+          "page": 0,
+          "tile": 712,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 13,
+          "page": 0,
+          "tile": 713,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 14,
+          "page": 0,
+          "tile": 714,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 15,
+          "page": 0,
+          "tile": 706,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 16,
+          "page": 0,
+          "tile": 705,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 17,
+          "page": 0,
+          "tile": 704,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S136 open",
+      "rows": [
+        {
+          "id": 12,
+          "page": 1,
+          "tile": 715,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 13,
+          "page": 1,
+          "tile": 716,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 14,
+          "page": 1,
+          "tile": 717,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 15,
+          "page": 1,
+          "tile": 709,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 16,
+          "page": 1,
+          "tile": 708,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 17,
+          "page": 1,
+          "tile": 707,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S137 closed",
+      "rows": [
+        {
+          "id": 19,
+          "page": 0,
+          "tile": 253,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 20,
+          "page": 0,
+          "tile": 254,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 21,
+          "page": 0,
+          "tile": 255,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 22,
+          "page": 0,
+          "tile": 247,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 23,
+          "page": 0,
+          "tile": 246,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 24,
+          "page": 0,
+          "tile": 245,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S137 open",
+      "rows": [
+        {
+          "id": 19,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 20,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 21,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 22,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 23,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 24,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S137 closed",
+      "rows": [
+        {
+          "id": 19,
+          "page": 0,
+          "tile": 253,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 20,
+          "page": 0,
+          "tile": 254,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 21,
+          "page": 0,
+          "tile": 255,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 22,
+          "page": 0,
+          "tile": 247,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 23,
+          "page": 0,
+          "tile": 246,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 24,
+          "page": 0,
+          "tile": 245,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S137 open",
+      "rows": [
+        {
+          "id": 19,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 20,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 21,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 22,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 23,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 24,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S138 closed",
+      "rows": [
+        {
+          "id": 25,
+          "page": 0,
+          "tile": 252,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 26,
+          "page": 0,
+          "tile": 244,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S138 open",
+      "rows": [
+        {
+          "id": 25,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 26,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S138 closed",
+      "rows": [
+        {
+          "id": 25,
+          "page": 0,
+          "tile": 252,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 26,
+          "page": 0,
+          "tile": 244,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S138 open",
+      "rows": [
+        {
+          "id": 25,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 26,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S139 closed",
+      "rows": [
+        {
+          "id": 51,
+          "page": 0,
+          "tile": 719,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 52,
+          "page": 0,
+          "tile": 253,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 53,
+          "page": 0,
+          "tile": 254,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 54,
+          "page": 0,
+          "tile": 255,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 55,
+          "page": 0,
+          "tile": 247,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 56,
+          "page": 0,
+          "tile": 246,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 57,
+          "page": 0,
+          "tile": 245,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S139 open",
+      "rows": [
+        {
+          "id": 51,
+          "page": 0,
+          "tile": 719,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 52,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 53,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 54,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 55,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 56,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 57,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S139 closed",
+      "rows": [
+        {
+          "id": 51,
+          "page": 0,
+          "tile": 719,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 52,
+          "page": 0,
+          "tile": 253,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 53,
+          "page": 0,
+          "tile": 254,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 54,
+          "page": 0,
+          "tile": 255,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 55,
+          "page": 0,
+          "tile": 247,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 56,
+          "page": 0,
+          "tile": 246,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 57,
+          "page": 0,
+          "tile": 245,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S139 open",
+      "rows": [
+        {
+          "id": 51,
+          "page": 0,
+          "tile": 719,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 52,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 53,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 54,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 55,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 56,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 57,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S140 closed",
+      "rows": [
+        {
+          "id": 63,
+          "page": 0,
+          "tile": 253,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 64,
+          "page": 0,
+          "tile": 254,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 65,
+          "page": 0,
+          "tile": 255,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 66,
+          "page": 0,
+          "tile": 247,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 67,
+          "page": 0,
+          "tile": 246,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 68,
+          "page": 0,
+          "tile": 245,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S140 open",
+      "rows": [
+        {
+          "id": 63,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 64,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 65,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 66,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 67,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 68,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S140 closed",
+      "rows": [
+        {
+          "id": 63,
+          "page": 0,
+          "tile": 253,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 64,
+          "page": 0,
+          "tile": 254,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 65,
+          "page": 0,
+          "tile": 255,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 66,
+          "page": 0,
+          "tile": 247,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 67,
+          "page": 0,
+          "tile": 246,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 68,
+          "page": 0,
+          "tile": 245,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited S140 open",
+      "rows": [
+        {
+          "id": 63,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 64,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 65,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 66,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 67,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 68,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited bridges hidden",
+      "rows": [
+        {
+          "id": 40,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 41,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 42,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 43,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 44,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 45,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 46,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 47,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 48,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 49,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 50,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 70,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 1,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 71,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 1,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 72,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 1,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 73,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 1,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 74,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 1,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited bridges visible",
+      "rows": [
+        {
+          "id": 40,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 41,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 42,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 43,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 44,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 45,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 46,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 47,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 48,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 49,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 50,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 70,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 71,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 72,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 73,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 74,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited bridges hidden",
+      "rows": [
+        {
+          "id": 40,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 41,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 42,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 43,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 44,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 45,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 46,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 47,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 48,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 49,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 50,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 70,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 71,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 72,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 73,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 74,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited bridges visible",
+      "rows": [
+        {
+          "id": 40,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 41,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 42,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 43,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 44,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 45,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 46,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 47,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 48,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 49,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 50,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 70,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 71,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 72,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 73,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 74,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S136 closed",
+      "rows": [
+        {
+          "id": 12,
+          "page": 0,
+          "tile": 712,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 13,
+          "page": 0,
+          "tile": 713,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 14,
+          "page": 0,
+          "tile": 714,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 15,
+          "page": 0,
+          "tile": 706,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 16,
+          "page": 0,
+          "tile": 705,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 17,
+          "page": 0,
+          "tile": 704,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S136 open",
+      "rows": [
+        {
+          "id": 12,
+          "page": 1,
+          "tile": 715,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 13,
+          "page": 1,
+          "tile": 716,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 14,
+          "page": 1,
+          "tile": 717,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 15,
+          "page": 1,
+          "tile": 709,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 16,
+          "page": 1,
+          "tile": 708,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 17,
+          "page": 1,
+          "tile": 707,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S136 closed",
+      "rows": [
+        {
+          "id": 12,
+          "page": 0,
+          "tile": 712,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 13,
+          "page": 0,
+          "tile": 713,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 14,
+          "page": 0,
+          "tile": 714,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 15,
+          "page": 0,
+          "tile": 706,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 16,
+          "page": 0,
+          "tile": 705,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 17,
+          "page": 0,
+          "tile": 704,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S136 open",
+      "rows": [
+        {
+          "id": 12,
+          "page": 1,
+          "tile": 715,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 13,
+          "page": 1,
+          "tile": 716,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 14,
+          "page": 1,
+          "tile": 717,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 15,
+          "page": 1,
+          "tile": 709,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 16,
+          "page": 1,
+          "tile": 708,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 17,
+          "page": 1,
+          "tile": 707,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S137 closed",
+      "rows": [
+        {
+          "id": 19,
+          "page": 0,
+          "tile": 253,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 20,
+          "page": 0,
+          "tile": 254,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 21,
+          "page": 0,
+          "tile": 255,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 22,
+          "page": 0,
+          "tile": 247,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 23,
+          "page": 0,
+          "tile": 246,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 24,
+          "page": 0,
+          "tile": 245,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S137 open",
+      "rows": [
+        {
+          "id": 19,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 20,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 21,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 22,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 23,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 24,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S137 closed",
+      "rows": [
+        {
+          "id": 19,
+          "page": 0,
+          "tile": 253,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 20,
+          "page": 0,
+          "tile": 254,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 21,
+          "page": 0,
+          "tile": 255,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 22,
+          "page": 0,
+          "tile": 247,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 23,
+          "page": 0,
+          "tile": 246,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 24,
+          "page": 0,
+          "tile": 245,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S137 open",
+      "rows": [
+        {
+          "id": 19,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 20,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 21,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 22,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 23,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 24,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S138 closed",
+      "rows": [
+        {
+          "id": 25,
+          "page": 0,
+          "tile": 252,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 26,
+          "page": 0,
+          "tile": 244,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S138 open",
+      "rows": [
+        {
+          "id": 25,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 26,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S138 closed",
+      "rows": [
+        {
+          "id": 25,
+          "page": 0,
+          "tile": 252,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 26,
+          "page": 0,
+          "tile": 244,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S138 open",
+      "rows": [
+        {
+          "id": 25,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 26,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S139 closed",
+      "rows": [
+        {
+          "id": 51,
+          "page": 0,
+          "tile": 719,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 52,
+          "page": 0,
+          "tile": 253,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 53,
+          "page": 0,
+          "tile": 254,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 54,
+          "page": 0,
+          "tile": 255,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 55,
+          "page": 0,
+          "tile": 247,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 56,
+          "page": 0,
+          "tile": 246,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 57,
+          "page": 0,
+          "tile": 245,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S139 open",
+      "rows": [
+        {
+          "id": 51,
+          "page": 0,
+          "tile": 719,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 52,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 53,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 54,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 55,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 56,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 57,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S139 closed",
+      "rows": [
+        {
+          "id": 51,
+          "page": 0,
+          "tile": 719,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 52,
+          "page": 0,
+          "tile": 253,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 53,
+          "page": 0,
+          "tile": 254,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 54,
+          "page": 0,
+          "tile": 255,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 55,
+          "page": 0,
+          "tile": 247,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 56,
+          "page": 0,
+          "tile": 246,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 57,
+          "page": 0,
+          "tile": 245,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S139 open",
+      "rows": [
+        {
+          "id": 51,
+          "page": 0,
+          "tile": 719,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 52,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 53,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 54,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 55,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 56,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 57,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S140 closed",
+      "rows": [
+        {
+          "id": 63,
+          "page": 0,
+          "tile": 253,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 64,
+          "page": 0,
+          "tile": 254,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 65,
+          "page": 0,
+          "tile": 255,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 66,
+          "page": 0,
+          "tile": 247,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 67,
+          "page": 0,
+          "tile": 246,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 68,
+          "page": 0,
+          "tile": 245,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S140 open",
+      "rows": [
+        {
+          "id": 63,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 64,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 65,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 66,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 67,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 68,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S140 closed",
+      "rows": [
+        {
+          "id": 63,
+          "page": 0,
+          "tile": 253,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 64,
+          "page": 0,
+          "tile": 254,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 65,
+          "page": 0,
+          "tile": 255,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 66,
+          "page": 0,
+          "tile": 247,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 67,
+          "page": 0,
+          "tile": 246,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 68,
+          "page": 0,
+          "tile": 245,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local S140 open",
+      "rows": [
+        {
+          "id": 63,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 64,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 65,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 66,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 67,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 68,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local bridges hidden",
+      "rows": [
+        {
+          "id": 40,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 41,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 42,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 43,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 44,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 45,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 46,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 47,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 48,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 49,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 50,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 70,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 71,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 72,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 73,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 74,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local bridges visible",
+      "rows": [
+        {
+          "id": 40,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 41,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 42,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 43,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 44,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 45,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 46,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 47,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 48,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 49,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 50,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 70,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 71,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 72,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 73,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 74,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local bridges hidden",
+      "rows": [
+        {
+          "id": 40,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 41,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 42,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 43,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 44,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 45,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 46,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 47,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 48,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 49,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 50,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 70,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 71,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 72,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 73,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 74,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local bridges visible",
+      "rows": [
+        {
+          "id": 40,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 41,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 42,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 43,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 44,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 45,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 46,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 47,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 48,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 49,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 50,
+          "page": 1,
+          "tile": 135,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 70,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 71,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 72,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 73,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 74,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 real lever commands",
+      "rows": [
+        {
+          "id": 40,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 41,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 42,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 43,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 44,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 45,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 46,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 47,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 48,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 49,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 50,
+          "page": 0,
+          "tile": 103,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "id": 70,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 71,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 72,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 73,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 74,
+          "page": 0,
+          "tile": 149,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited timed gate open",
+      "rows": [
+        {
+          "id": 64,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 inherited timed gate expired",
+      "rows": [
+        {
+          "id": 64,
+          "page": 0,
+          "tile": 254,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local timed gate open",
+      "rows": [
+        {
+          "id": 64,
+          "page": 1,
+          "tile": 0,
+          "through": false,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map029 local timed gate expired",
+      "rows": [
+        {
+          "id": 64,
+          "page": 0,
+          "tile": 254,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited S127 false",
+      "rows": [
+        {
+          "id": 4,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 6,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 7,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 8,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 9,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 10,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 12,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited extension 6 consumed",
+      "rows": [
+        {
+          "id": 6,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited extension 10 consumed",
+      "rows": [
+        {
+          "id": 10,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited extension 12 consumed",
+      "rows": [
+        {
+          "id": 12,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited S127 true",
+      "rows": [
+        {
+          "id": 4,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 6,
+          "page": 0,
+          "tile": 745,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 7,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 8,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 9,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 10,
+          "page": 0,
+          "tile": 745,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 12,
+          "page": 0,
+          "tile": 745,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited extension 6 consumed",
+      "rows": [
+        {
+          "id": 6,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited extension 10 consumed",
+      "rows": [
+        {
+          "id": 10,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited extension 12 consumed",
+      "rows": [
+        {
+          "id": 12,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited S127 false",
+      "rows": [
+        {
+          "id": 4,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 6,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 7,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 8,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 9,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 10,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 12,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited extension 6 consumed",
+      "rows": [
+        {
+          "id": 6,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited extension 10 consumed",
+      "rows": [
+        {
+          "id": 10,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited extension 12 consumed",
+      "rows": [
+        {
+          "id": 12,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited S127 true",
+      "rows": [
+        {
+          "id": 4,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 6,
+          "page": 0,
+          "tile": 745,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 7,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 8,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 9,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 10,
+          "page": 0,
+          "tile": 745,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 12,
+          "page": 0,
+          "tile": 745,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited extension 6 consumed",
+      "rows": [
+        {
+          "id": 6,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited extension 10 consumed",
+      "rows": [
+        {
+          "id": 10,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 inherited extension 12 consumed",
+      "rows": [
+        {
+          "id": 12,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local S127 false",
+      "rows": [
+        {
+          "id": 4,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 6,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 7,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 8,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 9,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 10,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 12,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local extension 6 consumed",
+      "rows": [
+        {
+          "id": 6,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local extension 10 consumed",
+      "rows": [
+        {
+          "id": 10,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local extension 12 consumed",
+      "rows": [
+        {
+          "id": 12,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local S127 true",
+      "rows": [
+        {
+          "id": 4,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 6,
+          "page": 0,
+          "tile": 745,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 7,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 8,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 9,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 10,
+          "page": 0,
+          "tile": 745,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 12,
+          "page": 0,
+          "tile": 745,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local extension 6 consumed",
+      "rows": [
+        {
+          "id": 6,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local extension 10 consumed",
+      "rows": [
+        {
+          "id": 10,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local extension 12 consumed",
+      "rows": [
+        {
+          "id": 12,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local S127 false",
+      "rows": [
+        {
+          "id": 4,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 6,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 7,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 8,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 9,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 10,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 12,
+          "page": -1,
+          "tile": 0,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local extension 6 consumed",
+      "rows": [
+        {
+          "id": 6,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local extension 10 consumed",
+      "rows": [
+        {
+          "id": 10,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local extension 12 consumed",
+      "rows": [
+        {
+          "id": 12,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local S127 true",
+      "rows": [
+        {
+          "id": 4,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 6,
+          "page": 0,
+          "tile": 745,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 7,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 8,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 9,
+          "page": 0,
+          "tile": 0,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 10,
+          "page": 0,
+          "tile": 745,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "id": 12,
+          "page": 0,
+          "tile": 745,
+          "through": false,
+          "priority": 1,
+          "body": true,
+          "blocked": true,
+          "walkable": false,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local extension 6 consumed",
+      "rows": [
+        {
+          "id": 6,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local extension 10 consumed",
+      "rows": [
+        {
+          "id": 10,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Map024 local extension 12 consumed",
+      "rows": [
+        {
+          "id": 12,
+          "page": 1,
+          "tile": 745,
+          "through": true,
+          "priority": 0,
+          "body": false,
+          "blocked": false,
+          "walkable": true,
+          "bits": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "label": "Map029 inherited gate 136",
+      "nodes": 9,
+      "end": {
+        "x": 28.92,
+        "y": 50.84
+      }
+    },
+    {
+      "label": "Map029 inherited gate 136",
+      "nodes": 9,
+      "end": {
+        "x": 28.92,
+        "y": 50.84
+      }
+    },
+    {
+      "label": "Map029 inherited gate 137",
+      "nodes": 9,
+      "end": {
+        "x": 31.92,
+        "y": 41.84
+      }
+    },
+    {
+      "label": "Map029 inherited gate 137",
+      "nodes": 9,
+      "end": {
+        "x": 31.92,
+        "y": 41.84
+      }
+    },
+    {
+      "label": "Map029 inherited gate 138",
+      "nodes": 9,
+      "end": {
+        "x": 33.92,
+        "y": 17.84
+      }
+    },
+    {
+      "label": "Map029 inherited gate 138",
+      "nodes": 9,
+      "end": {
+        "x": 33.92,
+        "y": 17.84
+      }
+    },
+    {
+      "label": "Map029 inherited gate 139",
+      "nodes": 9,
+      "end": {
+        "x": 47.92,
+        "y": 23.84
+      }
+    },
+    {
+      "label": "Map029 inherited gate 139",
+      "nodes": 9,
+      "end": {
+        "x": 47.92,
+        "y": 23.84
+      }
+    },
+    {
+      "label": "Map029 inherited gate 140",
+      "nodes": 8,
+      "end": {
+        "x": 60.92,
+        "y": 31.840000000000003
+      }
+    },
+    {
+      "label": "Map029 inherited gate 140",
+      "nodes": 8,
+      "end": {
+        "x": 60.92,
+        "y": 31.840000000000003
+      }
+    },
+    {
+      "label": "Map029 inherited contiguous bridge",
+      "nodes": 24,
+      "end": {
+        "x": 60.92,
+        "y": 26.09
+      }
+    },
+    {
+      "label": "Map029 inherited contiguous bridge",
+      "nodes": 24,
+      "end": {
+        "x": 60.92,
+        "y": 26.09
+      }
+    },
+    {
+      "label": "Map029 local gate 136",
+      "nodes": 9,
+      "end": {
+        "x": 28.92,
+        "y": 50.84
+      }
+    },
+    {
+      "label": "Map029 local gate 136",
+      "nodes": 9,
+      "end": {
+        "x": 28.92,
+        "y": 50.84
+      }
+    },
+    {
+      "label": "Map029 local gate 137",
+      "nodes": 9,
+      "end": {
+        "x": 31.92,
+        "y": 41.84
+      }
+    },
+    {
+      "label": "Map029 local gate 137",
+      "nodes": 9,
+      "end": {
+        "x": 31.92,
+        "y": 41.84
+      }
+    },
+    {
+      "label": "Map029 local gate 138",
+      "nodes": 9,
+      "end": {
+        "x": 33.92,
+        "y": 17.84
+      }
+    },
+    {
+      "label": "Map029 local gate 138",
+      "nodes": 9,
+      "end": {
+        "x": 33.92,
+        "y": 17.84
+      }
+    },
+    {
+      "label": "Map029 local gate 139",
+      "nodes": 9,
+      "end": {
+        "x": 47.92,
+        "y": 23.84
+      }
+    },
+    {
+      "label": "Map029 local gate 139",
+      "nodes": 9,
+      "end": {
+        "x": 47.92,
+        "y": 23.84
+      }
+    },
+    {
+      "label": "Map029 local gate 140",
+      "nodes": 8,
+      "end": {
+        "x": 60.92,
+        "y": 31.840000000000003
+      }
+    },
+    {
+      "label": "Map029 local gate 140",
+      "nodes": 8,
+      "end": {
+        "x": 60.92,
+        "y": 31.840000000000003
+      }
+    },
+    {
+      "label": "Map029 local contiguous bridge",
+      "nodes": 24,
+      "end": {
+        "x": 60.92,
+        "y": 26.09
+      }
+    },
+    {
+      "label": "Map029 local contiguous bridge",
+      "nodes": 24,
+      "end": {
+        "x": 60.92,
+        "y": 26.09
+      }
+    },
+    {
+      "label": "Map024 inherited source 4 approach",
+      "nodes": 6,
+      "end": {
+        "x": 17.92,
+        "y": 38.59
+      }
+    },
+    {
+      "label": "Map024 inherited source 4 to extension",
+      "nodes": 26,
+      "end": {
+        "x": 24.42,
+        "y": 40.34
+      }
+    },
+    {
+      "label": "Map024 inherited source 4 to goal",
+      "nodes": 32,
+      "end": {
+        "x": 32.42,
+        "y": 39.34
+      }
+    },
+    {
+      "label": "Map024 inherited source 7 approach",
+      "nodes": 5,
+      "end": {
+        "x": 31.67,
+        "y": 46.84
+      }
+    },
+    {
+      "label": "Map024 inherited source 7 to extension",
+      "nodes": 15,
+      "end": {
+        "x": 35.42,
+        "y": 44.34
+      }
+    },
+    {
+      "label": "Map024 inherited source 7 to goal",
+      "nodes": 20,
+      "end": {
+        "x": 33.42,
+        "y": 39.34
+      }
+    },
+    {
+      "label": "Map024 inherited source 8 approach",
+      "nodes": 6,
+      "end": {
+        "x": 32.92,
+        "y": 27.59
+      }
+    },
+    {
+      "label": "Map024 inherited source 8 to extension",
+      "nodes": 23,
+      "end": {
+        "x": 35.92,
+        "y": 33.09
+      }
+    },
+    {
+      "label": "Map024 inherited source 8 to goal",
+      "nodes": 21,
+      "end": {
+        "x": 33.42,
+        "y": 38.34
+      }
+    },
+    {
+      "label": "Map024 local source 4 approach",
+      "nodes": 6,
+      "end": {
+        "x": 17.92,
+        "y": 38.59
+      }
+    },
+    {
+      "label": "Map024 local source 4 to extension",
+      "nodes": 26,
+      "end": {
+        "x": 24.42,
+        "y": 40.34
+      }
+    },
+    {
+      "label": "Map024 local source 4 to goal",
+      "nodes": 32,
+      "end": {
+        "x": 32.42,
+        "y": 39.34
+      }
+    },
+    {
+      "label": "Map024 local source 7 approach",
+      "nodes": 5,
+      "end": {
+        "x": 31.67,
+        "y": 46.84
+      }
+    },
+    {
+      "label": "Map024 local source 7 to extension",
+      "nodes": 15,
+      "end": {
+        "x": 35.42,
+        "y": 44.34
+      }
+    },
+    {
+      "label": "Map024 local source 7 to goal",
+      "nodes": 20,
+      "end": {
+        "x": 33.42,
+        "y": 39.34
+      }
+    },
+    {
+      "label": "Map024 local source 8 approach",
+      "nodes": 6,
+      "end": {
+        "x": 32.92,
+        "y": 27.59
+      }
+    },
+    {
+      "label": "Map024 local source 8 to extension",
+      "nodes": 23,
+      "end": {
+        "x": 35.92,
+        "y": 33.09
+      }
+    },
+    {
+      "label": "Map024 local source 8 to goal",
+      "nodes": 21,
+      "end": {
+        "x": 33.42,
+        "y": 38.34
+      }
+    }
+  ],
+  "regression": {
+    "map022": {
+      "bridgeVersion": "1.0.1",
+      "exceptions": [],
+      "results": [
+        {
+          "name": "Native pixel movement",
+          "stoppedCenter": 468.99999999999994,
+          "radius": 10,
+          "collisions": 154,
+          "speedUnchanged": true
+        },
+        {
+          "name": "Movement/projectile channels separate",
+          "passed": true
+        },
+        {
+          "name": "Native path and pixel traversal agree",
+          "nodes": 16,
+          "reachedCenter": {
+            "type": "circle",
+            "x": 548.16,
+            "y": 544.3199999999999,
+            "radius": 10
+          }
+        },
+        {
+          "name": "Native projectiles, no forbidden regions, 1px swept wall",
+          "fossaPasses": true,
+          "impactCenterX": 618,
+          "impactCount": 1,
+          "pierceBudgetUnchanged": true,
+          "explicitIgnore": true,
+          "visionPasses": true
+        },
+        {
+          "name": "Vision channel separate and native enemy vision caller",
+          "passed": true
+        },
+        {
+          "name": "Large circle and active tileset",
+          "passed": true
+        },
+        {
+          "name": "Ground replacement, event protection, bounds and restore",
+          "cell": {
+            "x": 2,
+            "y": 2
+          },
+          "passed": true
+        }
+      ]
+    },
+    "spawnEscape": {
+      "exceptions": [],
+      "results": [
+        {
+          "direction": [
+            -1,
+            0
+          ],
+          "ticks": 16,
+          "distance": 0.5
+        },
+        {
+          "direction": [
+            1,
+            0
+          ],
+          "ticks": 16,
+          "distance": 0.5
+        },
+        {
+          "direction": [
+            0,
+            -1
+          ],
+          "ticks": 16,
+          "distance": 0.5
+        },
+        {
+          "direction": [
+            0,
+            1
+          ],
+          "ticks": 16,
+          "distance": 0.5
+        },
+        {
+          "direction": [
+            -1,
+            -1
+          ],
+          "ticks": 16,
+          "distance": 0.49999999999992367
+        },
+        {
+          "direction": [
+            -1,
+            1
+          ],
+          "ticks": 16,
+          "distance": 0.49999999999992367
+        },
+        {
+          "direction": [
+            1,
+            -1
+          ],
+          "ticks": 16,
+          "distance": 0.49999999999992367
+        },
+        {
+          "direction": [
+            1,
+            1
+          ],
+          "ticks": 16,
+          "distance": 0.49999999999992367
+        },
+        {
+          "nativeMousePathPoints": 4,
+          "mapId": 24,
+          "eventId": 9
+        }
+      ]
+    }
+  },
+  "limits": [
+    "RPG Maker event commands affecting collision state are exercised; complete story/camera/dialogue sequences are outside this fixture.",
+    "Blocked cells from other native navigation rules remain blocked; the bridge does not loosen unrelated grid restrictions.",
+    "Conditional tiles 40–50 use star tile 103 and solid tile 135; only events 70–74 form the tested continuous walking bridge."
+  ]
+}

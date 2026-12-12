@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { checkNavigation } from './lighting-navigation.checks.mjs';
 import { checkSourceOperations } from './lighting-source-operations.checks.mjs';
 import { checkTiles } from './lighting-tiles.checks.mjs';
+import { checkEditorUi } from './editor-ui.checks.mjs';
 
 const project=path.resolve(process.argv[2]||'../Fusion-Hexella-Dive');
 const browser=process.argv[3]||'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -41,7 +42,7 @@ function tileArgs(settings,old={brightness:'0'}){return{...old,tileType:settings
 function rememberSourceOperation(id,map){sourceUndo.push({id,map:structuredClone(map),when:structuredClone([...whenStates])});sourceRedo.length=0;}
 function sources(map){const result=[];for(let ei=0;ei<map.events.length;ei++){const event=map.events[ei];if(!event||event.pages[0]?.list[0]?.parameters[0]==='ZIAP_TILE_LIGHT_V1')continue;const add=(k,pageIndex,text)=>{const tag=text.match(tagRegex)?.[1].trim()||'';if(/^(light|fire|flashlight) /i.test(tag))result.push({key:k,eventId:event.id,eventName:event.name,pageIndex,tag});};add(`${ei}:note`,null,event.note);event.pages.forEach((p,pi)=>{if(p.list[0]?.code!==108)return;let count=1;while(p.list[count]?.code===408)count++;add(`${ei}:page:${pi}`,pi,p.list.slice(0,count).map(c=>c.parameters[0]).join('\n'));});}return result;}
 function commands(map){const result=[];map.events.forEach((ev,ei)=>ev?.pages.forEach((p,pi)=>p.list.forEach((c,ci)=>{if(c.code===357&&c.parameters[0]==='Community_Lighting_MZ')result.push({key:`${ei}:${pi}:${ci}`,eventId:ev.id,pageIndex:pi,commandIndex:ci,command:c.parameters[1],arguments:c.parameters[3],indent:c.indent});})));return result;}
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png'};
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'};
 const server=http.createServer(async(req,res)=>{try{
     const target=new URL(req.url,'http://localhost');
     if(target.pathname==='/host'){
@@ -118,10 +119,11 @@ const server=http.createServer(async(req,res)=>{try{
         }
         res.setHeader('Content-Type','application/json');res.end(JSON.stringify(response));return;
     }
-    const inProject=target.pathname.startsWith('/project/'),base=inProject?project:assets;
-    const filename=path.resolve(base,'.'+decodeURIComponent(inProject?target.pathname.slice(8):target.pathname==='/'?'/index.html':target.pathname));
+    const shared=target.pathname.startsWith('/ui/'),inProject=target.pathname.startsWith('/project/'),base=shared?path.join(studio,'src/ZiapStudio/Assets'):inProject?project:assets;
+    const filename=path.resolve(base,'.'+decodeURIComponent(shared?target.pathname.slice(3):inProject?target.pathname.slice(8):target.pathname==='/'?'/index.html':target.pathname));
     if(!filename.startsWith(base+path.sep)){res.writeHead(403);res.end();return;}
     let content=await fs.readFile(filename);
+    if(filename.endsWith('index.html'))content=Buffer.from(content.toString().replaceAll('https://studio.ziap/','/ui/'));
     if(filename.endsWith('index.html'))content=Buffer.from(content.toString().replace('<head>',`<head><script>window.ZIAP_PROJECT_ROOT=location.origin+'/project/';window.ZIAP_TEST_HOST=m=>fetch('/host',{method:'POST',body:JSON.stringify(m)}).then(r=>r.json()).then(m=>{if(m)return window.ZiapLightingEditor.receive(m);});</script>`));
     res.setHeader('Content-Type',mime[path.extname(filename)]||'application/octet-stream');res.end(content);
 }catch(error){res.writeHead(404);res.end(error.message);}});
@@ -144,6 +146,7 @@ try{
     await send('Page.navigate',{url:`http://127.0.0.1:${port}/`});
     async function ready(id){for(let i=0;i<400;i++){const r=await evaluate(`({ready:!!window.ZiapLightingRuntime?.state.sprites&&!window.ZiapLightingEditor?.state.loading,id:window.ZiapLightingEditor?.state.mapId,error:document.getElementById('loading')?.textContent})`);if(r.ready&&(!id||r.id===id))return;await delay(50);}throw new Error('Preview timeout: '+await evaluate(`document.getElementById('loading').textContent+' | '+document.getElementById('notice').textContent`));}
     await ready();
+    await checkEditorUi({send,evaluate,output,mode:'lighting',width:1510,height:950});
     assert.deepEqual(await evaluate(`({version:Community.Lighting.version,width:Graphics.width,height:Graphics.height,mask:ZiapLightingRuntime.state.sprites._lightmask._maskBitmap.width})`),{version:4.6,width:1920,height:1080,mask:1932});
     for(const id of [7,8,9,28,69]){
         await evaluate(`document.getElementById('maps').value='${id}';document.getElementById('maps').dispatchEvent(new Event('change'))`);await ready(id);

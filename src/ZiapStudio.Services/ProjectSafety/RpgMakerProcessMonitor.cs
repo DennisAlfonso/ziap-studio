@@ -7,7 +7,7 @@ public interface IRpgMakerProcessProvider
     bool IsRpgMakerRunning();
 }
 
-public sealed class SystemRpgMakerProcessProvider : IRpgMakerProcessProvider
+public sealed class SystemRpgMakerProcessProvider(bool failClosed=false) : IRpgMakerProcessProvider
 {
     public bool IsRpgMakerRunning()
     {
@@ -26,8 +26,9 @@ public sealed class SystemRpgMakerProcessProvider : IRpgMakerProcessProvider
                 }
             }
         }
-        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
         {
+            if(failClosed)throw new ProjectWriteException(ProjectWriteFailure.SafetyCheckUnavailable,"Impossibile verificare se RPG Maker MZ è chiuso. Operazioni sospese.",exception);
             return false;
         }
     }

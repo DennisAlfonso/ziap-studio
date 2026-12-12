@@ -70,9 +70,15 @@ Studio in un editor tecnico di eventi RPG Maker.
 - Region Registry read-only: scansione del layer Region delle `MapXXX.json`, conteggio per mappa/cella e metadata opzionali in `.ziap/world/regions.json`;
 - diagnostica Region nel Pre-Flight per registry non valido, ID fuori intervallo, layer dati incompleti e Region usate senza metadata;
 - Map Inspector con Tilemap MZ reale, selezione della mappa e overlay di griglia, Region e passabilità RPG Maker;
+- `World → Mappe → Disegno`: editor in stile MZ con palette di tutti i tileset, selezione di gruppi, matita/gomma, rettangoli, ellissi, riempimento, contagocce, quattro livelli, zoom/pan, raccordi autotile, annulla/ripeti, bozze e pubblicazione con `ZDP_FusionMaps` (vedi [Disegno delle mappe](docs/MapDrawingWorkspace.md));
 - `World → Mappe → Illuminazione`: editor live di Community Lighting con plugin e parametri originali,
   tag e comandi sorgente, ambiente, scenari di stato, annulla/ripeti, salvataggio conservativo e confronto
   con il runtime completo del gioco (vedi [Illuminazione delle mappe](docs/LightingWorkspace.md));
+- `World → Mappe → Collisioni`: editor di ispezione di tutte le mappe, con tilemap MZ, zoom fino al pixel,
+  livelli per origine, provenienza di flag/parametri/commenti, scenario delle pagine evento e importazione
+  delle forme dal runtime Alpha ABS; disegno a pixel di bozze locali per mappa/tileset con canali,
+  annulla/ripeti, salvataggio protetto e applicazione nel gioco tramite ZDP_FusionCollisions,
+  con movimento, pathfinding e proiettili verificati su Map022 (vedi [Workspace Collisioni](docs/CollisionWorkspace.md));
 - workspace Boss Battle con inventario di `FusionCombat`, `FusionEncounters`, `FusionArenas` e `FusionPuzzles`;
 - interfaccia Boss Battle a percorso (`Panoramica`, `Boss`, `Sequenze`, `Arena`, `Controlli`, `Avanzate`)
   con testi in linguaggio semplice, tempi in secondi e i dettagli tecnici raccolti in `Avanzate`
@@ -162,6 +168,8 @@ Studio in un editor tecnico di eventi RPG Maker.
 - secondo scambio del token della sessione ZIAP tramite Firebase Authentication REST in ID token e refresh token finali;
 - refresh automatico degli ID token e refresh token protetto da Credential Manager;
 - Account panel con stato connesso, nickname e disconnessione locale;
+- `Impostazioni → Aggiornamenti` con controllo manuale o automatico, download opzionale,
+  canali, versioni precedenti, release ignorate e cartella dei download personalizzabile;
 - Bearer Firebase prioritario per le ZIAP API, senza sessioni anonime;
 - manifest Localization remoto ottenuto tramite una ZIAP API read-only;
 - confronto locale/remoto per locale, percorso, versione e checksum;
@@ -435,7 +443,15 @@ Per avviare il profilo packaged:
 dotnet run --project .\src\ZiapStudio\ZiapStudio.csproj -p:Platform=x64
 ```
 
+Per raccogliere errori e crash sul PC interessato, vedere
+[Diagnostica e report di crash](docs/CrashReports.md). La build diagnostica registra
+eccezioni e passaggi locali senza inviare automaticamente i log.
+
 ## Integrazione con ZIAP Console
+
+Il contratto v1 per distribuire e aggiornare l'applicazione è descritto in
+[Manifest delle build di ZIAP Studio](docs/StudioUpdates.md), con la pagina
+Aggiornamenti, il catalogo delle release e il generatore dei file per Storage.
 
 La base URL predefinita è sempre `https://ziap.zenkaiverse.net`, anche nelle build Debug.
 Per lavorare contro una Console locale è necessario abilitarla esplicitamente:

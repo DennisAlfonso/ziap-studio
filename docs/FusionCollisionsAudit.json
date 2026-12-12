@@ -1,0 +1,1583 @@
+{
+  "schemaVersion": 1,
+  "analysisDate": "2026-12-11",
+  "generatedAt": "2026-12-11T18:06:25.637Z",
+  "projectRoot": "D:\\Zenkaiverse\\Fusion-Hexella-Dive",
+  "scope": "Static census: all disk maps and all pages, not an active runtime snapshot; prefabs may be stored in those maps.",
+  "registryHash": "a10643424a69cf3a0cb789a9909318b0d9d467ab7e60fdd5f2e20a520527c48a",
+  "dependencyHashes": {
+    "js/rmmz_core.js": "25b698bbdc2e6d6b9cc601593d75ad08d96ab54a9d077c1a062ba7d8089c17bc",
+    "js/rmmz_objects.js": "5aec11663daae996c8d85ac208c50573dddf6e425388d4ae7427fd8f93638901",
+    "data/System.json": "6f4f04343222d3587ced2b097666b100d059b5781bf24f0dfe24cc0d7c0c4ccc",
+    "data/Tilesets.json": "436e332df296512def616d82e51ec44a571071f1297136f7f7898b023d295cd6",
+    "data/Actors.json": "302fdd07dd36b3731625033d4941d6feabfd7a6e87252349df9018ec85377445",
+    "data/MapInfos.json": "cb0e31c91262f951fcc374b02d60d9d12c40a8ae3eb2fe5863fe0808839aaae3",
+    "data/CommonEvents.json": "45cd9ca236e3ec70d55e4a62d53df5925546f7a5f53724f53515e530e340f35e",
+    "data/FusionCombat.json": "076fa1e11de867076b903a081aa299534e63c432f87352f60c08f0043a095b2c",
+    "data/PKD_MapEnhancer/CollisionsDatabase.json": "905c93799078e5f80b92e3177896c64433f1c6afc8f8d1c8b552c33090142070",
+    "data/PKD_MapEnhancer/LayersDatabase.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "mapHashes": {
+    "data/Map001.json": "4a7933fdb8c6a5729ab0f17df2cb190e9d0fca18d0524aa2a5bab3498534d255",
+    "data/Map002.json": "6704948a50c57b64b6d25682e3b16a7cea246bc3a8acc7edcac03607516363a1",
+    "data/Map003.json": "9bc20e694e8a8c64ce86442e3cdc33bb5d44477bfb705f882cad1eb81ef924c3",
+    "data/Map004.json": "ba82d379756808bc5fdae1f5e77492bbadd59770f65f706e5b557fc990d7ede5",
+    "data/Map005.json": "6f523ac8db3320fb7c8659916f3047b1d212fe866ec361bff6f7063c6ed0d342",
+    "data/Map006.json": "6957b8e9660b656b53563bb5750ed95fefda9d7252b0f652abeb12de0818a407",
+    "data/Map007.json": "7749ecb1e80925b19156b9e4d42b28e4c715484d890d78fd5a848ba91cdaab94",
+    "data/Map008.json": "d26fc92fbeb08c4295d923b1a374e105a535add35d9499b68410606c2500b6a1",
+    "data/Map009.json": "f13c2a33b71f6d7017bb33fe55d189e49588edf9c475afc8b815dcd026ca5a24",
+    "data/Map010.json": "2a9eaed1b3b1f5c7469b7dcfc41b327249a80f401a62c033b178827d5a3a7b9d",
+    "data/Map011.json": "3eb858201112df102da04043c4950e34a0f8e2b4eacd159214a023d5a0b82b0b",
+    "data/Map012.json": "50456847d89697ef5e1365375adfc8cb8d4408451f2af9c2f7efae084aa8e896",
+    "data/Map013.json": "673adc5d1eb3fd9caa596a063a0c28c8f677d335a6e5fdc0c3f1239b3a646f47",
+    "data/Map014.json": "ba82d379756808bc5fdae1f5e77492bbadd59770f65f706e5b557fc990d7ede5",
+    "data/Map015.json": "ba82d379756808bc5fdae1f5e77492bbadd59770f65f706e5b557fc990d7ede5",
+    "data/Map016.json": "ba82d379756808bc5fdae1f5e77492bbadd59770f65f706e5b557fc990d7ede5",
+    "data/Map017.json": "ba82d379756808bc5fdae1f5e77492bbadd59770f65f706e5b557fc990d7ede5",
+    "data/Map018.json": "7b9750070b4d0661e2282947fe0975d14578296defc80e19212c6dcdd2a6a531",
+    "data/Map019.json": "8f753c0be205bed24e079face1179f6dc5216fd74f485841d3885d9cc69a8c4e",
+    "data/Map020.json": "edcda3562627b41f90040b4242f99ae83a8dca292017a1320f1884bd7d5d8cef",
+    "data/Map021.json": "66da379693a789e87e202eee09e7ee54fe26903d64044751a3b7bfe5a02bfa7d",
+    "data/Map022.json": "298023c747a73f02ac9e5e3d3102ce9f03269308e16b280c2d4dd85855078cd9",
+    "data/Map023.json": "be0ddf14708242171dca29e4cbb9ea8c6d50aca9a300d14e750b3c29c35b9cf1",
+    "data/Map024.json": "73406456645356f2163ee2cc24adb895a7b583488d41121eff23d3e48050f1a9",
+    "data/Map025.json": "75e6fcfcc60ab95bafa4dbbe857d3c1036ff24f4d46b1dedec7e457d357bf868",
+    "data/Map026.json": "b576dec56ffd40dd9ec92a3680fda6e454882d35983ae8c19b0536c581435703",
+    "data/Map027.json": "9a43e62278d5f9c4c01b8970c3938ef1ef24007b440c2170dd7b250dbe6c95f9",
+    "data/Map028.json": "ad5bcf53dbd9e88ae72d2b47ce69a63b45b67f7292f6c5f287b22ac34e78eaf2",
+    "data/Map029.json": "470e39da96473dcf81b2d9fb8e49e1a1be68d2367148f62f94c3b235f3833a03",
+    "data/Map030.json": "85bce8d08b94eefcbc6520ff5ba6a73951bfee15ce0935a58078f1c5b45bd177",
+    "data/Map031.json": "e378a97d7d6e850cfc8f9e08ee8e127a3e089a9f99ef9ec163cf7b32ad360244",
+    "data/Map032.json": "6ff2127d6ebe062f9e8224d775db767cbce4f192b43ad01b5a91973f5b754b3c",
+    "data/Map033.json": "4ed14cfa603bec74538e4390f9cc34362468d5e82188490ba1f22d297ab36372",
+    "data/Map034.json": "67f5b319085c65fae76fd2eee21acc129881e9591ba5161e4ef4c9bacda98c97",
+    "data/Map035.json": "dd5ce42ab133c6c3c0228b1781c3507d7776665c514c22b016a00d6db83a827d",
+    "data/Map036.json": "ba82d379756808bc5fdae1f5e77492bbadd59770f65f706e5b557fc990d7ede5",
+    "data/Map037.json": "ba82d379756808bc5fdae1f5e77492bbadd59770f65f706e5b557fc990d7ede5",
+    "data/Map038.json": "ba82d379756808bc5fdae1f5e77492bbadd59770f65f706e5b557fc990d7ede5",
+    "data/Map039.json": "ba82d379756808bc5fdae1f5e77492bbadd59770f65f706e5b557fc990d7ede5",
+    "data/Map040.json": "ad995bce66b754545092bb89fba093b31eb776dcc016c47f9bbc4bc9448f6e17",
+    "data/Map041.json": "dc199d6d72b66f9f1caa06d16839b3f60db108af7b86d1cd66e832e6e67c8274",
+    "data/Map042.json": "055c7f196f9a0fb91c04efff4709e8b97d6452d9285e3b1f98053ef29c0727d8",
+    "data/Map043.json": "5ad1129cec1d13dc24c2c7a37a1f7a5769c15c313837e8d9bab46d6eb67d9f71",
+    "data/Map044.json": "834d175f15178cd4e72c4e18ced49ed49820c35bc207df88a1413e7ec6b66bf0",
+    "data/Map045.json": "39e8ac5f1762e5ce29bc821e09642d1c74fef1fa9790179511361749c4b28883",
+    "data/Map046.json": "ac4150f7252fbb70ca0f910ee31359f77708efd993f642eb63430dee58702926",
+    "data/Map047.json": "d18c102b4ea8a6eac7ca09df5ce7f643357822078c3f78635b1a13cab755c36f",
+    "data/Map048.json": "48cc001a7c1127850fb00e83c99bd95102df9d3f896929ed0785b04a596d2c97",
+    "data/Map049.json": "00e5213f752cc7e7df893c46d33bd360aaf040a7a948bdf9bc84c1aba777fb4c",
+    "data/Map050.json": "76d18ed1a6b531e84f07bc053b75f7ae18d1a7b7feb53aaf9b683a6708b36155",
+    "data/Map051.json": "e91d9e12fd85eed54737034e3d3a649d5638356152b6e80f4454e658bae694aa",
+    "data/Map052.json": "d9d8f4eed72ecd575cfa2a117b43268115f2044550d4e7a86b488c76abb07f0d",
+    "data/Map053.json": "d0fcbcc951f564fe8333f76510e43e18242219e404d34ce1b4bf23de487fb594",
+    "data/Map054.json": "c18e6a253991e299a3593c10f193388b6a8caeab594a11483e3cc18795380f3c",
+    "data/Map055.json": "ad2859119c3f68726ac3c605e26d4607d7f7ac39db5f25bc9f2eca5572121dc9",
+    "data/Map056.json": "2a9fad0e41b95a8c06ec2470f95728776b32e80b650347d803a8e43b5807a603",
+    "data/Map057.json": "ba82d379756808bc5fdae1f5e77492bbadd59770f65f706e5b557fc990d7ede5",
+    "data/Map058.json": "e583a3ebefd4899aad374cb07bdcae8784ad2f387e6afe455bf64599596c9b88",
+    "data/Map059.json": "d0ef54768e3aca71e154c3387399695ffc91f8c28f2f3de4bc0d32947e1ab2a5",
+    "data/Map060.json": "b495fa68ca17caf89ee70e08fb5dc621e570703a3a92e4dc854de6f189ebbc0f",
+    "data/Map061.json": "765c6c029d95015a67275b29be63561edecff05e86b8d2ab6d8c071657e873ac",
+    "data/Map062.json": "e8191188ce7ec748cee2f12282a41a8bd407ebadff382eba3e51a26cf11a2a74",
+    "data/Map063.json": "b1d120ceb38a32938662366beeb066f2f96bca1b47f94f8de41c5dc470adfc9a",
+    "data/Map064.json": "ae6abd3085387bbaa952be9329ed7999e60caedb1ced5e0274d79d33a7441a56",
+    "data/Map065.json": "eb1bd5617f7a6c807144d2bd45f356bf164a3d12564bbddd5d5fe65beeaa1472",
+    "data/Map066.json": "acf1048db0ba39336572ed68d96595aac14810f14d7c286d32d0802dfff096b3",
+    "data/Map067.json": "7a1ca266db068d35ea66567baba8102351f28ee3316df394b2638e3bd64beacd",
+    "data/Map068.json": "52a9f3d7df0fcd82c147db81ef2e661383bf551a349bd1ab83938f5cb76e2906",
+    "data/Map069.json": "fcf9f0a35c42cbd6e4b1e1e4f027e600c91488098b6c3d58c228f69329880027",
+    "data/Map070.json": "bf75968d64e29349a183e5881900e9dbd97fc1301a3877f6f2e1a994b9862e13",
+    "data/Map071.json": "1897371629a3a89a3ed857d5eb3819c7b406b4915e575735ba38d2d996099c0d",
+    "data/Map072.json": "9ce8b99f8a61e2103c44d380a121b83a6033d95f6847598979602d3dfb230a76",
+    "data/Map073.json": "e54331ac88ad5ab5f0f290f67df80fd538a2470738c8532ce9a94aee2dd0faf7",
+    "data/Map074.json": "48df1b8c2657ca6924d8ddb6e72207a02ac4ea1b0de82aa970e6607d9f76a7bd",
+    "data/Map075.json": "32bc859bae3025d64fc76cb97487ce1d1ff5e689f98680983e102bb5e774b8a9",
+    "data/Map076.json": "9b3c5a0ce0bf7557fe1f6f4577504d48de9c223185a86ddfd551ed710918dd7c",
+    "data/Map078.json": "217ec176930d4bcd5c3fbf4a4c01fe89c16ff2fa1cd1ccff40ca9fdba3a62edd",
+    "data/Map080.json": "6846c3957fd340017f673090c273578f85400b6a66d9c10e6dafc909aa8fbc90",
+    "data/Map081.json": "91c2b143e6dffe6f8f4fa3a1e4f863c9697ab97a47ba1c911dfab19833de0bba",
+    "data/Map082.json": "e097d7858bcf686e644800b4257f447e5601e3479732e28bed6a528532c1dabe",
+    "data/Map083.json": "e3d9b35b8fafda73d518b0e62d17231b3b2e2d64836a856e60c344b7db341ab5",
+    "data/Map084.json": "99a8aabbec6096f07d326ff4814c8d7e95b1901a722a44802f924b60a27e0123",
+    "data/Map085.json": "4e3820729c2b32a693e275744db06ce02599c7908bae3139400210440e2725ea",
+    "data/Map086.json": "ef6dc76f3235d1d9fb2f8ecfb6843c41690223ff85f009c13374d94d7ecbf2e5",
+    "data/Map087.json": "07507075573901f834ec1c924aad1f6a10e58c506d36604a4d903cb5873f3f85",
+    "data/Map088.json": "cc86e561824526ee91ff5eb8ecf3d8a0d1b6b2e02562b086a04b4bde34e4498d",
+    "data/Map089.json": "40195c61db7e2ca77e233ffa585bea63ca2428408545507c92ba2d4d30f59030",
+    "data/Map090.json": "5253e4fe6131f15db4c5e182238d0dfc216cd15e0b7e4944aa625be15a9bbfc1",
+    "data/Map091.json": "9f26502dfbd126fd146589cc20b28aa56e6d01c694439bdb6215103804d7fe83",
+    "data/Map092.json": "ff35dad7a4489e769aee8256474113acff97858bbf364eac26d2bc23175a21dc"
+  },
+  "toolHashes": {
+    "scripts/audit-fusion-collisions.mjs": "12b1fd73dfcc5d5c91b5f361a9eb63887954d6e0eeaee2fdc9060044d1dd0576",
+    "scripts/fusion-collisions-runtime.fixture.cjs": "e742cca62c798c139f3de6f1d32b64d1c3f768a8d27cbed2c0b976ac5c940dc9"
+  },
+  "pluginTotals": {
+    "entries": 336,
+    "active": 270,
+    "missingActiveSources": []
+  },
+  "engine": {
+    "tileSize": 48,
+    "startMapId": 46,
+    "startX": 31,
+    "startY": 33,
+    "advanced": {
+      "gameId": 51461916,
+      "screenWidth": 1920,
+      "screenHeight": 1080,
+      "uiAreaWidth": 1920,
+      "uiAreaHeight": 1080,
+      "numberFontFilename": "mplus-2p-bold-sub.woff",
+      "fallbackFonts": "Verdana, sans-serif",
+      "fontSize": 20,
+      "mainFontFilename": "Exo-Medium.ttf",
+      "windowOpacity": 192,
+      "screenScale": 1,
+      "picturesUpperLimit": 100
+    }
+  },
+  "actor1": {
+    "id": 1,
+    "name": "Yato",
+    "characterName": "$YatoBase",
+    "note": "<pSkillPointsVarId:40>\n<xAnima:Yato>\n<cp[6]:100>",
+    "hasExplicitMovementCollider": false,
+    "hasExplicitHitbox": false
+  },
+  "totals": {
+    "maps": 90,
+    "events": 1920,
+    "pages": 2907,
+    "conditionalPages": 1119,
+    "tileImagePages": 310,
+    "throughPages": 395,
+    "normalPriorityPages": 1253,
+    "triggers": {
+      "0": 2171,
+      "1": 270,
+      "2": 1,
+      "3": 85,
+      "4": 380
+    },
+    "categories": {
+      "abs": 277,
+      "cgmz": 57,
+      "yepHitbox": 59,
+      "xAnima": 7,
+      "fusion": 174
+    },
+    "routeCodes": {
+      "0": 3231,
+      "1": 46,
+      "2": 113,
+      "3": 117,
+      "4": 47,
+      "5": 2,
+      "6": 1,
+      "7": 1,
+      "10": 57,
+      "11": 30,
+      "12": 115,
+      "13": 5,
+      "14": 16,
+      "15": 295,
+      "16": 82,
+      "17": 126,
+      "18": 94,
+      "19": 59,
+      "22": 5,
+      "25": 25,
+      "29": 18,
+      "30": 18,
+      "31": 1,
+      "32": 1,
+      "33": 56,
+      "34": 4,
+      "35": 1,
+      "36": 48,
+      "37": 64,
+      "38": 36,
+      "39": 4,
+      "40": 4,
+      "41": 30,
+      "42": 16,
+      "44": 6,
+      "45": 197
+    },
+    "movementReferences": 62
+  },
+  "regions": {
+    "1": 45,
+    "10": 170,
+    "11": 680,
+    "12": 1590,
+    "13": 5176,
+    "200": 185,
+    "230": 90,
+    "231": 204,
+    "232": 191,
+    "240": 12,
+    "241": 12,
+    "242": 12,
+    "243": 12,
+    "248": 497,
+    "249": 68,
+    "250": 894,
+    "251": 1679,
+    "252": 6,
+    "253": 188,
+    "254": 13849,
+    "255": 2342
+  },
+  "enhancer": {
+    "collisions": [
+      {
+        "mapId": 1,
+        "position": {
+          "x": 13,
+          "y": 9
+        },
+        "layerIndex": 0
+      },
+      {
+        "mapId": 1,
+        "position": {
+          "x": 13,
+          "y": 10
+        },
+        "layerIndex": 1
+      }
+    ],
+    "layers": []
+  },
+  "mapDesign": {
+    "usedTilesetCount": 28,
+    "sharedTilesetCount": 16,
+    "tilesetUsage": [
+      {
+        "id": 4,
+        "name": "Dungeon",
+        "mapIds": [
+          12,
+          19,
+          20,
+          23,
+          24,
+          27,
+          29,
+          30,
+          40,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          58,
+          68,
+          87,
+          90
+        ]
+      },
+      {
+        "id": 1,
+        "name": "Overworld",
+        "mapIds": [
+          1,
+          4,
+          5,
+          14,
+          15,
+          16,
+          17,
+          21,
+          36,
+          37,
+          38,
+          39,
+          54,
+          57,
+          66,
+          78,
+          80
+        ]
+      },
+      {
+        "id": 13,
+        "name": "TestArea",
+        "mapIds": [
+          2,
+          3,
+          22,
+          25,
+          31,
+          34,
+          35
+        ]
+      },
+      {
+        "id": 6,
+        "name": "Dungeon Modificato",
+        "mapIds": [
+          10,
+          11,
+          62,
+          63,
+          64
+        ]
+      },
+      {
+        "id": 51,
+        "name": "(NEW) Laboratorio del Mausoleo",
+        "mapIds": [
+          7,
+          74,
+          75,
+          76
+        ]
+      },
+      {
+        "id": 17,
+        "name": "Rodyak",
+        "mapIds": [
+          13,
+          18,
+          33
+        ]
+      },
+      {
+        "id": 39,
+        "name": "Vulcano 2",
+        "mapIds": [
+          82,
+          83,
+          84
+        ]
+      },
+      {
+        "id": 44,
+        "name": "Cittadella Sotterranea",
+        "mapIds": [
+          65,
+          91,
+          92
+        ]
+      },
+      {
+        "id": 49,
+        "name": "Zona di contenimento",
+        "mapIds": [
+          67,
+          71,
+          73
+        ]
+      },
+      {
+        "id": 7,
+        "name": "SF Inside",
+        "mapIds": [
+          8,
+          45
+        ]
+      },
+      {
+        "id": 23,
+        "name": "Zona Forestale",
+        "mapIds": [
+          26,
+          60
+        ]
+      },
+      {
+        "id": 26,
+        "name": "Zona Forestale 2",
+        "mapIds": [
+          69,
+          70
+        ]
+      },
+      {
+        "id": 35,
+        "name": "Dungeon 3",
+        "mapIds": [
+          72,
+          88
+        ]
+      },
+      {
+        "id": 37,
+        "name": "Interno 2",
+        "mapIds": [
+          44,
+          55
+        ]
+      },
+      {
+        "id": 53,
+        "name": "Rovine del castello",
+        "mapIds": [
+          41,
+          42
+        ]
+      },
+      {
+        "id": 54,
+        "name": "cava",
+        "mapIds": [
+          43,
+          46
+        ]
+      },
+      {
+        "id": 2,
+        "name": "Outside",
+        "mapIds": [
+          47
+        ]
+      },
+      {
+        "id": 3,
+        "name": "Inside",
+        "mapIds": [
+          59
+        ]
+      },
+      {
+        "id": 29,
+        "name": "Capitale Arlebast",
+        "mapIds": [
+          86
+        ]
+      },
+      {
+        "id": 34,
+        "name": "Regno di Skoten",
+        "mapIds": [
+          85
+        ]
+      },
+      {
+        "id": 36,
+        "name": "Covo del Dannato",
+        "mapIds": [
+          89
+        ]
+      },
+      {
+        "id": 40,
+        "name": "Vulcano 3",
+        "mapIds": [
+          81
+        ]
+      },
+      {
+        "id": 42,
+        "name": "Laboratorio del Mausoleo (3P)",
+        "mapIds": [
+          9
+        ]
+      },
+      {
+        "id": 43,
+        "name": "Albero Abilità",
+        "mapIds": [
+          28
+        ]
+      },
+      {
+        "id": 45,
+        "name": "SF Inside (Laboratorio)",
+        "mapIds": [
+          6
+        ]
+      },
+      {
+        "id": 46,
+        "name": "Mondo Psichico",
+        "mapIds": [
+          56
+        ]
+      },
+      {
+        "id": 47,
+        "name": "Old Skoten",
+        "mapIds": [
+          61
+        ]
+      },
+      {
+        "id": 52,
+        "name": "Deportazione",
+        "mapIds": [
+          32
+        ]
+      }
+    ],
+    "nativeTilesetChangeCommands": [],
+    "largestMaps": [
+      {
+        "id": 91,
+        "width": 159,
+        "height": 200,
+        "cells": 31800
+      },
+      {
+        "id": 85,
+        "width": 168,
+        "height": 180,
+        "cells": 30240
+      },
+      {
+        "id": 86,
+        "width": 160,
+        "height": 180,
+        "cells": 28800
+      },
+      {
+        "id": 82,
+        "width": 100,
+        "height": 200,
+        "cells": 20000
+      },
+      {
+        "id": 80,
+        "width": 160,
+        "height": 120,
+        "cells": 19200
+      }
+    ],
+    "collisionLab": {
+      "id": 22,
+      "name": "DevArea Collision",
+      "file": "data/Map022.json",
+      "sha256": "298023c747a73f02ac9e5e3d3102ce9f03269308e16b280c2d4dd85855078cd9",
+      "width": 25,
+      "height": 25,
+      "tilesetId": 13,
+      "scrollType": 0,
+      "events": 0,
+      "pages": 0,
+      "tileImagePages": 0,
+      "categories": {},
+      "regions": {},
+      "passageWithoutEventTiles": {
+        "gfmBlocked": 186,
+        "directionalCells": 71,
+        "downOnlyMissedByGfm": 0
+      }
+    }
+  },
+  "passageWithoutEventTiles": {
+    "gfmBlocked": 251318,
+    "directionalCells": 27941,
+    "downOnlyMissedByGfm": 2
+  },
+  "loopMaps": [
+    {
+      "id": 56,
+      "name": "Mondo Psichico",
+      "scrollType": 1
+    }
+  ],
+  "yepEventCount": 37,
+  "plugins": [
+    {
+      "index": 31,
+      "name": "PKD_AnimaX_MZ",
+      "active": true,
+      "sha256": "75c6c8c563e6412033bfd37a1fe135f5ff172f02ca2b809cb186f18f90a82e9d"
+    },
+    {
+      "index": 32,
+      "name": "zenkaiDevPlugins/ZDP_AnimaX_PageChangeCompat",
+      "active": true,
+      "sha256": "d6cc2c9c840d0d0def15b5884fa0a6ca50a1d87189d43353eaa13a2fe3b250ff"
+    },
+    {
+      "index": 33,
+      "name": "zenkaiDevPlugins/ZDP_AnimaX_SpritesheetCompat",
+      "active": true,
+      "sha256": "e616dcc883fc7af4a68a486646b2d9ac3f2da4a189d38af64e7a967aabb5117c"
+    },
+    {
+      "index": 39,
+      "name": "YEP_EventHitboxResize",
+      "active": true,
+      "sha256": "96a6b51af1241c4fe367826c9377c58c30ad246c04a0d835c4d25529bd50fbed"
+    },
+    {
+      "index": 40,
+      "name": "GALV_DiagonalMovementMZ",
+      "active": true,
+      "sha256": "4293df9bbeae7e957d4ee8f48abcc3a0ab1debdb0e9089cf9874183e07fe9f05"
+    },
+    {
+      "index": 47,
+      "name": "PKD_MapEnhancer",
+      "active": true,
+      "sha256": "a47044881fc6bd312f85819d910117013f962d677ae198107224d95885299249"
+    },
+    {
+      "index": 48,
+      "name": "zenkaiDevPlugins/ZDP_MapEnhancerCompat",
+      "active": true,
+      "sha256": "e301808c94b075d667e632cd711d4ea32837b43c0400b0ddab7723b1e063f7df"
+    },
+    {
+      "index": 95,
+      "name": "Alpha_ABSZ",
+      "active": true,
+      "sha256": "a18d27717bcd7beeaf6aeea103b30dee0b4c1037e86f8bdeb7d714753e5453e3"
+    },
+    {
+      "index": 96,
+      "name": "Alpha_ABSZ_Ext_GridFreeMovement",
+      "active": true,
+      "sha256": "4888a1f8ba3d3ad2cc75849756b6e2e0dc2d9a075cc2e0bc2ba079bb711978e5"
+    },
+    {
+      "index": 97,
+      "name": "zenkaiDevPlugins/ZDP_YEPHitbox_GridFreeCompat",
+      "active": true,
+      "sha256": "af0821eea3ebb1d88f65ce3fd0803a37d8f4aeefcea7249dd96024472cf1b4ac"
+    },
+    {
+      "index": 98,
+      "name": "zenkaiDevPlugins/ZDP_MovePos_GridFreeCompat",
+      "active": true,
+      "sha256": "7604e7d6e2a519a1687fdc8d8a88ff940d10d04173f211b266fb292cf1913716"
+    },
+    {
+      "index": 99,
+      "name": "zenkaiDevPlugins/ZDP_CGMZHookshot_GridFreeCompat",
+      "active": true,
+      "sha256": "fb64628484bc4f185235df6ebddff9f4a907bdc6e75781feed9654654b9158fc"
+    },
+    {
+      "index": 100,
+      "name": "zenkaiDevPlugins/ZDP_CGMZInteract_GridFreeCompat",
+      "active": true,
+      "sha256": "baf3f2e9a140084cb9bd2200248fd11ad438e2ae5b6e31ea37520fb0e65386b7"
+    },
+    {
+      "index": 103,
+      "name": "zenkaiDevPlugins/ZDP_FusionCombat",
+      "active": true,
+      "sha256": "c1ee921c1e4a871670fc3859d6e81bc47df4db19aa84d064b310e607bf032cd8"
+    },
+    {
+      "index": 104,
+      "name": "zenkaiDevPlugins/ZDP_FusionCombat_AlphaABS",
+      "active": true,
+      "sha256": "6a55d717659fc9aac58020f85f7f16a2ce3677147ca8a03fb489dad7d8e24ca0"
+    },
+    {
+      "index": 105,
+      "name": "zenkaiDevPlugins/ZDP_FusionPuzzle",
+      "active": true,
+      "sha256": "309bec2e5c5fc84a58cb8b907d36023481bc6d19af54644f6689917bb3b42905"
+    },
+    {
+      "index": 106,
+      "name": "zenkaiDevPlugins/ZDP_FusionPuzzle_SwitchCircuit",
+      "active": true,
+      "sha256": "5970ca5c21f7ddca26f7cfa816c72a9a70f1b89540804e7aa928140f27067e88"
+    },
+    {
+      "index": 107,
+      "name": "zenkaiDevPlugins/ZDP_FusionPuzzle_Movement",
+      "active": true,
+      "sha256": "ab9bcfd44e04fc872637115c3847331563a3934c971d0c9e13aff8cc56b561a5"
+    },
+    {
+      "index": 108,
+      "name": "zenkaiDevPlugins/ZDP_FusionPuzzle_HexellaWeight",
+      "active": true,
+      "sha256": "838fd5565cb7afd25dbb43cf9cb991f7e5868bcd91cd8a977c8350f3bd113efb"
+    },
+    {
+      "index": 109,
+      "name": "zenkaiDevPlugins/ZDP_FusionEncounter",
+      "active": true,
+      "sha256": "fa0e4d61bc689f4abb01add32c5f9f83cd1974e80930623d296d251f95eeef6b"
+    },
+    {
+      "index": 110,
+      "name": "zenkaiDevPlugins/ZDP_FusionEncounter_Presentation",
+      "active": true,
+      "sha256": "fa4031712089ebf0522aacdd1f9c3a1eac51bd85b83f1538a23d76cb6df6013b"
+    },
+    {
+      "index": 111,
+      "name": "zenkaiDevPlugins/ZDP_FusionEncounter_AlphaABS",
+      "active": true,
+      "sha256": "1b9e0355866c456ce53b97e55d2dc6600dd0efc3f37b8006b5c4f2bc905c592a"
+    },
+    {
+      "index": 112,
+      "name": "zenkaiDevPlugins/ZDP_FusionEncounter_Movement",
+      "active": true,
+      "sha256": "8c9908ab6ca3633e3f634d226de7a868809ff4135927ad91fb200f0b3a05d73a"
+    },
+    {
+      "index": 114,
+      "name": "zenkaiDevPlugins/ZDP_FusionArena",
+      "active": true,
+      "sha256": "c7eaba29f50ab6a826f38f2fb694c82cb59b6afdd18e72188e9f5b01a466e891"
+    },
+    {
+      "index": 118,
+      "name": "zenkaiDevPlugins/ZDP_ZiapArenaPlaytest",
+      "active": true,
+      "sha256": "da4da75345d107d6f53c487a018130e77e2cb257bb2c94bc746e78582f72cf42"
+    },
+    {
+      "index": 192,
+      "name": "zenkaiDevPlugins/FHD_Jetboard",
+      "active": true,
+      "sha256": "ce3e6f56fd5c540e4c118c93dceb598699fe9a3193c21f4f396e2a34a48dc706"
+    },
+    {
+      "index": 247,
+      "name": "OcRam_Core",
+      "active": false,
+      "sha256": "77a290af7f8b8bd6944a9db642c8f8ad908ff98a2cf91a43658199d2aca826cb"
+    },
+    {
+      "index": 248,
+      "name": "OcRam_Movement",
+      "active": false,
+      "sha256": "2744f414cfd18fcab95a38f528e10776534c5e646fbec0bc5de17a17e208017f"
+    },
+    {
+      "index": 263,
+      "name": "Alpha_ABSZ",
+      "active": false,
+      "sha256": "a18d27717bcd7beeaf6aeea103b30dee0b4c1037e86f8bdeb7d714753e5453e3"
+    },
+    {
+      "index": 273,
+      "name": "Alpha_ABSZ",
+      "active": false,
+      "sha256": "a18d27717bcd7beeaf6aeea103b30dee0b4c1037e86f8bdeb7d714753e5453e3"
+    },
+    {
+      "index": 287,
+      "name": "Alpha_ABSZ",
+      "active": false,
+      "sha256": "a18d27717bcd7beeaf6aeea103b30dee0b4c1037e86f8bdeb7d714753e5453e3"
+    },
+    {
+      "index": 322,
+      "name": "zenkaiDevPlugins/FHD_DodgeStat",
+      "active": true,
+      "sha256": "43148e455941f06cde3eb4df5e230569f4398b6cf66287dcafd5ed353cfd54b0"
+    },
+    {
+      "index": 323,
+      "name": "zenkaiDevPlugins/FHD_MovementSpeed",
+      "active": true,
+      "sha256": "d32e6d8f9e640097a8c31d84fdf0bb53d9360089b0e9f63ada27661462828dd1"
+    }
+  ],
+  "nativeMethodOverrides": [
+    {
+      "plugin": "YEP_EventHitboxResize",
+      "line": 88,
+      "method": "canPass"
+    },
+    {
+      "plugin": "YEP_EventHitboxResize",
+      "line": 96,
+      "method": "canPassDiagonally"
+    },
+    {
+      "plugin": "GALV_DiagonalMovementMZ",
+      "line": 168,
+      "method": "canPassDiagonally"
+    },
+    {
+      "plugin": "GALV_DiagonalMovementMZ",
+      "line": 179,
+      "method": "canPassDiagonally"
+    },
+    {
+      "plugin": "PKD_MapEnhancer",
+      "line": 11437,
+      "method": "isPassable"
+    },
+    {
+      "plugin": "CGMZ_DungeonTools",
+      "line": 2175,
+      "method": "canPass"
+    },
+    {
+      "plugin": "CGMZ_DungeonTools",
+      "line": 2444,
+      "method": "isMapPassable"
+    },
+    {
+      "plugin": "CGMZ_DungeonTools",
+      "line": 2497,
+      "method": "isMapPassable"
+    },
+    {
+      "plugin": "CGMZ_DungeonTools",
+      "line": 2566,
+      "method": "isMapPassable"
+    },
+    {
+      "plugin": "CGMZ_DungeonTools",
+      "line": 2690,
+      "method": "isMapPassable"
+    },
+    {
+      "plugin": "Alpha_ABSZ",
+      "line": 52473,
+      "method": "isCollidedWithEvents"
+    },
+    {
+      "plugin": "zenkaiDevPlugins/ZDP_CGMZHookshot_GridFreeCompat",
+      "line": 110,
+      "method": "isMapPassable"
+    },
+    {
+      "plugin": "zenkaiDevPlugins/ZDP_CGMZHookshot_GridFreeCompat",
+      "line": 126,
+      "method": "isMapPassable"
+    }
+  ],
+  "runtime": {
+    "generatedAt": "2026-12-11T18:12:40.462Z",
+    "scope": "Native NW.js; account services and disk saves suppressed by the existing QA launcher; no map interpreters pumped by this fixture.",
+    "exceptions": [],
+    "results": [
+      {
+        "name": "Yato current runtime",
+        "actorId": 1,
+        "note": "<pSkillPointsVarId:40>\n<xAnima:Yato>\n<cp[6]:100>",
+        "animXId": "Yato",
+        "tileWidth": 48,
+        "tileHeight": 48,
+        "shiftY": 6,
+        "spriteFrame": {
+          "width": 50,
+          "height": 60,
+          "anchorX": 0.5,
+          "anchorY": 1
+        },
+        "position": {
+          "x": 8,
+          "y": 6,
+          "realX": 8,
+          "realY": 6
+        },
+        "through": false,
+        "normalPriority": true,
+        "movement": {
+          "type": "c",
+          "flag": "char",
+          "normalizedConfig": {
+            "flag": "char",
+            "type": "c",
+            "width": 1,
+            "height": 1,
+            "radius": 0.20833333333333334,
+            "dx": 0,
+            "dy": 12,
+            "onlyForBox": "",
+            "onlyForCircle": ""
+          },
+          "dxTiles": 0,
+          "dyTiles": 0.25,
+          "position": {
+            "x": 8,
+            "y": 5.75
+          }
+        },
+        "hurtboxes": [
+          {
+            "type": "b",
+            "flag": "hitbox",
+            "normalizedConfig": {
+              "flag": "hitbox",
+              "type": "b",
+              "width": 0.75,
+              "height": 0.875,
+              "radius": 0.3333333333333333,
+              "dx": 0,
+              "dy": -4,
+              "onlyForBox": "",
+              "onlyForCircle": ""
+            },
+            "dxTiles": 0,
+            "dyTiles": -0.08333333333333333,
+            "position": {
+              "x": 7.625,
+              "y": 5.041666666666667
+            }
+          }
+        ],
+        "interaction": null
+      },
+      {
+        "name": "MapEnhancer versus Grid Free terrain",
+        "mapId": 1,
+        "cells": [
+          {
+            "mapId": 1,
+            "position": {
+              "x": 13,
+              "y": 9
+            },
+            "layerIndex": 0,
+            "visible": true,
+            "nativeBits": [
+              true,
+              true,
+              true,
+              true
+            ],
+            "nativeDirections": [
+              false,
+              false,
+              false,
+              false
+            ],
+            "gfmTileObstacleAtCellCenter": false
+          },
+          {
+            "mapId": 1,
+            "position": {
+              "x": 13,
+              "y": 10
+            },
+            "layerIndex": 1,
+            "visible": true,
+            "nativeBits": [
+              true,
+              true,
+              true,
+              true
+            ],
+            "nativeDirections": [
+              false,
+              false,
+              false,
+              false
+            ],
+            "gfmTileObstacleAtCellCenter": false
+          }
+        ]
+      },
+      {
+        "name": "Down-only passage discrepancy",
+        "mapId": 59,
+        "cells": [
+          {
+            "x": 8,
+            "y": 15,
+            "nativeBits": [
+              false,
+              true,
+              true,
+              true
+            ],
+            "gfmTileObstacleAtCellCenter": false
+          },
+          {
+            "x": 32,
+            "y": 15,
+            "nativeBits": [
+              false,
+              true,
+              true,
+              true
+            ],
+            "gfmTileObstacleAtCellCenter": false
+          }
+        ]
+      },
+      {
+        "name": "YEP collider recreation order",
+        "mapId": 30,
+        "eventId": 4,
+        "note": "<Hitbox Right: 15>",
+        "beforeReset": {
+          "position": {
+            "x": 47,
+            "y": 9,
+            "realX": 47,
+            "realY": 9
+          },
+          "through": false,
+          "normalPriority": false,
+          "movement": null,
+          "hurtboxes": [],
+          "interaction": {
+            "type": "b",
+            "flag": "interaction",
+            "normalizedConfig": {
+              "flag": "interaction",
+              "type": "b",
+              "width": 16,
+              "height": 1,
+              "radius": 0.25,
+              "dx": 360,
+              "dy": 0
+            },
+            "dxTiles": 7.5,
+            "dyTiles": 0,
+            "position": {
+              "x": 46.5,
+              "y": 8
+            }
+          }
+        },
+        "afterReset": {
+          "position": {
+            "x": 47,
+            "y": 9,
+            "realX": 47,
+            "realY": 9
+          },
+          "through": false,
+          "normalPriority": false,
+          "movement": null,
+          "hurtboxes": [],
+          "interaction": {
+            "type": "c",
+            "flag": "interaction",
+            "normalizedConfig": {
+              "flag": "interaction",
+              "type": "c",
+              "width": 1,
+              "height": 1,
+              "radius": 0.625,
+              "dx": 0,
+              "dy": 8,
+              "onlyForBox": "",
+              "onlyForCircle": ""
+            },
+            "dxTiles": 0,
+            "dyTiles": 0.16666666666666666,
+            "position": {
+              "x": 47,
+              "y": 8.666666666666666
+            }
+          }
+        },
+        "afterBridgeRefresh": {
+          "position": {
+            "x": 47,
+            "y": 9,
+            "realX": 47,
+            "realY": 9
+          },
+          "through": false,
+          "normalPriority": false,
+          "movement": null,
+          "hurtboxes": [],
+          "interaction": {
+            "type": "b",
+            "flag": "interaction",
+            "normalizedConfig": {
+              "flag": "interaction",
+              "type": "b",
+              "width": 16,
+              "height": 1,
+              "radius": 0.25,
+              "dx": 360,
+              "dy": 0
+            },
+            "dxTiles": 7.5,
+            "dyTiles": 0,
+            "position": {
+              "x": 46.5,
+              "y": 8
+            }
+          }
+        }
+      },
+      {
+        "name": "Fusion enemy source prefabs",
+        "mapId": 21,
+        "prefabs": [
+          {
+            "eventId": 2,
+            "name": "Vermiglio",
+            "isABS": true,
+            "pageIndex": 0,
+            "position": {
+              "x": 1,
+              "y": 0,
+              "realX": 1,
+              "realY": 0
+            },
+            "through": false,
+            "normalPriority": true,
+            "movement": null,
+            "hurtboxes": [
+              {
+                "type": "b",
+                "flag": "hitbox",
+                "normalizedConfig": {
+                  "flag": "hitbox",
+                  "type": "b",
+                  "width": 0.75,
+                  "height": 0.875,
+                  "radius": 0.3333333333333333,
+                  "dx": 0,
+                  "dy": -4,
+                  "onlyForBox": "",
+                  "onlyForCircle": ""
+                },
+                "dxTiles": 0,
+                "dyTiles": -0.08333333333333333,
+                "position": {
+                  "x": 0.625,
+                  "y": -0.9583333333333334
+                }
+              }
+            ],
+            "interaction": null
+          },
+          {
+            "eventId": 3,
+            "name": "Vermiglio Destabilizzato",
+            "isABS": true,
+            "pageIndex": 0,
+            "position": {
+              "x": 2,
+              "y": 0,
+              "realX": 2,
+              "realY": 0
+            },
+            "through": false,
+            "normalPriority": true,
+            "movement": null,
+            "hurtboxes": [
+              {
+                "type": "b",
+                "flag": "hitbox",
+                "normalizedConfig": {
+                  "flag": "hitbox",
+                  "type": "b",
+                  "width": 0.75,
+                  "height": 0.875,
+                  "radius": 0.3333333333333333,
+                  "dx": 0,
+                  "dy": -4,
+                  "onlyForBox": "",
+                  "onlyForCircle": ""
+                },
+                "dxTiles": 0,
+                "dyTiles": -0.08333333333333333,
+                "position": {
+                  "x": 1.625,
+                  "y": -0.9583333333333334
+                }
+              }
+            ],
+            "interaction": null
+          },
+          {
+            "eventId": 4,
+            "name": "Schiavo Penumbra",
+            "isABS": true,
+            "pageIndex": 0,
+            "position": {
+              "x": 3,
+              "y": 0,
+              "realX": 3,
+              "realY": 0
+            },
+            "through": false,
+            "normalPriority": true,
+            "movement": null,
+            "hurtboxes": [
+              {
+                "type": "b",
+                "flag": "hitbox",
+                "normalizedConfig": {
+                  "flag": "hitbox",
+                  "type": "b",
+                  "width": 0.75,
+                  "height": 0.875,
+                  "radius": 0.3333333333333333,
+                  "dx": 0,
+                  "dy": -4,
+                  "onlyForBox": "",
+                  "onlyForCircle": ""
+                },
+                "dxTiles": 0,
+                "dyTiles": -0.08333333333333333,
+                "position": {
+                  "x": 2.625,
+                  "y": -0.9583333333333334
+                }
+              }
+            ],
+            "interaction": null
+          },
+          {
+            "eventId": 12,
+            "name": "Spirito di Hexella",
+            "isABS": true,
+            "pageIndex": 0,
+            "position": {
+              "x": 0,
+              "y": 4,
+              "realX": 0,
+              "realY": 4
+            },
+            "through": false,
+            "normalPriority": true,
+            "movement": null,
+            "hurtboxes": [
+              {
+                "type": "b",
+                "flag": "hitbox",
+                "normalizedConfig": {
+                  "flag": "hitbox",
+                  "type": "b",
+                  "width": 0.75,
+                  "height": 0.875,
+                  "radius": 0.3333333333333333,
+                  "dx": 0,
+                  "dy": -4,
+                  "onlyForBox": "",
+                  "onlyForCircle": ""
+                },
+                "dxTiles": 0,
+                "dyTiles": -0.08333333333333333,
+                "position": {
+                  "x": -0.375,
+                  "y": 3.0416666666666665
+                }
+              }
+            ],
+            "interaction": null
+          },
+          {
+            "eventId": 19,
+            "name": "Fusion Prefab - Khari",
+            "isABS": true,
+            "pageIndex": 0,
+            "position": {
+              "x": 4,
+              "y": 5,
+              "realX": 4,
+              "realY": 5
+            },
+            "through": false,
+            "normalPriority": true,
+            "movement": null,
+            "hurtboxes": [
+              {
+                "type": "b",
+                "flag": "hitbox",
+                "normalizedConfig": {
+                  "flag": "hitbox",
+                  "type": "b",
+                  "width": 0.75,
+                  "height": 0.875,
+                  "radius": 0.3333333333333333,
+                  "dx": 0,
+                  "dy": -4,
+                  "onlyForBox": "",
+                  "onlyForCircle": ""
+                },
+                "dxTiles": 0,
+                "dyTiles": -0.08333333333333333,
+                "position": {
+                  "x": 3.625,
+                  "y": 4.041666666666667
+                }
+              }
+            ],
+            "interaction": null
+          },
+          {
+            "eventId": 20,
+            "name": "Fusion Prefab - Regina della Covata",
+            "isABS": true,
+            "pageIndex": 0,
+            "position": {
+              "x": 5,
+              "y": 5,
+              "realX": 5,
+              "realY": 5
+            },
+            "through": false,
+            "normalPriority": true,
+            "movement": null,
+            "hurtboxes": [
+              {
+                "type": "b",
+                "flag": "hitbox",
+                "normalizedConfig": {
+                  "flag": "hitbox",
+                  "type": "b",
+                  "width": 0.75,
+                  "height": 0.875,
+                  "radius": 0.3333333333333333,
+                  "dx": 0,
+                  "dy": -4,
+                  "onlyForBox": "",
+                  "onlyForCircle": ""
+                },
+                "dxTiles": 0,
+                "dyTiles": -0.08333333333333333,
+                "position": {
+                  "x": 4.625,
+                  "y": 4.041666666666667
+                }
+              }
+            ],
+            "interaction": null
+          },
+          {
+            "eventId": 21,
+            "name": "Fusion Prefab - Scudo della Covata",
+            "isABS": true,
+            "pageIndex": 0,
+            "position": {
+              "x": 6,
+              "y": 5,
+              "realX": 6,
+              "realY": 5
+            },
+            "through": false,
+            "normalPriority": false,
+            "movement": null,
+            "hurtboxes": [],
+            "interaction": null
+          },
+          {
+            "eventId": 22,
+            "name": "Fusion Prefab - Capo dell'Organizzazione",
+            "isABS": true,
+            "pageIndex": 0,
+            "position": {
+              "x": 7,
+              "y": 5,
+              "realX": 7,
+              "realY": 5
+            },
+            "through": false,
+            "normalPriority": true,
+            "movement": null,
+            "hurtboxes": [
+              {
+                "type": "b",
+                "flag": "hitbox",
+                "normalizedConfig": {
+                  "flag": "hitbox",
+                  "type": "b",
+                  "width": 0.75,
+                  "height": 0.875,
+                  "radius": 0.3333333333333333,
+                  "dx": 0,
+                  "dy": -4,
+                  "onlyForBox": "",
+                  "onlyForCircle": ""
+                },
+                "dxTiles": 0,
+                "dyTiles": -0.08333333333333333,
+                "position": {
+                  "x": 6.625,
+                  "y": 4.041666666666667
+                }
+              }
+            ],
+            "interaction": null
+          }
+        ]
+      },
+      {
+        "name": "Active tileset and terrain-grid invalidation",
+        "mapId": 22,
+        "states": [
+          {
+            "authoredTilesetId": 13,
+            "activeTilesetId": 13,
+            "terrainColliders": 237,
+            "gridWidth": 100,
+            "gridHeight": 100,
+            "blockedGridCells": 1488
+          },
+          {
+            "authoredTilesetId": 13,
+            "activeTilesetId": 4,
+            "terrainColliders": 231,
+            "gridWidth": 100,
+            "gridHeight": 100,
+            "blockedGridCells": 1440
+          },
+          {
+            "authoredTilesetId": 13,
+            "activeTilesetId": 13,
+            "terrainColliders": 237,
+            "gridWidth": 100,
+            "gridHeight": 100,
+            "blockedGridCells": 1488
+          }
+        ]
+      },
+      {
+        "name": "Synthetic straight corridor clearance with production SAT",
+        "scope": "Centered body only: excludes path grid, input, endpoints, sprites and camera.",
+        "samples": [
+          {
+            "radiusPixels": 10,
+            "gapPixels": 18,
+            "centeredBodyClear": false
+          },
+          {
+            "radiusPixels": 10,
+            "gapPixels": 20,
+            "centeredBodyClear": false
+          },
+          {
+            "radiusPixels": 10,
+            "gapPixels": 22,
+            "centeredBodyClear": true
+          },
+          {
+            "radiusPixels": 10,
+            "gapPixels": 24,
+            "centeredBodyClear": true
+          },
+          {
+            "radiusPixels": 10,
+            "gapPixels": 26,
+            "centeredBodyClear": true
+          },
+          {
+            "radiusPixels": 10,
+            "gapPixels": 28,
+            "centeredBodyClear": true
+          },
+          {
+            "radiusPixels": 12,
+            "gapPixels": 18,
+            "centeredBodyClear": false
+          },
+          {
+            "radiusPixels": 12,
+            "gapPixels": 20,
+            "centeredBodyClear": false
+          },
+          {
+            "radiusPixels": 12,
+            "gapPixels": 22,
+            "centeredBodyClear": false
+          },
+          {
+            "radiusPixels": 12,
+            "gapPixels": 24,
+            "centeredBodyClear": false
+          },
+          {
+            "radiusPixels": 12,
+            "gapPixels": 26,
+            "centeredBodyClear": true
+          },
+          {
+            "radiusPixels": 12,
+            "gapPixels": 28,
+            "centeredBodyClear": true
+          }
+        ]
+      },
+      {
+        "name": "Projectile terrain, per-skill event filtering and native obstacle-query gate",
+        "scope": "Production managers/methods; synthetic event policies and instrumented query gate, without launching or damaging a projectile target.",
+        "world": {
+          "mapId": 22,
+          "movementTerrainColliders": 237,
+          "projectileTerrainColliders": 0
+        },
+        "eventRules": [
+          {
+            "mode": "default",
+            "skillId": 101,
+            "blocks": true
+          },
+          {
+            "mode": "default",
+            "skillId": 102,
+            "blocks": true
+          },
+          {
+            "mode": "passAll",
+            "skillId": 101,
+            "blocks": false
+          },
+          {
+            "mode": "passAll",
+            "skillId": 102,
+            "blocks": false
+          },
+          {
+            "mode": "blockOnly101",
+            "skillId": 101,
+            "blocks": true
+          },
+          {
+            "mode": "blockOnly101",
+            "skillId": 102,
+            "blocks": false
+          },
+          {
+            "mode": "passOnly101",
+            "skillId": 101,
+            "blocks": false
+          },
+          {
+            "mode": "passOnly101",
+            "skillId": 102,
+            "blocks": true
+          }
+        ],
+        "obstacleQueryGate": [
+          {
+            "hasForbiddenData": false,
+            "pierceBudget": 100,
+            "managerCalls": 0,
+            "impacts": 0
+          },
+          {
+            "hasForbiddenData": true,
+            "pierceBudget": 100,
+            "managerCalls": 1,
+            "impacts": 1
+          }
+        ],
+        "blockingEventPierce": [
+          {
+            "pierceBudget": 0,
+            "remainingBudget": -1,
+            "disposed": true,
+            "executions": 1
+          },
+          {
+            "pierceBudget": 1,
+            "remainingBudget": 0,
+            "disposed": true,
+            "executions": 1
+          },
+          {
+            "pierceBudget": 2,
+            "remainingBudget": 1,
+            "disposed": false,
+            "executions": 1
+          }
+        ]
+      }
+    ]
+  }
+}
