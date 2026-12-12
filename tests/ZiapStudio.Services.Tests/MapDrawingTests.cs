@@ -27,6 +27,14 @@ public sealed class MapDrawingTests
     private static async Task<MapDrawingWorkspaceDocument> Open(MapDrawingWorkspaceService service,ZiapProject p)=>
         await service.LoadAsync(p,Assert.Single(await new MapDrawingIntegrationProvider(new()).GetDocumentsAsync(p)));
     [Fact]
+    public async Task EmptyDraftCannotReportACompletedPublication()
+    {
+        using var w=new TestWorkspace();var(service,p)=Setup(w);var doc=await Open(service,p);var session=await service.LoadDraftAsync(doc);await service.LoadMapAsync(doc,session,1);
+        var result=await service.PublishAsync(doc,session,[]);
+        Assert.Equal(DocumentSaveStatus.ValidationFailed,result.Status);Assert.Contains("Non ci sono mappe",result.Message);
+        Assert.False(File.Exists(Path.Combine(w.RootPath,FusionMapRuntimeService.DataPath)));
+    }
+    [Fact]
     public async Task WorkspaceAppearsUnderMapsAndOpeningWritesNothing()
     {
         using var w=new TestWorkspace();var(service,p)=Setup(w);var before=Directory.GetFiles(w.RootPath,"*",SearchOption.AllDirectories);

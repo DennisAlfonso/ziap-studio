@@ -78,6 +78,7 @@ public sealed class MapDrawingWorkspaceService(FileSystemService files,AtomicJso
     }
     public async Task<DocumentSaveResult> PublishAsync(MapDrawingWorkspaceDocument w,MapDrawingSession session,byte[] plugin)
     {
+        if(session.Working["maps"]!.AsObject().Count==0)return new(){Status=DocumentSaveStatus.ValidationFailed,Message="Non ci sono mappe disegnate da applicare nel gioco."};
         if(session.IsDirty)return new(){Status=DocumentSaveStatus.ValidationFailed,Message="Salva la bozza prima di applicarla nel gioco."};
         if(session.Saving)return new(){Status=DocumentSaveStatus.Failed,Message="Pubblicazione già in corso."};
         session.Saving=true;

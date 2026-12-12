@@ -60,10 +60,18 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
     }
     public Task<DocumentSaveResult?> SaveFromUiAsync()=>SaveHandler is not null?SaveHandler():SaveFallback();
     private async Task<DocumentSaveResult?> SaveFallback()=>await SaveAsync();
-    public async Task<DocumentSaveResult?> PublishAsync()
+    public async Task<DocumentSaveResult> PublishAsync()
     {
-        if(_session is null)return null;
-        var saved=await SaveFromUiAsync();if(saved?.Status is not (DocumentSaveStatus.Saved or DocumentSaveStatus.NoChanges))return saved;
+        if(_session is null)return new(){Status=DocumentSaveStatus.ValidationFailed,Message="Apri una mappa disegnata prima di applicarla nel gioco."};
+        // The global save handler returns null for an already-saved document.
+        // Publication must proceed independently of that no-op; null on a dirty
+        // document instead means the save was declined or another operation is busy.
+        if(IsDirty)
+        {
+            var saved=await SaveFromUiAsync();
+            if(saved is null)return new(){Status=DocumentSaveStatus.Failed,Message="Pubblicazione non eseguita: la bozza non è stata salvata. Attendi la fine delle altre operazioni e riprova."};
+            if(saved.Status is not (DocumentSaveStatus.Saved or DocumentSaveStatus.NoChanges))return saved;
+        }
         var plugin=await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory,"Assets/MapRuntime/ZDP_FusionMaps.js"));
         var pending=service.PublishAsync(document,_session,plugin);Changed();try{return await pending;}finally{Changed();}
     }

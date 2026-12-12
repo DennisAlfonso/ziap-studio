@@ -76,7 +76,7 @@ public sealed class MapDrawingDocumentView : UserControl
                 case "undo":if(!_model.Undo())Post(new{type="editing",state=_model.EditingState()});break;
                 case "redo":if(!_model.Redo())Post(new{type="editing",state=_model.EditingState()});break;
                 case "save":var saved=await _model.SaveFromUiAsync();if(generation==_generation)Post(new{type="result",message=saved?.Message??"Bozza salvata.",state=_model.EditingState()});break;
-                case "publish":var result=await _model.PublishAsync();if(generation==_generation)Post(new{type="result",message=result?.Message??"Disegno applicato.",state=_model.EditingState()});break;
+                case "publish":var result=await _model.PublishAsync();if(generation==_generation)Post(new{type="result",message=result.Message??"Pubblicazione non completata.",status=result.Status.ToString(),state=_model.EditingState()});break;
                 case "revalidate":await _model.RevalidateAsync();if(generation==_generation)Post(new{type="revalidated",state=_model.EditingState()});break;
                 case "viewState":_model.ViewState=m["state"]?.DeepClone() as JsonObject;break;
             }

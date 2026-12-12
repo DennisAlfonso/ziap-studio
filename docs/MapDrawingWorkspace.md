@@ -77,6 +77,14 @@ richiesti. Riavviare il playtest per caricare la nuova composizione. La prima
 installazione, gli aggiornamenti e il salvataggio seguono la politica esclusiva
 descritta sotto: RPG Maker MZ deve essere chiuso per tutta la sessione Disegno.
 
+La pubblicazione funziona anche dopo un salvataggio separato della bozza: una
+scheda senza asterisco può contenere disegno salvato ma non ancora applicato.
+Il salvataggio generale non viene richiamato quando la bozza è già salvata.
+Se una bozza modificata non può essere salvata, la pubblicazione si interrompe
+con un errore esplicito; una sessione assente o vuota non viene segnalata come
+applicata. Il test della tab copre il percorso **Salva bozza → Applica nel gioco**,
+compresa una seconda applicazione della stessa bozza.
+
 ## Sicurezza: RPG Maker MZ chiuso
 
 La pagina Disegno richiede che **tutte le istanze di RPGMZ.exe siano chiuse**,

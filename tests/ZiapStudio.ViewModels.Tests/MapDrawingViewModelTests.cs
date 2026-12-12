@@ -22,6 +22,7 @@ public sealed class MapDrawingViewModelTests
             await File.WriteAllTextAsync(Path.Combine(root,"data/Tilesets.json"),new JsonArray(null,source).ToJsonString());
             await File.WriteAllTextAsync(Path.Combine(root,"data/System.json"),"{\"tileSize\":48}");await File.WriteAllTextAsync(Path.Combine(root,"data/MapInfos.json"),"[null,{\"id\":1,\"name\":\"Lab\"}]");
             await File.WriteAllTextAsync(Path.Combine(root,"data/Map001.json"),"{\"width\":1,\"height\":1,\"tilesetId\":1,\"data\":[0,0,0,0,0,0],\"events\":[null]}");
+            Directory.CreateDirectory(Path.Combine(root,"js"));await File.WriteAllTextAsync(Path.Combine(root,"js/plugins.js"),"var $plugins=[];");
             var maker=new FakeMaker();var files=new FileSystemService();var coordinator=new ProjectWriteCoordinator(files,processMonitor:new RpgMakerProcessMonitor(maker));coordinator.OpenProject(root);var service=new MapDrawingWorkspaceService(files,new AtomicJsonFileWriter(files,coordinator),coordinator,new(maker,coordinator));
             var doc=await service.LoadAsync(new ZiapProject{Id="vm",Name="Lab",Path=root,ProjectType=KnownProjectTypes.RpgMakerMz},
                 new DocumentDescriptor{Id=new DocumentId("drawing-vm"),DisplayName="Disegno",Kind=DocumentKind.ProjectIntegration,ResourceId=new Uri("mapdrawing://workspace/")});
@@ -36,6 +37,18 @@ public sealed class MapDrawingViewModelTests
             Assert.True(model.Undo());Assert.False(tab.IsDirty);Assert.True(tab.CanRedo);Assert.True(model.Redo());
             Assert.Equal(DocumentSaveStatus.Saved,(await model.SaveAsync()).Status);Assert.False(tab.IsDirty);Assert.Equal("Disegno",tab.Header);
             Assert.True(File.Exists(Path.Combine(root,MapDrawingSession.RelativePath)));
+            // Production MainPage.SaveDocumentAsync returns null for a clean tab.
+            // Save -> Apply used to silently stop here while the view reported success.
+            var saves=0;model.SaveHandler=()=>{saves++;return Task.FromResult<DocumentSaveResult?>(null);};
+            Assert.Equal(DocumentSaveStatus.Saved,(await model.PublishAsync()).Status);Assert.Equal(0,saves);
+            var runtimePath=Path.Combine(root,FusionMapRuntimeService.DataPath);var published=await File.ReadAllTextAsync(runtimePath);
+            Assert.Single(JsonNode.Parse(published)!["maps"]!["1"]!["cells"]!.AsArray());
+            var registry=await File.ReadAllTextAsync(Path.Combine(root,"js/plugins.js"));Assert.Contains(FusionMapRuntimeService.PluginName,registry);
+            Assert.Equal(DocumentSaveStatus.Saved,(await model.PublishAsync()).Status);Assert.Equal(0,saves);
+            var current=await model.LoadMapAsync(1);model.Apply(1,[new(0,0,2,1,2)],current.Revision);
+            var declined=await model.PublishAsync();Assert.Equal(DocumentSaveStatus.Failed,declined.Status);Assert.Contains("non è stata salvata",declined.Message);Assert.Equal(1,saves);
+            Assert.True(model.IsDirty);Assert.Equal(published,await File.ReadAllTextAsync(runtimePath));
+            var unopened=new MapDrawingDocumentViewModel(doc,service);Assert.Equal(DocumentSaveStatus.ValidationFailed,(await unopened.PublishAsync()).Status);
         }
         finally
         {
