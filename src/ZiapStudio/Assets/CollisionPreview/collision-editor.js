@@ -6,21 +6,21 @@
         native: { name: 'Passabilità MZ', note: 'Flag e bordi direzionali', color: 0xf1777d, visible: false },
         grid: { name: 'Terreno Grid Free', note: 'Collisioni generate dai tile', color: 0xf4a35a, visible: true },
         body: { name: 'Corpi degli eventi', note: 'Commenti e default Alpha', color: 0x60b5ef, visible: true },
-        yep: { name: 'Estensioni YEP', note: 'Hitbox convertite dal bridge', color: 0xc98aee, visible: true },
+        yep: { name: 'Estensioni YEP', note: 'Corpi e interazioni convertiti', color: 0x60b5ef, visible: true },
         interaction: { name: 'Interazioni', note: 'Aree che attivano gli eventi', color: 0x62d3ba, visible: false },
         hurtbox: { name: 'Ricezione danni', note: 'Hitbox dei bersagli ABS', color: 0xed728e, visible: false },
         projectile: { name: 'Proiettili', note: 'Regioni, terrain e abilità', color: 0xf5d46e, visible: false },
         vision: { name: 'Visione', note: 'Ostacoli globali dell’IA', color: 0xb29cf5, visible: false },
-        enhancer: { name: 'MapEnhancer', note: 'Database e condizioni dei layer', color: 0xa2d56c, visible: true },
+        enhancer: { name: 'MapEnhancer', note: 'Terreno e condizioni dei layer', color: 0xf4a35a, visible: true },
         player: { name: 'Corpo del giocatore', note: 'Attore e profilo ereditato', color: 0xf5f9ff, visible: true },
-        draftMovement: { name: 'Bozza · movimento', note: 'Forme locali non attive nel gioco', color: 0x4fe6dc, visible: true },
-        draftProjectile: { name: 'Bozza · proiettili', note: 'Blocco dei proiettili', color: 0xffdf74, visible: true },
-        draftVision: { name: 'Bozza · visione', note: 'Blocco della visione', color: 0xcdadff, visible: true },
-        draftGround: { name: 'Bozza · terreno sostituito', note: 'Celle che usano il terreno locale', color: 0x59d9df, visible: true },
+        draftMovement: { name: 'Locale · movimento', note: 'Forme disegnate nella mappa', color: 0x4fe6dc, visible: true },
+        draftProjectile: { name: 'Locale · proiettili', note: 'Forme disegnate nella mappa', color: 0xffdf74, visible: false },
+        draftVision: { name: 'Locale · visione', note: 'Forme disegnate nella mappa', color: 0xcdadff, visible: false },
+        draftGround: { name: 'Locale · terreno sostituito', note: 'Celle che usano il terreno locale', color: 0x59d9df, visible: true },
     };
     const state = { workspace: null, map: null, mapId: 0, scene: null, requestId: 0, loading: false, scenario: {}, pins: {},
         camera: { x: 0, y: 0, zoom: 1 }, cameras: {}, selectedId: null, selectedCell: null, runtime: null, eventSprites: [],
-        selectedTab: 'sources', placing: false, enhancer: { collisions: [], layers: [] }, rendererErrors: [],
+        selectedTab: 'editing', collisionView: 'movement', space: false, placing: false, enhancer: { collisions: [], layers: [] }, rendererErrors: [],
         editing: null, editPending: false, stroke: null };
     let app, tilemap, overlay, ink, selectionInk, actorSprite, nativeFindPage, resizeObserver, memoryTimer, renderTick = 0;
     const actorFrames = new WeakMap();
@@ -77,7 +77,9 @@
             channels.native.visible = true; channels.grid.visible = false;
         }
         state.runtime = runtimeSnapshot || null;
-        createRenderer(); populateState(); ruleOptions($('draft-options')); buildLayers(); showMaps(); showPlugins();
+        createRenderer(); populateState(); ruleOptions($('draft-options')); buildLayers();
+        if (viewState?.viewVersion !== 2) setCollisionView('movement', false); else syncViewControls();
+        syncDrawingControls(); showMaps(); showPlugins();
         const initial = workspace.maps.find(m => m.id === viewState?.mapId && m.exists) || workspace.maps.find(m => m.id === 22 && m.exists) || workspace.maps.find(m => m.exists);
         if (initial) loadMap(initial.id); else { setLoading(false); $('empty').hidden = false; }
     }
@@ -85,19 +87,31 @@
         if (!view) return;
         state.cameras = view.cameras || {}; state.scenario = view.scenario || {}; state.pins = view.pins || {};
         state.restoredMapId = view.mapId;
-        state.selectedId = view.selectedId || null; state.selectedTab = view.tab || 'sources';
+        state.selectedId = view.selectedId || null; state.selectedTab = view.tab || 'editing';
         $('map-search').value = view.mapSearch || ''; $('source-search').value = view.sourceSearch || '';
         $('inactive').checked = !!view.inactive; $('grid').checked = view.grid !== false;
-        for (const [key, value] of Object.entries(view.layers || {})) if (channels[key]) channels[key].visible = !!value;
+        // Old sessions displayed every draft channel at once. Start those sessions
+        // in Movement, while retaining their camera, selection and scenario.
+        if (view.viewVersion === 2) {
+            state.collisionView = view.collisionView || 'movement';
+            for (const [key, value] of Object.entries(view.layers || {})) if (channels[key]) channels[key].visible = !!value;
+            const draft = view.newShape || {};
+            for (const [id, value] of Object.entries(draft)) if ($(id)) {
+                if ($(id).type === 'checkbox') $(id).checked = !!value; else $(id).value = value;
+            }
+        }
+        if (view.panelWidths) for (const [name, width] of Object.entries(view.panelWidths)) setPanelWidth(name, width);
         tab(state.selectedTab);
     }
     function exportViewState() {
-        if (state.mapId) state.cameras[state.mapId] = { ...state.camera };
-        return { mapId: state.mapId, cameras: state.cameras, scenario: state.scenario, pins: state.pins, selectedId: state.selectedId,
+        if (state.mapId && !state.loading) state.cameras[state.mapId] = { ...state.camera };
+        return { viewVersion: 2, collisionView: state.collisionView, panelWidths: state.panelWidths,
+            newShape: Object.fromEntries(['draft-tool','draft-snap','draft-brush','draft-operation','draft-label','draft-movement','draft-projectiles','draft-vision'].map(id => [id, $(id).type === 'checkbox' ? $(id).checked : $(id).value])),
+            mapId: state.mapId, cameras: state.cameras, scenario: state.scenario, pins: state.pins, selectedId: state.selectedId,
             layers: Object.fromEntries(Object.entries(channels).map(([k, v]) => [k, v.visible])), tab: state.selectedTab,
             mapSearch: $('map-search').value, sourceSearch: $('source-search').value, inactive: $('inactive').checked, grid: $('grid').checked };
     }
-    function remember() { clearTimeout(memoryTimer); memoryTimer = setTimeout(() => post({ type: 'viewState', state: exportViewState() }), 120); }
+    function remember() { clearTimeout(memoryTimer); memoryTimer = setTimeout(() => { if (!state.loading && state.scene) post({ type: 'viewState', state: exportViewState() }); }, 120); }
     function showMaps() {
         const query = $('map-search').value.trim().toLocaleLowerCase('it'); $('maps').replaceChildren();
         const all = state.workspace.maps, included = all.filter(m => !query || (String(m.id).padStart(3, '0') + ' ' + m.name).toLocaleLowerCase('it').includes(query));
@@ -142,6 +156,11 @@
                 if (message.state?.mapId === state.mapId) {
                     const changed = JSON.stringify(state.editing?.actors) !== JSON.stringify(message.state.actors);
                     state.editing = message.state; state.editPending = false;
+                    if (state.nextSelection) {
+                        const records = draftRecords().filter(r => r.draftId === state.nextSelection);
+                        state.selectedId = (records.find(r => channels[r.channel].visible) || records[0])?.id || null;
+                        state.selectedCell = null; state.nextSelection = null;
+                    }
                     if (changed && state.scene) await rebuild(false); refreshDraft();
                 }
                 if (message.type === 'saved') notice(message.success ? 'Bozza salvata. Non ancora applicata nel gioco.' : message.message || 'Salvataggio non completato. La bozza resta in memoria.');
@@ -150,13 +169,15 @@
             }
             if (message.type === 'hostError') {
                 if (message.requestId != null && message.requestId !== state.requestId) return;
-                state.editPending = false; state.stroke = null;
+                state.editPending = false; state.stroke = null; state.nextSelection = null;
                 if (message.editing?.mapId === state.mapId) state.editing = message.editing;
                 setLoading(false); notice(message.message); return;
             }
             if (message.type !== 'map' || message.requestId !== state.requestId) return;
             const previousMap = state.mapId, generation = message.requestId;
             state.mapId = message.data.mapId; state.map = message.data.map; state.sourceHash = message.data.sourceHash;
+            state.hasMapDrawingData = message.data.hasMapDrawingData !== false;
+            state.tilesetCollisions = message.data.tilesetCollisions || null;
             state.editing = message.editing || null; state.editPending = false; state.stroke = null;
             const mapEntry = state.workspace.maps.find(m => m.id === state.mapId), query = $('map-search').value.trim().toLowerCase();
             if (query && !(`${String(state.mapId).padStart(3, '0')} ${mapEntry?.name || ''}`.toLowerCase().includes(query))) $('map-search').value = '';
@@ -201,7 +222,7 @@
         if (!state.map) return;
         const currentMap = state.map;
         $dataMap = structuredClone(currentMap); DataManager.onLoad($dataMap);
-        const fusionPlan = await FHD.FusionMaps.loadProject(state.mapId,$dataMap,$dataTilesets,$dataSystem.tileSize||48,root);
+        const fusionPlan = state.hasMapDrawingData ? await FHD.FusionMaps.loadProject(state.mapId,$dataMap,$dataTilesets,$dataSystem.tileSize||48,root) : null;
         if (generation !== state.requestId || currentMap !== state.map) return;
         DataManager.createGameObjects(); $gameParty.setupStartingMembers();
         for (const [id, value] of Object.entries(state.scenario.switches || {})) $gameSwitches.setValue(+id, !!value);
@@ -212,7 +233,7 @@
         $gameMap._interpreter.clear();
         $gamePlayer.locate(state.scenario.playerX, state.scenario.playerY); $gamePlayer.setDirection(state.scenario.direction);
         state.scene = bridge.build({ mapId: state.mapId, map: $dataMap, gameMap: $gameMap, plugins: state.workspace.plugins,
-            actorProfiles: state.editing?.actors,
+            actorProfiles: state.editing?.actors, tilesetCollisions: state.tilesetCollisions,
             actor: $dataActors[state.scenario.actorId], actorPosition: { x: +state.scenario.playerX, y: +state.scenario.playerY },
             skill: $dataSkills[state.scenario.skillId], enhancer: state.enhancer });
         if (tilemap) { app.stage.removeChild(tilemap); tilemap.destroy({ children: true, texture: false, baseTexture: false }); }
@@ -271,17 +292,87 @@
     function sourceRecords() { return state.runtime ? [...state.runtime.records, ...state.scene.records.map(r => ({ ...r, id: 'config:' + r.id, active: false, reason: 'Configurazione locale di riferimento' }))] : displayedRecords(); }
     function buildLayers() {
         $('layers').replaceChildren();
-        for (const [key, c] of Object.entries(channels)) {
+        for (const [title, keys] of [
+            ['Terreno e corpi', ['native','grid','body','yep','enhancer']],
+            ['Entités et interactions', ['player','interaction','hurtbox']],
+            ['Proiettili e visione', ['projectile','vision']],
+            ['Modifiche locali', ['draftMovement','draftProjectile','draftVision','draftGround']],
+        ]) {
+            const group = element('fieldset', undefined, 'layer-group'); group.append(element('legend', title));
+            for (const key of keys) {
+            const c = channels[key];
             const label = element('label', undefined, 'layer');
             const input = document.createElement('input'); input.type = 'checkbox'; input.checked = c.visible; input.id = 'layer-' + key;
-            input.onchange = () => { c.visible = input.checked; draw(); showSources(); remember(); };
+            input.onchange = () => { c.visible = input.checked; state.collisionView = 'custom'; syncViewControls(); draw(); showSources(); remember(); };
             const swatch = element('span', undefined, 'swatch'); swatch.style.backgroundColor = color(key);
             const title = element('span', c.name); title.append(element('small', c.note));
             const count = element('span', '0', 'count'); count.id = 'count-' + key;
-            label.append(input, swatch, title, count); $('layers').append(label);
+            label.append(input, swatch, title, count); group.append(label);
+            }
+            $('layers').append(group);
         }
     }
-    function visibleRecord(r) { return channels[r.channel]?.visible && (r.active !== false || $('inactive').checked); }
+    function setCollisionView(name, persist = true) {
+        if (!['movement','projectiles','vision'].includes(name)) name = 'movement';
+        state.stroke = null;
+        state.collisionView = name;
+        const gridFree = !!bridge.registration(state.workspace?.plugins || [], 'Alpha_ABSZ_Ext_GridFreeMovement') && !!bridge.registration(state.workspace?.plugins || [], 'Alpha_ABSZ');
+        for (const key of ['native','grid','body','yep','enhancer','projectile','vision','draftMovement','draftProjectile','draftVision','draftGround']) {
+            channels[key].visible = name === 'movement' ? ['body','yep','enhancer','draftMovement','draftGround',gridFree ? 'grid' : 'native'].includes(key)
+                : name === 'projectiles' ? ['projectile','draftProjectile'].includes(key) : ['vision','draftVision'].includes(key);
+        }
+        syncViewControls();
+        if (state.scene) { showSources(); draw(); }
+        if (persist) remember();
+    }
+    function syncViewControls() {
+        for (const b of document.querySelectorAll('[data-view]')) { const active = b.dataset.view === state.collisionView; b.classList.toggle('active', active); b.setAttribute('aria-pressed', String(active)); }
+        $('view-description').textContent = ({movement:'Terreno, corpi e forme locali',projectiles:'Ostacoli per i colpi e forme locali',vision:'Ostacoli alla vista dei nemici',custom:'Vista personalizzata · sorgenti in Diagnostica'})[state.collisionView] || '';
+        for (const [id, key] of [['show-interactions','interaction'],['show-hurtboxes','hurtbox'],['show-player','player']]) $(id).checked = channels[key].visible;
+        for (const [key, c] of Object.entries(channels)) if ($('layer-' + key)) $('layer-' + key).checked = c.visible;
+    }
+    function openInspector(name) {
+        if (getComputedStyle(document.querySelector('.inspector')).display === 'none') {
+            document.body.dataset.uiInspector = 'open';
+            if (innerWidth < 960) document.body.dataset.uiNav = 'closed';
+            document.body.dataset.uiLastPanel = 'inspector'; window.ZiapEditorUi?.syncPanels();
+        }
+        tab(name);
+    }
+    const toolNames = {inspect:'Seleziona / sposta',rect:'Rettangolo',circle:'Cerchio',brush:'Pennello a pixel'};
+    function syncDrawingControls() {
+        const tool = $('draft-tool').value, selected = ['movement','projectiles','vision'].filter(c => $('draft-' + c).checked);
+        $('brush-setting').hidden = tool !== 'brush';
+        const restoring = $('draft-operation').value === 'restore';
+        for (const b of document.querySelectorAll('[data-preset]')) {
+            const active = b.dataset.preset === 'solid' ? selected.length === 3 : selected.length === 1 && selected[0] === b.dataset.preset;
+            b.classList.toggle('active', active); b.setAttribute('aria-pressed', String(active)); b.disabled = !editingAllowed();
+        }
+        $('status-tool').textContent = toolNames[tool]; $('tool-name').textContent = toolNames[tool];
+        $('tool-hint').textContent = state.runtime ? 'Cattura del gioco · torna al progetto per modificare.' : tool === 'inspect' ? 'Clic: proprietà · trascina o Spazio: sposta la vista' : restoring ? 'Trascina per ripristinare il terreno ereditato.'
+            : selected.length ? 'Nuova forma · blocca ' + selected.map(c => ({movement:'movimento',projectiles:'proiettili',vision:'visione'})[c]).join(', ') : 'Scegli almeno un comportamento nel pannello a sinistra.';
+        $('draft-operation').querySelector('[value="replace"]').disabled = !selected.includes('movement');
+        for (const id of ['draft-label','draft-movement','draft-projectiles','draft-vision']) $(id).disabled = !editingAllowed() || restoring;
+        window.ZiapEditorUi?.syncTools();
+    }
+    function showLocalShapes() {
+        const list = $('local-shapes'), items = currentVariant().shapes; list.replaceChildren();
+        const records = draftRecords(), byId = new Map(), selectedDraft = records.find(r => r.id === state.selectedId)?.draftId;
+        for (const r of records) if (!byId.has(r.draftId) || channels[r.channel].visible) byId.set(r.draftId, r);
+        $('local-count').textContent = state.runtime ? '' : items.length;
+        $('local-status').textContent = state.runtime ? 'Le forme della cattura sono consultabili in Diagnostica.' : state.editing?.published ? 'Versione pubblicata · ricarica il playtest per usarla.' : 'Bozza della mappa e del tileset attivo · da applicare nel gioco.';
+        if (state.runtime || !items.length) { list.append(element('p', state.runtime ? 'Torna al progetto per modificare le forme locali.' : 'Nessuna forma locale. Scegli un comportamento e disegna sulla mappa.', 'hint')); return; }
+        for (const item of items) {
+            const r = byId.get(item.id);
+            if (!r) continue;
+            const b = element('button', undefined, 'local-shape' + (r.draftId === selectedDraft ? ' selected' : ''));
+            b.dataset.localId = item.id; b.style.setProperty('--color', color(r.channel));
+            b.append(element('strong', item.label || 'Collisione locale'), element('small', item.channels.map(c => ({movement:'Movimento',projectiles:'Proiettili',vision:'Visione'})[c]).join(' · ') + (item.condition ? ' · Condizionale' : '')));
+            b.onclick = () => { openInspector('editing'); selectRecord(r.id); focusRecord(r); };
+            list.append(b);
+        }
+    }
+    function visibleRecord(r) { return channels[r.channel]?.visible && (r.active !== false || $('inactive').checked) && !(r.channel==='grid'&&r.groundCell&&groundCleared().has(`${r.groundCell.x},${r.groundCell.y}`)); }
     function showSources() {
         const q = $('source-search').value.trim().toLocaleLowerCase('it'); const all = sourceRecords();
         const filtered = all.filter(r => (r.active !== false || $('inactive').checked) && (!q || `${r.title} ${channels[r.channel]?.name} ${r.source?.file} ${r.owner?.eventId || ''}`.toLocaleLowerCase('it').includes(q)));
@@ -291,16 +382,37 @@
             b.style.setProperty('--color', color(r.channel)); b.dataset.sourceId = r.id;
             b.append(element('span', r.title + (r.cells?.length ? ` · ${r.cells.length} celle` : ''), 'title'),
                 element('span', channels[r.channel].name + ' · ' + (r.source?.kind === 'parameter' ? 'parametro ereditato' : r.source?.file || 'Sorgente'), 'origin'));
-            b.onclick = () => { selectRecord(r.id); focusRecord(r); }; $('source-list').append(b);
+            b.onclick = () => { openInspector('editing'); selectRecord(r.id); focusRecord(r); }; $('source-list').append(b);
         }
-        for (const key of Object.keys(channels)) $('count-' + key).textContent = all.filter(r => r.channel === key && r.active !== false).reduce((n, r) => n + (r.cells?.length || 1), 0);
+        if (!filtered.length) $('source-list').append(element('p', 'Nessuna sorgente corrisponde ai filtri.', 'hint source-empty'));
+        for (const key of Object.keys(channels)) {
+            const count = all.filter(r => r.channel === key && r.active !== false).reduce((n, r) => n + (r.cells?.length || 1), 0);
+            $('count-' + key).textContent = count; $('count-' + key).closest('.layer').classList.toggle('empty', !count);
+        }
+        showLocalShapes();
         if (state.selectedId) selectRecord(state.selectedId, false);
+        else if (!state.selectedCell) { selectionSummary(); syncDraftProperties(); }
     }
     function property(parent, key, value) { const p = element('div', undefined, 'property'); p.append(element('span', key, 'key'), element('span', String(value), 'value')); parent.append(p); }
     function raw(parent, value) { const d = element('details'); d.append(element('summary', 'Dati sorgente'), element('pre', typeof value === 'string' ? value : JSON.stringify(value, null, 2))); parent.append(d); }
+    function selectionSummary(record) {
+        const p = $('selection-summary'); p.replaceChildren();
+        p.append(element('h2', record?.title || 'Seleziona una collisione'));
+        if (!record) { p.append(element('p', 'Clicca una forma sulla mappa o scegli una forma locale qui sotto. Per crearne una, usa il pannello a sinistra.', 'hint')); $('selection').replaceChildren(element('p', 'Seleziona una forma o una casella per consultarne l’origine.', 'hint')); return; }
+        const local = record.draftId && currentVariant().shapes.find(s => s.id === record.draftId);
+        p.append(element('p', local ? 'Blocca ' + local.channels.map(c => ({movement:'movimento',projectiles:'proiettili',vision:'visione'})[c]).join(', ') : channels[record.channel].name, 'selection-kind'));
+        p.append(element('p', record.certainty === 'published' ? 'Pubblicata · ricarica il playtest per usarla.' : record.certainty === 'draft' ? 'Forma locale · modifica le proprietà qui sotto.' : record.certainty === 'runtime' ? 'Cattura del gioco · sola lettura.' : 'Ereditata dal progetto · consulta l’origine nei dettagli.', 'hint'));
+        if (!channels[record.channel].visible) p.append(element('p', 'Questa forma è nascosta nella vista corrente.', 'hint'));
+        if (record.channel === 'player' && !state.runtime) {
+            const button = element('button', 'Modifica il corpo dell’attore');
+            button.onclick = () => { openInspector('state'); $('actor-profile-panel').open = true; $('actor-profile-panel').scrollIntoView({block:'nearest'}); };
+            p.append(button);
+        }
+    }
     function selectRecord(id, rememberSelection = true) {
-        const r = sourceRecords().find(r => r.id === id); if (!r) { state.selectedId = null; $('selection').replaceChildren(element('p', 'Seleziona una sorgente o una casella.', 'empty-inspector')); return; }
+        const r = sourceRecords().find(r => r.id === id); if (!r) { state.selectedId = null; selectionSummary(); syncDraftProperties(); $('selection').replaceChildren(element('p', 'Seleziona una forma o una casella.', 'hint')); return; }
         state.selectedId = id; state.selectedCell = null; const p = element('div', undefined, 'detail'); p.append(element('h3', r.title));
+        selectionSummary(r);
         property(p, 'Canale', channels[r.channel].name); property(p, 'Origine', r.source?.file || 'Runtime');
         if (r.source?.pointer) property(p, 'Posizione nella sorgente', r.source.pointer);
         if (r.source?.plugin) property(p, 'Plugin', r.source.plugin);
@@ -309,19 +421,21 @@
         if (r.owner?.eventId) {
             property(p, 'Evento / pagina', `#${r.owner.eventId} · pagina ${r.owner.pageIndex + 1}`);
             if (state.pins[r.owner.eventId] !== undefined) property(p, 'Scenario', 'Pagina scelta manualmente');
-            const button = element('button', 'Ispeziona pagina evento'); button.onclick = () => { tab('state'); $('event').value = r.owner.eventId; populatePages(); }; p.append(button);
+            const button = element('button', 'Ispeziona pagina evento'); button.onclick = () => { openInspector('state'); $('event').value = r.owner.eventId; $('event').closest('details').open = true; populatePages(); }; p.append(button);
         }
         if (r.shape) property(p, 'Geometria · pixel logici', r.shape.type === 'circle' ? `Cerchio · r ${r.shape.radius} · centro (${r.shape.x.toFixed(2)}, ${r.shape.y.toFixed(2)})` : `Rettangolo ${r.shape.width} × ${r.shape.height} · (${r.shape.x.toFixed(2)}, ${r.shape.y.toFixed(2)})`);
         if (r.cells) property(p, 'Occorrenze', `${r.cells.length} celle in questa mappa`);
         raw(p, r.source?.raw ?? r.config ?? r.source); $('selection').replaceChildren(p);
-        if (r.draftId) { const edit = element('button', 'Modifica questa forma'); edit.onclick = () => { tab('editing'); syncDraftProperties(); }; p.prepend(edit); }
+        if (r.draftId) { const edit = element('button', 'Modifica questa forma'); edit.onclick = () => { openInspector('editing'); syncDraftProperties(); }; p.prepend(edit); }
         syncDraftProperties();
         for (const b of $('source-list').children) b.classList.toggle('selected', b.dataset.sourceId === id);
+        for (const b of $('local-shapes').children) b.classList.toggle('selected', b.dataset.localId === r.draftId);
         drawSelection(); if (rememberSelection) remember();
     }
     function inspectCell(x, y) {
         const info = state.scene.inspectCell(x, y); if (!info) return;
-        state.selectedId = null; state.selectedCell = { x, y }; tab('sources');
+        state.selectedId = null; state.selectedCell = { x, y }; openInspector('editing'); syncDraftProperties();
+        $('selection-summary').replaceChildren(element('h2', `Casella (${x}, ${y})`), element('p', `${info.gridBlocked ? 'Terreno ereditato bloccante' : 'Terreno ereditato percorribile'} · ${info.projectile ? 'divieto proiettili' : 'nessun divieto proiettili'} · ${info.vision ? 'divieto visione' : 'nessun divieto globale di visione'}`, 'selection-kind'), element('p', 'Consulta provenienza e dati originali per le regole dei tile e degli eventi. Le forme locali possono modificare il risultato.', 'hint'));
         const p = element('div', undefined, 'detail'); p.append(element('h3', `Casella (${x}, ${y})`));
         property(p, 'Pixel logici', `${x * state.scene.tw} … ${(x + 1) * state.scene.tw} / ${y * state.scene.th} … ${(y + 1) * state.scene.th}`);
         property(p, 'Regione / Terrain', `${info.region} / ${info.terrain}`);
@@ -360,7 +474,6 @@
         overlay.scale.set(z); overlay.position.set(-f.left * z, -f.top * z); ink.clear();
         const minX = Math.max(0, Math.floor(f.left / scene.tw)), maxX = Math.min(scene.width - 1, Math.ceil((f.left + f.width) / scene.tw));
         const minY = Math.max(0, Math.floor(f.top / scene.th)), maxY = Math.min(scene.height - 1, Math.ceil((f.top + f.height) / scene.th));
-        const selected = sourceRecords().find(r => r.id === state.selectedId);
         if (!state.runtime) {
             for (const key of ['grid', 'projectile', 'vision']) if (channels[key].visible) {
                 ink.lineStyle(0); ink.beginFill(channels[key].color, key === 'grid' ? .26 : .3);
@@ -397,7 +510,6 @@
         }
         if (state.stroke?.shapes) { ink.lineStyle(1.5 / z, 0xffffff); ink.beginFill(0x4fe6dc, .3); for (const s of state.stroke.shapes) drawShape(ink, s); ink.endFill(); }
         $('zoom').textContent = `${Math.round(z * 100)}%${z >= 8 ? ' · griglia pixel' : ''}`;
-        if (selected && !channels[selected.channel].visible) $('coverage').textContent = 'Il livello della sorgente selezionata è nascosto';
         drawSelection();
     }
     function drawSelection() {
@@ -413,7 +525,7 @@
         const m = state.workspace.maps.find(m => m.id === state.mapId), scene = state.scene;
         $('map-title').textContent = `${String(state.mapId).padStart(3, '0')} · ${m?.name || 'Mappa'}`;
         $('map-meta').textContent = `${scene.width} × ${scene.height} tile · ${scene.tw} px · tileset #${scene.tilesetId} ${$dataTilesets[scene.tilesetId]?.name || ''}${state.map.scrollType ? ' · ciclica (un periodo)' : ''}`;
-        $('mode').textContent = state.runtime ? 'Cattura dal gioco' : 'Configurazione locale';
+        $('mode').textContent = state.runtime ? 'Cattura dal gioco · sola lettura' : 'Anteprima del progetto';
         const verified = state.runtime?.sourceHashes?.[`data/Map${String(state.mapId).padStart(3, '0')}.json`] && state.runtime?.sourceHashes?.['js/plugins.js'];
         $('coverage').textContent = state.runtime ? `${state.runtime.capturedAt || 'Fotogramma'} · ${verified ? 'sorgenti verificate' : 'identità sorgenti non verificata'} · flag MZ locali di riferimento` : 'Pagine MZ risolte · eventi e script non eseguiti';
         $('clear-runtime').hidden = !state.runtime;
@@ -448,7 +560,13 @@
         for (const p of e?.pages || []) option($('event-page'), p.index, `Pagina ${p.index + 1} · ${p.through ? 'Through' : 'Solida se applicabile'} · trigger ${p.trigger}`);
         $('event-page').value = state.pins[e?.id] ?? 'auto';
     }
-    function tab(name) { if (!['sources', 'editing', 'state', 'plugins'].includes(name)) name = 'sources'; state.selectedTab = name; for (const n of ['sources', 'editing', 'state', 'plugins']) { $('tab-' + n).hidden = n !== name; document.querySelector(`[data-tab="${n}"]`).classList.toggle('selected', n === name); } remember(); }
+    function tab(name) {
+        if (name === 'plugins') name = 'sources';
+        if (!['sources', 'editing', 'state'].includes(name)) name = 'editing';
+        state.selectedTab = name;
+        for (const n of ['sources', 'editing', 'state']) { $('tab-' + n).hidden = n !== name; document.querySelector(`[data-tab="${n}"]`).classList.toggle('selected', n === name); }
+        remember();
+    }
     let clearedCache;
     function groundCleared() {
         if (state.runtime || state.editing?.error || !state.scene) return new Set();
@@ -472,6 +590,12 @@
         $('draft-publish').title = e?.runtimeInstalled ? 'Salva e applica tutte le varianti nel database del bridge' : 'Installa ZDP_FusionCollisions e riapri Collisioni';
         $('draft-undo').disabled = !enabled || !e?.canUndo; $('draft-redo').disabled = !enabled || !e?.canRedo;
         $('draft-status').textContent = e?.error || (state.runtime ? 'Cattura: editing sospeso' : e?.saving ? 'Salvataggio…' : state.editPending ? 'Registrazione…' : e?.published ? 'Versione pubblicata nel gioco · ricarica il playtest' : `${e?.dirty ? 'Modifiche da salvare' : 'Bozza locale'} · non ancora applicata`);
+        $('draft-status').title = $('draft-status').textContent;
+        $('draft-badge').textContent = e?.error ? 'Da verificare' : state.runtime ? 'Cattura' : e?.published ? 'Pubblicata' : e?.dirty ? 'Da salvare' : 'Bozza locale';
+        $('draft-badge').dataset.state = e?.error ? 'blocked' : e?.published ? 'published' : e?.dirty ? 'dirty' : 'draft';
+        $('editing-alert').hidden = !e?.error; $('editing-alert-text').textContent = e?.error || '';
+        for (const field of $('draft-options').querySelectorAll('input,select')) field.disabled = !enabled;
+        syncDrawingControls();
         $('draft-rule').textContent = $('draft-operation').value === 'replace' ? 'Sostituisce nell’anteprima il terreno Grid Free nelle intere celle toccate, poi aggiunge la forma disegnata a pixel. Restano eventi, regioni, terrain tag e bordi.' : $('draft-operation').value === 'restore' ? 'Ripristina l’eredità del terreno nelle celle toccate. Le forme locali restano: eliminale separatamente.' : 'Aggiunge forme alle collisioni ereditate.';
     }
     function refreshDraft() { clearedCache = null; syncEditing(); if (state.scene) { showSources(); syncDraftProperties(); syncActorProfile(); draw(); } }
@@ -480,11 +604,13 @@
         const stored=state.editing?.actors?.[id]?.body;
         const config=stored||bridge.actorBodyConfig(actor,state.workspace.plugins);
         panel.append(element('p',`#${id} · ${actor.name} · ${stored?'Profilo esplicito nella bozza':'Profilo ereditato'}`));
-        const shape=element('select');option(shape,'c','Cerchio');option(shape,'b','Rettangolo');shape.value=config.type||'c';panel.append(shape);
+        const shape=element('select'),shapeLabel=element('label','Forma del corpo','field');option(shape,'c','Cerchio');option(shape,'b','Rettangolo');shape.value=config.type||'c';shapeLabel.append(shape);panel.append(shapeLabel);
         const inputs={};
         for(const [key,title,value] of [['dx','Offset X',config.dx??0],['dy','Offset Y',config.dy??12],['radius','Raggio',config.radius??10],['width','Larghezza',config.width??20],['height','Altezza',config.height??20]]){
             const label=element('label',title+' · px','field'),input=element('input');input.type='number';input.step='1';input.value=value;inputs[key]=input;label.append(input);panel.append(label);
         }
+        const syncShape=()=>{inputs.radius.parentElement.hidden=shape.value!=='c';inputs.width.parentElement.hidden=inputs.height.parentElement.hidden=shape.value!=='b';};shape.onchange=syncShape;syncShape();
+        shape.disabled=!editingAllowed();for(const input of Object.values(inputs))input.disabled=!editingAllowed();
         const apply=element('button','Assegna corpo'),reset=element('button','Usa profilo ereditato');apply.disabled=reset.disabled=!editingAllowed();
         apply.onclick=()=>{
             const body={type:shape.value};for(const key of ['dx','dy',...(body.type==='c'?['radius']:['width','height'])]){
@@ -498,6 +624,8 @@
     function submitVariant(value) {
         if (!editingAllowed()) return;
         if (JSON.stringify(value) === JSON.stringify(currentVariant())) return;
+        const previousIds = new Set(currentVariant().shapes.map(s => s.id));
+        state.nextSelection = value.shapes.find(s => !previousIds.has(s.id))?.id;
         state.editPending = true; notice(''); syncEditing();
         post({ type: 'edit', mapId: state.mapId, tilesetId: state.scene.tilesetId, tw: state.scene.tw, th: state.scene.th,
             revision: state.editing.revision, variant: value });
@@ -524,16 +652,20 @@
     }
     function syncDraftProperties() {
         const record = draftRecords().find(r => r.id === state.selectedId), item = currentVariant().shapes.find(s => s.id === record?.draftId), panel = $('draft-properties');
-        if (!item) { panel.replaceChildren(element('p', 'Seleziona una forma locale dal pannello Origini per modificarne geometria e canali.')); return; }
+        panel.hidden = !item;
+        if (!item) { panel.replaceChildren(); return; }
         panel.replaceChildren();
-        function field(name, value, type = 'number') { const label = element('label', name, 'field'), input = document.createElement('input'); input.type = type; input.value = value; if (type === 'number') { input.step = '1'; input.min = '0'; } else input.maxLength = 120; label.append(input); panel.append(label); return input; }
+        const geometry = element('div', undefined, 'geometry-fields');
+        function field(name, value, type = 'number') { const label = element('label', name, 'field'), input = document.createElement('input'); input.type = type; input.value = value; if (type === 'number') { input.step = '1'; input.min = '0'; } else input.maxLength = 120; label.append(input); (type === 'number' ? geometry : panel).append(label); return input; }
         const name = field('Nome', item.label, 'text'), inputs = {};
         for (const key of ['x', 'y', ...(item.shape.type === 'circle' ? ['radius'] : ['width', 'height'])]) inputs[key] = field(({x:'X · pixel',y:'Y · pixel',radius:'Raggio · pixel',width:'Larghezza · pixel',height:'Altezza · pixel'})[key], item.shape[key]);
+        panel.append(geometry, element('h3', 'Blocca'));
         const boxes = {};
         for (const [key, title] of [['movement', 'Movimento'], ['projectiles', 'Proiettili'], ['vision', 'Visione']]) {
             const label = element('label', undefined, 'draft-channel'), input = document.createElement('input'); input.type = 'checkbox'; input.checked = item.channels.includes(key); boxes[key] = input; label.append(input, document.createTextNode(title)); panel.append(label);
         }
-        const rules=element('div');ruleOptions(rules,item);panel.append(rules);
+        const advanced = element('details'); advanced.append(element('summary', 'Categorie e attivazione'));
+        const rules=element('div');ruleOptions(rules,item);advanced.append(rules);panel.append(advanced);
         const apply = element('button', 'Applica proprietà'), remove = element('button', 'Elimina forma'); apply.disabled = remove.disabled = !editingAllowed();
         apply.onclick = () => {
             if (!editingAllowed()) return;
@@ -557,7 +689,8 @@
         return g ? [g] : [];
     }
     function inside(p) { return p.x >= 0 && p.y >= 0 && p.x < state.scene.width * state.scene.tw && p.y < state.scene.height * state.scene.th; }
-    $('draft-panel').onclick = () => tab('editing');
+    $('draft-panel').onclick = () => openInspector('editing');
+    $('open-recovery').onclick = () => { openInspector('sources'); $('recovery-panel').open = true; $('recovery-panel').scrollIntoView({block:'nearest'}); };
     function reviewSources(allMaps) {
         if (state.editPending || state.editing?.saving) return;
         state.editPending = true; state.reviewToken = null; $('commit-review').hidden = true; syncEditing();
@@ -580,8 +713,23 @@
             const draft = JSON.parse(await file.text()); state.editPending = true; syncEditing(); post({ type: 'restoreDraft', draft });
         } catch (e) { notice(e.message); }
     };
-    $('draft-tool').onchange = () => { state.stroke = null; state.placing = false; $('place-player').textContent = 'Posiziona sulla mappa'; if ($('draft-tool').value !== 'inspect') tab('editing'); draw(); };
-    $('draft-operation').onchange = syncEditing;
+    $('draft-tool').onchange = () => { state.stroke = null; state.placing = false; $('place-player').textContent = 'Posiziona sulla mappa'; syncDrawingControls(); draw(); remember(); };
+    $('draft-operation').onchange = () => { state.stroke = null; syncEditing(); draw(); remember(); };
+    for (const id of ['draft-movement','draft-projectiles','draft-vision','draft-snap','draft-brush','draft-label']) $(id).addEventListener('change', () => {
+        state.stroke = null;
+        if ($('draft-operation').value === 'replace' && !$('draft-movement').checked) $('draft-operation').value = 'add';
+        syncEditing(); draw(); remember();
+    });
+    for (const b of document.querySelectorAll('[data-preset]')) b.onclick = () => {
+        if (!editingAllowed()) return;
+        for (const c of ['movement','projectiles','vision']) $('draft-' + c).checked = b.dataset.preset === 'solid' || b.dataset.preset === c;
+        if ($('draft-operation').value === 'restore') $('draft-operation').value = 'add';
+        if (b.dataset.preset !== 'solid' && b.dataset.preset !== 'movement' && $('draft-operation').value === 'replace') $('draft-operation').value = 'add';
+        if ($('draft-tool').value === 'inspect') $('draft-tool').value = 'rect';
+        state.stroke = null; state.placing = false;
+        setCollisionView(b.dataset.preset === 'solid' ? 'movement' : b.dataset.preset, false);
+        syncEditing(); draw(); remember();
+    };
     $('draft-undo').onclick = () => { if (editingAllowed()) { state.editPending = true; syncEditing(); post({ type: 'undo' }); } };
     $('draft-redo').onclick = () => { if (editingAllowed()) { state.editPending = true; syncEditing(); post({ type: 'redo' }); } };
     $('draft-save').onclick = () => { if (!state.editPending && !state.editing?.saving) post({ type: 'save' }); };
@@ -591,8 +739,15 @@
         if ((e.ctrlKey || e.metaKey) && ['z', 'y', 's'].includes(e.key.toLowerCase())) {
             e.preventDefault(); const key = e.key.toLowerCase(); $(key === 's' ? 'draft-save' : key === 'y' || e.shiftKey ? 'draft-redo' : 'draft-undo').click();
         }
-        if (e.key === 'Escape') { state.stroke = null; drag = null; $('draft-tool').value = 'inspect'; state.placing = false; draw(); }
+        if (e.key === 'Escape') { state.stroke = null; drag = null; $('draft-tool').value = 'inspect'; state.placing = false; syncDrawingControls(); draw(); remember(); }
+        if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); state.space = true; $('viewport').classList.add('panning'); }
+        if (e.ctrlKey || e.metaKey || e.altKey || state.stroke || e.repeat) return;
+        const tool = ({h:'inspect',r:'rect',o:'circle',p:'brush'})[e.key.toLowerCase()];
+        if (tool && editingAllowed()) { e.preventDefault(); $('draft-tool').value = tool; $('draft-tool').dispatchEvent(new Event('change')); }
+        if (e.key === '0') { e.preventDefault(); $('fit').click(); }
     });
+    document.addEventListener('keyup', e => { if (e.code === 'Space') { state.space = false; $('viewport').classList.remove('panning'); } });
+    window.addEventListener('blur', () => { state.space = false; drag = null; state.stroke = null; $('viewport').classList.remove('panning'); draw(); });
     async function changeScenario(change) {
         if (state.loading || !state.scene || state.editPending || state.editing?.saving) return;
         if (state.runtime) { state.runtime = null; post({ type: 'runtimeState', state: null }); }
@@ -612,7 +767,7 @@
         if (!state.scene || state.loading || state.editPending || state.editing?.saving) return;
         if (e.button !== 0 && e.button !== 1) return;
         $('viewport').focus();
-        if (e.button === 0 && $('draft-tool').value !== 'inspect' && !state.placing && !state.runtime) {
+        if (e.button === 0 && !state.space && $('draft-tool').value !== 'inspect' && !state.placing && !state.runtime) {
             if (!editingAllowed()) return;
             const p = worldPoint(e); if (!inside(p)) return;
             let settings;try{settings=draftSettings();}catch(error){notice(error.message);return;}
@@ -620,7 +775,7 @@
                 snap: $('draft-snap').value === 'tile' ? state.scene.tw : 1, size: Math.max(1, Math.min(64, Math.round(+$('draft-brush').value || 1))) };
             state.stroke.shapes = strokeShapes(state.stroke, p); $('viewport').setPointerCapture(e.pointerId); draw(); return;
         }
-        drag = { x: e.clientX, y: e.clientY, cx: state.camera.x, cy: state.camera.y, moved: false }; $('viewport').setPointerCapture(e.pointerId);
+        drag = { x: e.clientX, y: e.clientY, cx: state.camera.x, cy: state.camera.y, moved: false, panOnly: state.space || e.button === 1 }; $('viewport').setPointerCapture(e.pointerId);
     });
     $('viewport').addEventListener('pointermove', e => {
         if (!state.scene) return;
@@ -640,13 +795,13 @@
             draw(); return;
         }
         const previous = drag; drag = null; if (!previous || state.loading) return;
-        if (previous.moved) { remember(); return; } if (e.button !== 0) return;
+        if (previous.moved) { remember(); return; } if (e.button !== 0 || previous.panOnly) return;
         const p = worldPoint(e), x = Math.floor(p.x / state.scene.tw), y = Math.floor(p.y / state.scene.th);
         if (x < 0 || y < 0 || x >= state.scene.width || y >= state.scene.height) return;
         if (state.placing) { state.placing = false; $('place-player').textContent = 'Posiziona sulla mappa'; changeScenario(() => { state.scenario.playerX = p.x / state.scene.tw - .5; state.scenario.playerY = p.y / state.scene.th - 1; }); return; }
         const hits = displayedRecords().filter(r => r.shape && visibleRecord(r) && bridge.contains(r.shape, p.x, p.y));
         if (hits.length && !e.altKey) {
-            const current = hits.findIndex(r => r.id === state.selectedId); const selected = hits[(current + 1) % hits.length]; tab('sources'); selectRecord(selected.id);
+            const current = hits.findIndex(r => r.id === state.selectedId); const selected = hits[(current + 1) % hits.length]; openInspector('editing'); selectRecord(selected.id);
         } else inspectCell(x, y);
     });
     $('viewport').addEventListener('pointercancel', () => { drag = null; state.stroke = null; draw(); });
@@ -657,7 +812,9 @@
     $('source-search').oninput = () => { showSources(); remember(); }; $('inactive').onchange = () => { showSources(); draw(); remember(); };
     $('grid').onchange = () => { draw(); remember(); }; $('fit').onclick = () => { if (state.scene) { state.camera = fitCamera(); draw(); remember(); } };
     $('zoom-in').onclick = () => zoom(1.5); $('zoom-out').onclick = () => zoom(1 / 1.5); $('one').onclick = () => { if (state.scene) { state.camera.zoom = 1; draw(); remember(); } };
-    $('reset-layers').onclick = () => { for (const [key, c] of Object.entries(channels)) c.visible = key.startsWith('draft') || ['grid', 'body', 'yep', 'enhancer', 'player'].includes(key); buildLayers(); showSources(); draw(); remember(); };
+    $('reset-layers').onclick = () => setCollisionView('movement');
+    for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => setCollisionView(b.dataset.view);
+    for (const [id, key] of [['show-interactions','interaction'],['show-hurtboxes','hurtbox'],['show-player','player']]) $(id).onchange = () => { channels[key].visible = $(id).checked; syncViewControls(); showSources(); draw(); remember(); };
     for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => tab(b.dataset.tab);
     for (const [id, key] of [['actor', 'actorId'], ['tileset', 'tilesetId'], ['player-x', 'playerX'], ['player-y', 'playerY'], ['direction', 'direction'], ['skill', 'skillId']]) $(id).onchange = () => changeScenario(() => { const n = Number($(id).value); if (!Number.isFinite(n)) throw Error('Valore numerico non valido.'); state.scenario[key] = n; });
     $('place-player').onclick = () => { state.placing = !state.placing; $('place-player').textContent = state.placing ? 'Clicca sulla mappa · Esc annulla' : 'Posiziona sulla mappa'; };
@@ -682,6 +839,20 @@
         catch (e) { setLoading(false); notice(e.message); } finally { $('import-runtime').value = ''; }
     };
     $('clear-runtime').onclick = () => { state.runtime = null; state.selectedId = null; post({ type: 'runtimeState', state: null }); showSources(); updateHeader(); draw(); };
+    function setPanelWidth(name, value) {
+        if (!['nav','inspector'].includes(name) || !Number.isFinite(+value)) return;
+        const width = Math.round(Math.max(name === 'nav' ? 220 : 280, Math.min(480, +value)));
+        state.panelWidths ||= {}; state.panelWidths[name] = width;
+        document.body.style.setProperty('--collision-' + name + '-width', width + 'px');
+    }
+    for (const [id, name, selector] of [['navigator-splitter','nav','.navigator'],['inspector-splitter','inspector','.inspector']]) {
+        const splitter = $(id); let resizing = null;
+        splitter.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); resizing = {x:e.clientX,width:document.querySelector(selector).getBoundingClientRect().width}; splitter.setPointerCapture(e.pointerId); });
+        splitter.addEventListener('pointermove', e => { if (resizing) setPanelWidth(name, resizing.width + (e.clientX - resizing.x) * (name === 'nav' ? 1 : -1)); });
+        splitter.addEventListener('pointerup', () => { if (resizing) { resizing = null; remember(); } });
+        splitter.addEventListener('pointercancel', () => { resizing = null; remember(); });
+        splitter.addEventListener('keydown', e => { if (!['ArrowLeft','ArrowRight','Home'].includes(e.key)) return; e.preventDefault(); const width = document.querySelector(selector).getBoundingClientRect().width; setPanelWidth(name, e.key === 'Home' ? name === 'nav' ? 274 : 320 : width + (e.key === 'ArrowRight' ? 16 : -16) * (name === 'nav' ? 1 : -1)); remember(); });
+    }
     window.chrome?.webview?.addEventListener('message', e => receive(e.data));
     window.ZiapCollisionEditor = { receive, state, exportViewState, loadMap, inspectCell, selectRecord, rebuild, channels, frame };
     post({ type: 'ready' });

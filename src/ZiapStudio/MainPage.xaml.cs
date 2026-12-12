@@ -74,6 +74,7 @@ public sealed partial class MainPage : Page
     }
 
     public void StopUpdates() { _updateTimer.Stop(); Updates.Cancel(); }
+    private async void TilesetEditorRequested(object? sender,TilesetEditorRequestedEventArgs e)=>await ViewModel.OpenTilesetEditorAsync(e.TilesetId,e.Mode);
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
         WorkspaceSurface.Visibility = Visibility.Collapsed;

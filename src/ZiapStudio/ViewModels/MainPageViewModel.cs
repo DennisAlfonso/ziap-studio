@@ -286,6 +286,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(IsLightingDocumentSelected));
                 OnPropertyChanged(nameof(IsCollisionDocumentSelected));
                 OnPropertyChanged(nameof(IsMapDrawingDocumentSelected));
+                OnPropertyChanged(nameof(IsTilesetDocumentSelected));
+                OnPropertyChanged(nameof(ActiveTilesetDocument));
                 OnPropertyChanged(nameof(ActiveMapDrawingDocument));
                 OnPropertyChanged(nameof(ActiveCollisionDocument));
                 OnPropertyChanged(nameof(IsPrismaticDocumentSelected));
@@ -329,6 +331,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
     public bool IsLightingDocumentSelected => SelectedDocument?.IsLighting == true;
     public bool IsCollisionDocumentSelected => SelectedDocument?.IsCollisions == true;
     public bool IsMapDrawingDocumentSelected=>SelectedDocument?.IsMapDrawing==true;
+    public bool IsTilesetDocumentSelected=>SelectedDocument?.IsTilesets==true;
+    public TilesetDocumentViewModel? ActiveTilesetDocument=>SelectedDocument?.Tilesets;
     public MapDrawingDocumentViewModel? ActiveMapDrawingDocument=>SelectedDocument?.MapDrawing;
     public CollisionDocumentViewModel? ActiveCollisionDocument => SelectedDocument?.Collisions;
     public bool IsPrismaticDocumentSelected => SelectedDocument?.IsPrismatic == true;
@@ -352,7 +356,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         IsFusionAudioDocumentSelected ||
         IsFusionPuzzleDocumentSelected ||
         IsFusionBossDocumentSelected ||
-        IsFusionWorldDocumentSelected || IsLightingDocumentSelected || IsCollisionDocumentSelected || IsMapDrawingDocumentSelected || IsPrismaticDocumentSelected || IsDropTablesDocumentSelected ||
+        IsFusionWorldDocumentSelected || IsLightingDocumentSelected || IsCollisionDocumentSelected || IsMapDrawingDocumentSelected || IsTilesetDocumentSelected || IsPrismaticDocumentSelected || IsDropTablesDocumentSelected ||
         IsFusionStoryDocumentSelected ||
         IsFusionSkillDocumentSelected ||
         IsFusionEnemyDocumentSelected;
@@ -1236,6 +1240,12 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         }
     }
 
+    public async Task OpenTilesetEditorAsync(int tilesetId,string mode)
+    {
+        var explorer=FindExplorerItem(ProjectExplorerNodes,new Uri("rpgmaker://database/tilesets"));
+        if(explorer is null){ErrorMessage="Il menu Tilesets non è disponibile nel progetto.";return;}
+        await OpenDocumentAsync(explorer);ActiveTilesetDocument?.RequestSelection(tilesetId,mode);
+    }
     public async Task OpenDocumentAsync(ProjectExplorerItemViewModel item)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -1318,6 +1328,13 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                     new AtomicJsonFileWriter(fileSystem, _projectWriteCoordinator));
                 tab = DocumentTabViewModel.CreatePrismatic(prismaticDocument, new PrismaticConverterViewModel(prismaticDocument, service));
                 _projectWriteCoordinator?.TrackSnapshot(prismaticDocument.Snapshot);
+            }
+            else if(document is TilesetWorkspaceDocument tilesetDocument)
+            {
+                var files=new FileSystemService();
+                tab=DocumentTabViewModel.CreateTilesets(tilesetDocument,new TilesetDocumentViewModel(tilesetDocument,
+                    new ZiapStudio.Services.Tilesets.TilesetWorkspaceService(files,new AtomicJsonFileWriter(files,_projectWriteCoordinator),_projectWriteCoordinator)));
+                tab.Tilesets!.SaveHandler=()=>SaveDocumentAsync(tab);
             }
             else if(document is MapDrawingWorkspaceDocument mapDrawingDocument)
             {
@@ -1502,6 +1519,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 result = await prismatic.SaveAsync();
                 if (result.Status == DocumentSaveStatus.Saved) _projectWriteCoordinator?.TrackSnapshot(prismatic.Document.Snapshot);
             }
+            else if(document.Tilesets is{} tilesets){result=await tilesets.SaveAsync();}
             else if(document.MapDrawing is{} drawing){result=await drawing.SaveAsync();}
             else if (document.Collisions is { } collisions)
             {
@@ -1627,7 +1645,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
     public void UndoSelectedDocument()
     {
         if (SelectedDocument?.EditSession?.Undo() == true ||
-            SelectedDocument?.FusionBossEditSession?.Undo() == true || SelectedDocument?.MapDrawing?.Undo()==true || SelectedDocument?.Lighting?.Undo() == true || SelectedDocument?.Collisions?.Undo() == true || SelectedDocument?.Prismatic?.Undo() == true || SelectedDocument?.DropTables?.Undo() == true)
+            SelectedDocument?.FusionBossEditSession?.Undo() == true || SelectedDocument?.Tilesets?.Undo()==true || SelectedDocument?.MapDrawing?.Undo()==true || SelectedDocument?.Lighting?.Undo() == true || SelectedDocument?.Collisions?.Undo() == true || SelectedDocument?.Prismatic?.Undo() == true || SelectedDocument?.DropTables?.Undo() == true)
         {
             StatusMessage = $"Annullata l'ultima modifica in {SelectedDocument.DisplayName}.";
         }
@@ -1636,7 +1654,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
     public void RedoSelectedDocument()
     {
         if (SelectedDocument?.EditSession?.Redo() == true ||
-            SelectedDocument?.FusionBossEditSession?.Redo() == true || SelectedDocument?.MapDrawing?.Redo()==true || SelectedDocument?.Lighting?.Redo() == true || SelectedDocument?.Collisions?.Redo() == true || SelectedDocument?.Prismatic?.Redo() == true || SelectedDocument?.DropTables?.Redo() == true)
+            SelectedDocument?.FusionBossEditSession?.Redo() == true || SelectedDocument?.Tilesets?.Redo()==true || SelectedDocument?.MapDrawing?.Redo()==true || SelectedDocument?.Lighting?.Redo() == true || SelectedDocument?.Collisions?.Redo() == true || SelectedDocument?.Prismatic?.Redo() == true || SelectedDocument?.DropTables?.Redo() == true)
         {
             StatusMessage = $"Ripristinata l'ultima modifica in {SelectedDocument.DisplayName}.";
         }

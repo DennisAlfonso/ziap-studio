@@ -22,7 +22,60 @@ movimento e attivazione delle forme mediante switch. Nessuna mappa del gioco
 è stata riscritta e nessun ostacolo dei test è pubblicato.
 Evidenze: [CollisionFixesAudit.json](CollisionFixesAudit.json).
 
+## Organizzazione del lavoro — revisione UX del 12 dicembre 2026
+
+La revisione dell'editor esistente segue la disposizione di **Disegno**:
+strumenti in alto, scelta del comportamento e mappe a sinistra, area centrale,
+proprietà contestuali a destra e barra di stato. Non introduce l'editor delle
+collisioni tileset, previsto come passaggio successivo, né cambia il bridge di gioco.
+
+- **Vista Movimento / Proiettili / Visione** mostra i comportamenti pertinenti,
+  includendo insieme geometrie ereditate e forme locali. Le opzioni Interazioni,
+  Bersagli e Giocatore aggiungono riferimenti. Cambiare vista modifica solo
+  l'anteprima, senza alterare dati o comportamento delle nuove forme.
+- **Nuova collisione** contiene i profili Solido, Movimento, Proiettili e Visione,
+  il nome, i tre canali indipendenti e l'intervento sul terreno. Scegliere un
+  profilo prepara il disegno; non modifica le forme già presenti. Le categorie
+  del movimento e l'attivazione tramite switch rimangono in una sezione espandibile.
+- **Proprietà** si apre selezionando una forma sulla mappa, una forma locale o
+  una sorgente. Le forme locali sono elencate una volta ciascuna, anche quando
+  condivise da più canali. Nome, geometria e canali della selezione sono distinti
+  dalle impostazioni della nuova forma. File, flag e dati originali sono nei dettagli.
+- **Scenario** raccoglie giocatore di prova, tileset, switch, variabili e pagine.
+  Il profilo globale del corpo dell'attore si modifica qui o dal collegamento
+  contestuale del corpo del giocatore.
+- **Diagnostica** raccoglie visibilità per sorgente, origini ricercabili, catture
+  runtime, recupero della bozza, plugin e limiti. I sistemi MZ, Grid Free, YEP e
+  MapEnhancer non sono più livelli da gestire nella palette ordinaria. La
+  visibilità manuale produce una vista personalizzata, ripristinabile a Movimento.
+- **Bozza locale / Da salvare / Pubblicata / Da verificare** distinguono lo stato
+  del lavoro. Una sorgente obsoleta mostra un avviso persistente con accesso
+  diretto al confronto e recupero; non viene aggirato alcun blocco di pubblicazione.
+
+I pannelli laterali sono ridimensionabili con trascinamento o frecce sulla
+barra di separazione, richiudibili e adattivi. La sessione conserva larghezze,
+vista, camera e impostazioni della nuova forma. Le sessioni della vecchia UI
+mantengono camera/scenario/selezione e partono dalla vista Movimento, evitando
+di riproporre tutti i canali bozza sovrapposti.
+
+Scorciatoie: **H** seleziona/sposta, **R** rettangolo, **O** cerchio,
+**P** pennello, **0** adatta. **Spazio + trascinamento** e tasto centrale spostano
+la vista anche mentre è attivo uno strumento di disegno. Esc annulla il tratto.
+Il salvataggio della camera viene sospeso durante il caricamento, per evitare
+che la riapertura sostituisca lo zoom conservato con quello iniziale.
+
+Il servizio comunica a ogni lettura della mappa se esiste il database opzionale
+`data/fusion/maps.json`: se assente, il renderer apre direttamente la mappa nativa.
+La richiesta del file assente sul virtual host WebView2 produceva `Failed to fetch`.
+Gli altri errori di lettura e le identità delle mappe estese rimangono verificati.
+
 ## Apertura e sorgenti
+
+L'editor condiviso per i tile è in **Database → Tilesets**, con proprietà native
+e Pixel-Free. Il [Workspace Tilesets](TilesetWorkspace.md) descrive il bridge
+1.2.0, l'applicazione dei profili e l'ordine rispetto alle eccezioni della mappa.
+L'anteprima Collisioni integra i profili pubblicati e ne mostra la provenienza
+senza aggiungere un ulteriore livello alla palette ordinaria.
 
 `World → Mappe → Collisioni` apre l'editor di ispezione delle mappe RPG Maker MZ.
 Il documento è disponibile anche senza Alpha ABS: in quel caso mostra le
@@ -35,7 +88,7 @@ sorgenti native MZ. I sistemi aggiuntivi vengono rilevati dal registry attivo
   mappe mancanti e file su disco senza voce in MapInfos.
 - Tilemap originale MZ, eventi con grafica MZ, zoom sul cursore, pan, Adatta,
   scala 1:1, coordinate in pixel e griglia dei pixel dagli ingrandimenti 800%.
-- Livelli separati: flag e bordi MZ, terreno Grid Free, corpi evento, estensioni
+- Sorgenti separate in Diagnostica: flag e bordi MZ, terreno Grid Free, corpi evento, estensioni
   YEP, aree d'interazione, hitbox danni, restrizioni dei proiettili, visione,
   MapEnhancer e corpo del giocatore.
 - Elenco delle sorgenti e inspector con file, posizione nella sorgente,
@@ -78,10 +131,11 @@ nel gioco con **Applica nel gioco**. Fusion carica i dati pubblicati tramite
   I flag MZ continuano a mostrare la sorgente originale come riferimento.
 - **Ripristina terreno ereditato** rimuove le sostituzioni nelle celle disegnate;
   conserva le forme locali, eliminabili separatamente.
-- In Origini selezionare una forma locale e aprire Modifica per cambiare nome,
+- Selezionare una forma sulla mappa o nell'elenco Forme locali per cambiare nome,
   coordinate, misure, canali, categorie e condizione oppure eliminarla.
-  **Corpo dell'attore selezionato** assegna un profilo globale all'attore scelto
-  in Stato, senza modificare Actors.json. Eventi e hurtbox restano in ispezione.
+  **Scenario → Giocatore di prova → Modifica il corpo dell'attore** assegna un
+  profilo globale all'attore scelto, senza modificare Actors.json. Eventi e
+  hurtbox restano in ispezione.
 - Ogni tratto/proprietà/eliminazione è una singola operazione annullabile.
   Annulla/ripeti riguarda la mappa corrente (anche attraverso cambi tileset),
   con 50 operazioni di cronologia. Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z e Ctrl+S sono
@@ -303,6 +357,11 @@ salvataggio è in memoria; i test C# verificano le scritture reali in progetti
 temporanei, le modifiche esterne e la conservazione dei file originali.
 Confronta gli hash dei
 file del gioco prima e dopo e salva schermata/report sotto `.codex-temp/collision-tests`.
+`collision-workflow.checks.mjs`, eseguito dallo smoke, verifica separazione fra
+vista e dati, profili per le sole nuove forme, elenco senza duplicazioni dei
+canali, proprietà contestuali, pan con Spazio, pannelli ridimensionabili e
+recupero delle bozze bloccate. Produce `workflow.json`, `workflow.png` e
+`recovery.png`, oltre alle schermate dell'editor ampio e compatto.
 
 Il percorso WinUI/WebView2 può essere verificato senza avviare i normali
 servizi di Studio compilando con `-p:ZiapUiSmokeTest=true`, impostando
@@ -311,6 +370,29 @@ con `--collision-smoke`. Il test è compilato solo nel profilo smoke.
 Verifica host nativo, caricamento della mappa, geometria YEP, cambio modello
 e riapertura del documento, modifiche via messaggi al vero host C#,
 stato dirty e cronologia mantenuti dopo la ricreazione del WebView.
+
+Esiti della revisione UX del 12 dicembre:
+
+- 29 test C# Collisioni superati, compresa l'apertura nativa senza il database
+  opzionale Disegno e il rilevamento della sua aggiunta alla rilettura.
+- Smoke browser su dieci mappe reali, 90 mappe nel navigatore: nessuna eccezione,
+  hash dei file di gioco invariati. Passano anche i controlli del nuovo flusso,
+  le viste a 1540/900/600 px, tastiera, tooltip e risorse delle icone.
+- Test bridge, authoring e runtime JavaScript superati.
+- Collaudo WinUI/WebView2 sulla copia isolata
+  `.codex-temp/collision-ux-native/project`: riapertura, cronologia, pubblicazione,
+  rivalidazione con backup e assegnazione/pubblicazione del corpo attore superati.
+  Report e schermata in `.codex-temp/collision-ux-native/results`.
+
+Controlli generali ulteriori: la prima suite congiunta ha superato 918 test e
+fallito i 40 test differenziali Git; rieseguiti isolatamente, tutti i 40 passano.
+Non è stata individuata la causa dell'interferenza nella suite congiunta.
+Lo smoke Illuminazione si ferma sul trascinamento della panoramica anche usando
+il file condiviso `editor-icons.js` della revisione HEAD. Lo smoke Disegno sulla
+fixture locale esistente si ferma sull'aspettativa dirty del primo tratto;
+quell'editor non usa il file condiviso e i suoi sorgenti non sono stati modificati.
+Questi controlli non certificano una suite generale interamente verde e non
+sono stati alterati per nascondere le anomalie.
 
 Le fixture `tests/collision-runtime-native.fixture.cjs` e
 `tests/collision-runtime-boot.fixture.cjs` usano il launcher NW.js di Fusion.

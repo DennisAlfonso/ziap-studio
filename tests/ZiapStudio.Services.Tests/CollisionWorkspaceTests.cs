@@ -83,6 +83,21 @@ public sealed class CollisionWorkspaceTests
     }
 
     [Fact]
+    public async Task NativeMapsDoNotRequireDrawingDatabase_AndReloadDetectsItsAddition()
+    {
+        using var w = new TestWorkspace(); Setup(w); var project = Project(w.RootPath);
+        var descriptor = Assert.Single(await new CollisionIntegrationProvider(new()).GetDocumentsAsync(project));
+        var service = Service(); var workspace = await service.LoadAsync(project, descriptor);
+        var native = await service.LoadMapAsync(workspace, 1);
+        Assert.False(native.HasMapDrawingData);
+        w.WriteFile("data/fusion/maps.json", "{\"schema\":\"fusion.maps/v1\",\"maps\":{}}");
+        var reloaded = await service.LoadMapAsync(workspace, 1);
+        Assert.True(reloaded.HasMapDrawingData);
+        Assert.Equal(native.SourceHash, reloaded.SourceHash);
+        Assert.True(JsonNode.DeepEquals(native.Map, reloaded.Map));
+    }
+
+    [Fact]
     public async Task RealProjectExportsTheProductionServicePayloadWhenRequested()
     {
         var root = Environment.GetEnvironmentVariable("ZIAP_COLLISION_PROJECT");

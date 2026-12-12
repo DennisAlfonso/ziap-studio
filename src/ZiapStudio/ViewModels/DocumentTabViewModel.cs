@@ -26,7 +26,8 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         PrismaticConverterViewModel? prismatic = null,
         DropTablesViewModel? dropTables = null,
         CollisionDocumentViewModel? collisions = null,
-        MapDrawingDocumentViewModel? mapDrawing = null)
+        MapDrawingDocumentViewModel? mapDrawing = null,
+        TilesetDocumentViewModel? tilesets = null)
     {
         DropTables = dropTables;
         if (DropTables is not null) DropTables.PropertyChanged += DropTablesChanged;
@@ -48,6 +49,7 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         Lighting = lighting;
         Collisions = collisions;
         MapDrawing=mapDrawing;
+        Tilesets=tilesets;if(Tilesets is not null)Tilesets.PropertyChanged+=Lighting_PropertyChanged;
         if(MapDrawing is not null)MapDrawing.PropertyChanged+=Lighting_PropertyChanged;
         if (Lighting is not null) Lighting.PropertyChanged += Lighting_PropertyChanged;
         if (Collisions is not null) Collisions.PropertyChanged += Lighting_PropertyChanged;
@@ -92,6 +94,8 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
     public bool IsLighting => Lighting is not null;
     public bool IsCollisions => Collisions is not null;
     public bool IsMapDrawing=>MapDrawing is not null;
+    public bool IsTilesets=>Tilesets is not null;
+    public TilesetDocumentViewModel? Tilesets {get;}
     public MapDrawingDocumentViewModel? MapDrawing {get;}
     public CollisionDocumentViewModel? Collisions { get; }
     public bool IsPrismatic => Prismatic is not null;
@@ -132,13 +136,13 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
     public FusionBossEditSession? FusionBossEditSession { get; private set; }
 
     public bool IsDirty => EditSession?.IsDirty == true ||
-        FusionAudio?.IsDirty == true || MapDrawing?.IsDirty==true || Lighting?.IsDirty == true || Collisions?.IsDirty == true || Prismatic?.IsDirty == true || DropTables?.IsDirty == true ||
+        FusionAudio?.IsDirty == true || Tilesets?.IsDirty==true || MapDrawing?.IsDirty==true || Lighting?.IsDirty == true || Collisions?.IsDirty == true || Prismatic?.IsDirty == true || DropTables?.IsDirty == true ||
         FusionBossEditSession?.IsDirty == true;
 
-    public bool CanUndo => EditSession?.CanUndo == true || MapDrawing?.CanUndo==true || Lighting?.CanUndo == true || Collisions?.CanUndo == true || Prismatic?.CanUndo == true || DropTables?.CanUndo == true ||
+    public bool CanUndo => EditSession?.CanUndo == true || Tilesets?.CanUndo==true || MapDrawing?.CanUndo==true || Lighting?.CanUndo == true || Collisions?.CanUndo == true || Prismatic?.CanUndo == true || DropTables?.CanUndo == true ||
         FusionBossEditSession?.CanUndo == true;
 
-    public bool CanRedo => EditSession?.CanRedo == true || MapDrawing?.CanRedo==true || Lighting?.CanRedo == true || Collisions?.CanRedo == true || Prismatic?.CanRedo == true || DropTables?.CanRedo == true ||
+    public bool CanRedo => EditSession?.CanRedo == true || Tilesets?.CanRedo==true || MapDrawing?.CanRedo==true || Lighting?.CanRedo == true || Collisions?.CanRedo == true || Prismatic?.CanRedo == true || DropTables?.CanRedo == true ||
         FusionBossEditSession?.CanRedo == true;
 
     public static DocumentTabViewModel CreateProjectOverview(string projectId) => new(
@@ -213,6 +217,7 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
     public static DocumentTabViewModel CreateCollisions(CollisionWorkspaceDocument document, CollisionDocumentViewModel collisions) =>
         new(document.Descriptor, database: null, collisions: collisions);
     public static DocumentTabViewModel CreateMapDrawing(MapDrawingWorkspaceDocument document,MapDrawingDocumentViewModel model)=>new(document.Descriptor,database:null,mapDrawing:model);
+    public static DocumentTabViewModel CreateTilesets(TilesetWorkspaceDocument document,TilesetDocumentViewModel model)=>new(document.Descriptor,database:null,tilesets:model);
 
     public static DocumentTabViewModel CreatePrismatic(PrismaticConverterDocument document, PrismaticConverterViewModel model) =>
         new(document.Descriptor, database: null, prismatic: model);
@@ -297,6 +302,7 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
 
     public void Dispose()
     {
+        if(Tilesets is not null)Tilesets.PropertyChanged-=Lighting_PropertyChanged;
         if (DropTables is not null) DropTables.PropertyChanged -= DropTablesChanged;
         if (Prismatic is not null) Prismatic.PropertyChanged -= PrismaticChanged;
         Lighting?.CloseExternalSurfaces();

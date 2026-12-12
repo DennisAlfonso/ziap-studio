@@ -23,7 +23,7 @@ internal sealed class RpgMakerMzProjectProvider : IProjectProvider
         ("Troops.json", "Truppe", "troops"),
         ("States.json", "Stati", "states"),
         ("Animations.json", "Animazioni", "animations"),
-        ("Tilesets.json", "Tileset", "tilesets"),
+        ("Tilesets.json", "Tilesets", "tilesets"),
         ("System.json", "Sistema", null),
     ];
 

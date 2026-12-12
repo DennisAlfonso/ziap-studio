@@ -69,7 +69,7 @@
         }
         return { pass: false, flag: null, tileId: null, source: 'Nessun tile determinante' };
     }
-    function build({ mapId, map, gameMap, plugins, actor, actorPosition, actorProfiles = {}, skill, enhancer = { collisions: [], layers: [] } }) {
+    function build({ mapId, map, gameMap, plugins, actor, actorPosition, actorProfiles = {}, tilesetCollisions = null, skill, enhancer = { collisions: [], layers: [] } }) {
         const tw = gameMap.tileWidth(), th = gameMap.tileHeight(), flags = gameMap.tilesetFlags();
         const grid = registration(plugins, 'Alpha_ABSZ_Ext_GridFreeMovement');
         const abs = registration(plugins, 'Alpha_ABSZ');
@@ -78,6 +78,11 @@
         const mapEnhancer = registration(plugins, 'PKD_MapEnhancer');
         const fusionBridge = registration(plugins,'ZDP_FusionCollisions');
         const records = [], cells = [], diagnostics = [], groups = new Map();
+        const pixelResolver=globalThis.FHD?.FusionCollisions;
+        if(tilesetCollisions){if(!pixelResolver)throw Error('Resolver Pixel-Free non disponibile.');pixelResolver.validateTilesets(tilesetCollisions);
+            if(tilesetCollisions.tileSize!==tw||tw!==th)throw Error('Misura tile Pixel-Free diversa dalla mappa.');
+            for(const[id,set]of Object.entries(tilesetCollisions.tilesets))if(globalThis.$dataTilesets?.[id]&&JSON.stringify(set.sourceNames)!==JSON.stringify(globalThis.$dataTilesets[id].tilesetNames))throw Error('Fogli del tileset '+id+' cambiati: riallinea Pixel-Free.');}
+        const pixelProtected=new Set((map.events||[]).filter(e=>e&&(/<FusionPuzzle\s*:/i.test(e.note||'')||(e.pages||[]).some(p=>p.image?.tileId>0||(p.list||[]).some(c=>[108,408].includes(c.code)&&/<FusionPuzzle\s*:/i.test(c.parameters?.[0]||''))))).map(e=>`${e.x},${e.y}`));
         const mapPath = `data/Map${String(mapId).padStart(3, '0')}.json`;
         const defaults = {
             movement: parameterConfig(setting(grid, 'eventDefaultColliderConfig:struct', { type: 'c', dx: 0, dy: 4, radius: 14 })),
@@ -116,6 +121,7 @@
         }
         for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) {
             const stack = stackAt(x, y), decisions = [1, 2, 4, 8].map(bit => firstDecision(stack, flags, bit));
+            const pixel=tilesetCollisions?pixelResolver.resolveTileCell(tilesetCollisions,stack,flags,pixelProtected.has(`${x},${y}`)):null;
             const nativeMask = decisions.reduce((n, d, i) => n | (d.pass ? 0 : (1 << i)), 0);
             const region = gameMap.regionId(x, y), terrain = gameMap.terrainTag(x, y);
             const cell = { x, y, nativeMask, region, terrain, gridBlocked: false, projectile: false, vision: false };
@@ -127,10 +133,17 @@
             if (grid && abs) {
                 const regionBlock = restrictMovementRegions.includes(region), terrainBlock = restrictMovementTerrain.includes(terrain);
                 cell.gridBlocked = regionBlock || terrainBlock || !(fusionBridge?[1,2,4,8]:[2,4,6,8]).every(bit => firstDecision(stack, flags, bit).pass);
+                if(pixel?.customMovement)cell.gridBlocked=regionBlock||terrainBlock||pixel.movementMask!==0;
                 if (cell.gridBlocked) addCellGroup('grid', regionBlock ? `region:${region}` : terrainBlock ? `terrain:${terrain}` : 'passage',
                     regionBlock ? `Regione ${region} vietata al movimento` : terrainBlock ? `Terrain ${terrain} vietato al movimento` : 'Terreno generato da Grid Free',
                     regionBlock || terrainBlock ? pluginSource(grid, regionBlock ? 'noMovementPassRegionIds:intA' : 'noMovementPassTerrainTags:intA') :
                         { file: fusionBridge?.sourcePath||grid.sourcePath, kind: 'derived', raw: `checkPassage: maschere ${fusionBridge?'1,2,4,8 (bridge Fusion)':'2,4,6,8'} → cella piena`, mapFile: mapPath }, cell);
+            }
+            if(pixel&&fusionBridge)for(const r of pixel.shapes){
+                const channel=({movement:'grid',projectiles:'projectile',vision:'vision'})[r.channel];
+                records.push({id:`tileset:${x}:${y}:${r.layer}:${r.channel}:${r.index}`,channel,title:`Pixel-Free · tileset #${r.tilesetId} · tile ${r.tileId}`,
+                    shape:{...r.shape,x:r.shape.x+x*tw,y:r.shape.y+y*th},groundCell:{x,y},active:true,certainty:'configuration',
+                    source:{file:'data/fusion/tileset-collisions.json',pointer:`/tilesets/${r.tilesetId}/tiles/${r.tileId}/${r.channel}/shapes/${r.index}`,kind:'tileset',raw:r.shape},reason:'Geometria condivisa del tileset; gli altri strati e vincoli conservano il proprio contributo.'});
             }
             if (abs) {
                 const projectileGlobal = restrictProjectileRegions.includes(region) || restrictProjectileTerrain.includes(terrain);

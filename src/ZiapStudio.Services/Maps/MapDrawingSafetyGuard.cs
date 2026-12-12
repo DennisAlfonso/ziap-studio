@@ -10,8 +10,10 @@ public sealed class MapDrawingSafetyGuard
     private readonly IRpgMakerProcessProvider _provider;
     private readonly object _gate=new();
     private bool? _running;private bool _needsValidation;private int _generation;private string? _checkError;
-    public MapDrawingSafetyGuard(IRpgMakerProcessProvider? provider=null,ProjectWriteCoordinator? coordinator=null)
+    private readonly string _workspaceName;
+    public MapDrawingSafetyGuard(IRpgMakerProcessProvider? provider=null,ProjectWriteCoordinator? coordinator=null,string workspaceName="Disegno")
     {
+        _workspaceName=workspaceName;
         _provider=provider??new SystemRpgMakerProcessProvider(failClosed:true);
         if(coordinator is not null)
         {
@@ -41,8 +43,8 @@ public sealed class MapDrawingSafetyGuard
     }
     public bool CanEditCached {get{lock(_gate)return _running==false&&!_needsValidation;}}
     private MapDrawingSafetyState Current()=>new(_running!=false||_needsValidation,_running==true,_running is null,_needsValidation,_running==false,
-        _running==true?"Disegno sospeso: chiudi tutte le istanze di RPG Maker MZ. Il lavoro già eseguito resta in memoria.":
-        _running is null?"Disegno sospeso: non è possibile verificare che RPG Maker MZ sia chiuso.":
+        _running==true?$"{_workspaceName} sospeso: chiudi tutte le istanze di RPG Maker MZ. Il lavoro già eseguito resta in memoria.":
+        _running is null?$"{_workspaceName} sospeso: non è possibile verificare che RPG Maker MZ sia chiuso.":
         _needsValidation?"RPG Maker MZ è chiuso. Rivalida le sorgenti prima di riprendere; puoi salvare la bozza locale.":"RPG Maker MZ chiuso",_generation);
     public void RequireValidation(){lock(_gate){_needsValidation=true;_generation++;}}
     public void AssertMakerClosed()

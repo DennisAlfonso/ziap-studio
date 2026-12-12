@@ -1,11 +1,12 @@
 /*:
  * @target MZ
- * @plugindesc [ZIAP 1.1.0] Collisioni locali: movimento, percorso, proiettili e visione.
+ * @plugindesc [ZIAP 1.2.0] Collisioni locali e tileset Pixel-Free.
  * @author ZIAP Studio
  * @orderAfter Alpha_ABSZ_Ext_GridFreeMovement
  * @help
  * Installare dopo Grid Free e ZDP_YEPHitbox_GridFreeCompat.
  * Dati: data/fusion/collisions.json, pubblicati dal workspace Collisioni.
+ * Profili condivisi: data/fusion/tileset-collisions.json, dal workspace Tilesets.
  * fusionCollisionIgnore: projectiles (nota skill) ignora solo le forme locali
  * dei proiettili. Non modifica divieti Alpha, bersagli, danni o potere perforante.
  * FHD.FusionCollisions.reload() rilegge i dati durante un playtest NW.js.
@@ -18,9 +19,10 @@
     if (root.Game_Map && root.DataManager && root.AAMapCollisionsManager) api.install();
 })(globalThis, root => {
     'use strict';
-    const SCHEMA = 'fusion.collisions/v1', VERSION = '1.1.0', EPS = 1e-8;
-    let installed = false, current = null, generation = 0, buildingGrid = false, terrainQuery = 0, enhancerCache = null;
+    const SCHEMA = 'fusion.collisions/v1', TILE_SCHEMA = 'fusion.tileset-collisions/v1', VERSION = '1.2.0', EPS = 1e-8;
+    let installed = false, current = null, generation = 0, buildingGrid = false, terrainQuery = 0, enhancerCache = null, tileCache = null;
     const hits = new WeakSet(), gridEdges = new WeakMap(), owners = new WeakMap();
+    const EMPTY_VARIANT = {shapes:[],groundOverrides:[]};
     const bounds = s => s.type === 'circle' ? { x: s.x - s.radius, y: s.y - s.radius, width: 2 * s.radius, height: 2 * s.radius } : s;
     function segmentRect(a, b, r) {
         let lo = 0, hi = 1;
@@ -89,6 +91,60 @@
         }
         return data;
     }
+    function validateTilesets(data) {
+        const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
+        if(!data||data.schema!==TILE_SCHEMA||!integer(data.tileSize,8,256)||!data.tilesets||typeof data.tilesets!=='object'||Array.isArray(data.tilesets)||Object.keys(data.tilesets).length>10000)throw Error('Fusion Pixel-Free: database non valido.');
+        for(const [key,set]of Object.entries(data.tilesets)){
+            if(!/^[1-9]\d*$/.test(key)||!set||!Array.isArray(set.sourceNames)||set.sourceNames.length!==9||set.sourceNames.some(n=>typeof n!=='string')||!set.tiles||typeof set.tiles!=='object'||Array.isArray(set.tiles)||Object.keys(set.tiles).length>8192)throw Error('Fusion Pixel-Free: tileset non valido.');
+            for(const [id,p]of Object.entries(set.tiles)){
+                const n=+id,kind=Math.floor((n-2048)/48),count=n<2816&&kind>=4&&kind%2===1?4:n>=4352&&n<5888||n>=5888&&Math.floor(kind/8)%2===1?16:48;
+                if(!/^[1-9]\d*$/.test(id)||!(n<1024||n>=1536&&n<1664||n>=2048&&n<8192&&(n-2048)%48<count)||!p||!['movement','projectiles','vision'].some(c=>p[c]))throw Error('Fusion Pixel-Free: tile non valido.');
+                for(const channel of ['movement','projectiles','vision'])if(p[channel]){
+                    const r=p[channel];if(!['inherit','clear','shapes'].includes(r.mode)||!Array.isArray(r.shapes)||r.shapes.length>512||(r.mode==='shapes'?r.shapes.length===0:r.shapes.length!==0))throw Error('Fusion Pixel-Free: comportamento non valido.');
+                    for(const s of r.shapes){if(!s||!integer(s.x,0,data.tileSize)||!integer(s.y,0,data.tileSize)||!(s.type==='rect'?integer(s.width,1,data.tileSize)&&integer(s.height,1,data.tileSize)&&s.x+s.width<=data.tileSize&&s.y+s.height<=data.tileSize:s.type==='circle'&&integer(s.radius,1,data.tileSize)&&s.x-s.radius>=0&&s.y-s.radius>=0&&s.x+s.radius<=data.tileSize&&s.y+s.radius<=data.tileSize))throw Error('Fusion Pixel-Free: forma fuori dal tile.');}
+                }
+            }
+        }return data;
+    }
+    // Shared by the game and Studio. Explicit tile geometry replaces that
+    // layer's native flag, while the other layers/events keep their contribution.
+    function resolveTileCell(data,stack,flags,protectedMovement=false) {
+        const profile=item=>item.source==='eventTile'?null:data?.tilesets?.[item.tilesetId]?.tiles?.[item.localTileId??item.tileId];
+        const decisions=[1,2,4,8].map(bit=>{
+            let custom=false;for(const item of stack){const r=!protectedMovement&&profile(item)?.movement;if(r&&r.mode!=='inherit'){custom=true;continue;}const f=flags[item.tileId]||0;if(f&16)continue;return{custom,pass:(f&bit)===0};}return{custom,pass:custom};
+        });
+        const shapes=[];
+        for(const channel of ['movement','projectiles','vision'])for(const item of stack){
+            const r=profile(item)?.[channel];
+            if(channel==='movement'){
+                if(protectedMovement)break;
+                if(!r||r.mode==='inherit'){if((flags[item.tileId]||0)&16)continue;break;}
+            }
+            if(r?.mode==='shapes')for(const [i,s]of r.shapes.entries())shapes.push({channel,shape:{...s},tileId:item.localTileId??item.tileId,tilesetId:item.tilesetId,layer:item.layer,index:i});
+        }
+        return{customMovement:decisions.some(d=>d.custom),movementMask:decisions.reduce((mask,d,i)=>mask|(d.pass?0:1<<i),0),shapes};
+    }
+    function tileGeometry(a) {
+        const gm=root.$gameMap,data=root.$dataFusionTilesetCollisions;if(!data||!Object.keys(data.tilesets).length)return{records:[],masks:new Map()};
+        const plan=root.FHD?.FusionMaps?.planFor?.(),used=plan?plan.sources.map(s=>s.id):[gm.tilesetId()];if(!used.some(id=>data.tilesets[id]))return{records:[],masks:new Map()};
+        if(data.tileSize!==gm.tileWidth()||data.tileSize!==gm.tileHeight())throw Error('Fusion Pixel-Free: misura tile cambiata. Ripubblicare i profili.');
+        for(const id of used)if(data.tilesets[id]&&JSON.stringify(data.tilesets[id].sourceNames)!==JSON.stringify(root.$dataTilesets[id]?.tilesetNames))throw Error('Fusion Pixel-Free: fogli del tileset '+id+' cambiati. Riallineare e ripubblicare.');
+        const important=(gm.events?.()||[]).filter(e=>e.tileId?.()>0||a.protectedEventIds.includes(e.eventId?.()));
+        const signature=JSON.stringify(important.map(e=>[e.eventId(),e.tileId(),e.x,e.y,e._pageIndex]));
+        if(tileCache?.map===root.$dataMap&&tileCache.data===data&&tileCache.variant===a.variant&&tileCache.tileset===gm.tilesetId()&&tileCache.signature===signature)return tileCache.value;
+        const records=[],masks=new Map(),flags=gm.tilesetFlags(),tw=gm.tileWidth(),th=gm.tileHeight();
+        const reference=id=>root.FHD?.FusionMaps?.reference?.(id)||{tileId:id,localTileId:id,tilesetId:gm.tilesetId()};
+        const protectedCells=new Set(a.protectedCells);for(const id of a.protectedEventIds){const e=gm.event(id);if(e)protectedCells.add(`${Math.floor(e.x)},${Math.floor(e.y)}`);}
+        for(let y=0;y<gm.height();y++)for(let x=0;x<gm.width();x++){
+            const key=`${x},${y}`,events=gm.tileEventsXy(x,y),protectedMovement=protectedCells.has(key);
+            const stack=events.map(e=>({...reference(e.tileId()),source:'eventTile'})).concat(gm.layeredTiles(x,y).map((id,i)=>({...reference(id),source:'mapLayer',layer:3-i})));
+            const resolved=resolveTileCell(data,stack,flags,protectedMovement);
+            const replaced=a.ground.has(key)&&!protectedMovement&&!events.some(e=>(flags[e.tileId()]&16)===0);
+            if(resolved.customMovement&&!replaced)masks.set(key,resolved.movementMask);
+            for(const r of resolved.shapes){if(r.channel==='movement'&&replaced)continue;records.push({id:`@tile:${x}:${y}:${r.layer}:${r.channel}:${r.index}`,channels:[r.channel],shape:{...r.shape,x:r.shape.x+x*tw,y:r.shape.y+y*th},tileSource:{tilesetId:r.tilesetId,tileId:r.tileId}});}
+        }
+        const value={records,masks};tileCache={map:root.$dataMap,data,variant:a.variant,tileset:gm.tilesetId(),signature,value};return value;
+    }
     class Index {
         constructor(shapes, cellSize=96) {
             this.buckets = new Map(); this.large = []; this.cellSize = cellSize; this.count=shapes.length;
@@ -114,12 +170,13 @@
         const m = data.maps[gm.mapId()];
         if (m && (m.width !== gm.width() || m.height !== gm.height() || m.tileWidth !== gm.tileWidth() || m.tileHeight !== gm.tileHeight()))
             throw Error(`Fusion Collisioni: Map${gm.mapId()} ha dimensioni diverse dai dati pubblicati. Ripubblicare da Studio.`);
-        const v = m?.variants[gm.tilesetId()] || {shapes:[],groundOverrides:[]};
+        const v = m?.variants[gm.tilesetId()] || EMPTY_VARIANT;
         const protectedEvents=(root.$dataMap?.events||[]).filter(e=>e&&(/<FusionPuzzle\s*:/i.test(e.note||'')||e.pages.some(p=>p.image?.tileId>0||p.list?.some(c=>[108,408].includes(c.code)&&/<FusionPuzzle\s*:/i.test(c.parameters?.[0]||'')))));
         current = {key,variant:v,ground:new Set(v.groundOverrides.filter(c=>c.channels.includes('movement')).map(c=>`${c.x},${c.y}`)),
             protectedCells:new Set(protectedEvents.map(e=>`${e.x},${e.y}`)),protectedEventIds:protectedEvents.map(e=>e.id),
             colliders:[],projectileColliders:[],navMasks:new Map(),navIndexes:new Map(),groupIndexes:new Map(),byId:new Map()};
-        const enabled=v.shapes.filter(s=>!s.condition||root.$gameSwitches?.value(s.condition.switchId)===s.condition.value);
+        const tiles=tileGeometry(current);current.tileMasks=tiles.masks;current.tilesetShapeCount=tiles.records.length;
+        const enabled=[...tiles.records,...v.shapes.filter(s=>!s.condition||root.$gameSwitches?.value(s.condition.switchId)===s.condition.value)];
         for(const channel of ['movement','projectiles','vision']) current[channel]=new Index(enabled.filter(s=>s.channels.includes(channel)));
         for(const s of enabled.filter(s=>s.channels.includes('movement')||s.channels.includes('projectiles'))) {
             const g=s.shape,c=new root.AACollider(g.type==='circle'?{type:'c',radius:g.radius,dx:0,dy:0,flag:'ziap-local'}:{type:'b',width:g.width,height:g.height,dx:0,dy:0,flag:'ziap-local'});
@@ -215,7 +272,7 @@
         }return [];
     }
     function invalidate() {
-        generation++; current=null;enhancerCache=null;
+        generation++; current=null;enhancerCache=null;tileCache=null;
         root.AAMapCollisionsManager?.invalidateTilemapColliders(); root.AAGridMapManager?.invalidateMapGrid();
     }
     function terrainCall(fn,self,args=[]){terrainQuery++;try{return fn.apply(self,args);}finally{terrainQuery--;}}
@@ -308,10 +365,11 @@
     function install() {
         if(installed) return; installed=true;
         if(!root.AAGridMapManager||!root.AACharMovementUtils||!root.AAProjectile) throw Error('Fusion Collisioni richiede Alpha ABS e Grid Free; caricarlo dopo i bridge di compatibilità.');
-        root.$dataFusionCollisions=null;
+        root.$dataFusionCollisions=null;root.$dataFusionTilesetCollisions=null;
         root.DataManager._databaseFiles.push({name:'$dataFusionCollisions',src:'fusion/collisions.json'});
+        root.DataManager._databaseFiles.push({name:'$dataFusionTilesetCollisions',src:'fusion/tileset-collisions.json'});
         const onLoad=root.DataManager.onLoad;
-        root.DataManager.onLoad=function(object) { if(object===root.$dataFusionCollisions) {validate(object);invalidate();} return onLoad.call(this,object); };
+        root.DataManager.onLoad=function(object) { if(object===root.$dataFusionCollisions) {validate(object);invalidate();} if(object===root.$dataFusionTilesetCollisions){validateTilesets(object);tileCache=null;invalidate();} return onLoad.call(this,object); };
         const setup=root.Game_Map.prototype.setup;
         root.Game_Map.prototype.setup=function(mapId){assertMapSource(mapId);return setup.call(this,mapId);};
         function stateChanged(){
@@ -335,6 +393,7 @@
                 // Tile-events remain decisive. Ground replacement never removes doors or global region rules.
                 if(!protectedCell&&!this.tileEventsXy(x,y).some(e=>(flags[e.tileId()]&16)===0)) return true;
             }
+            if(terrainQuery&&a?.tileMasks.has(`${x},${y}`))return (a.tileMasks.get(`${x},${y}`)&bit)===0;
             return passage.call(this,x,y,bit);
         };
         // Page, bridge and tileset transitions invalidate the extra static mask too.
@@ -465,8 +524,10 @@
     async function reload() {
         if(!root.Utils?.isNwjs()) throw Error('Ricaricamento collisioni disponibile nel playtest NW.js.');
         const response=await fetch('data/fusion/collisions.json?ziap='+Date.now(),{cache:'no-store'}); if(!response.ok) throw Error('Database collisioni non disponibile.');
-        const data=validate(await response.json());assertMapSource(root.$gameMap.mapId(),data);root.$dataFusionCollisions=data;invalidate();return status();
+        const data=validate(await response.json());
+        const tilesResponse=await fetch('data/fusion/tileset-collisions.json?ziap='+Date.now(),{cache:'no-store'});if(!tilesResponse.ok)throw Error('Database Pixel-Free non disponibile.');
+        const tiles=validateTilesets(await tilesResponse.json());assertMapSource(root.$gameMap.mapId(),data);root.$dataFusionCollisions=data;root.$dataFusionTilesetCollisions=tiles;tileCache=null;invalidate();return status();
     }
-    function status() {const a=active();return {version:VERSION,schema:SCHEMA,mapId:root.$gameMap?.mapId(),tilesetId:root.$gameMap?.tilesetId(),shapes:a?.variant.shapes.length||0,groundOverrides:a?.ground.size||0,draftHash:root.$dataFusionCollisions?.draftHash||null};}
-    return {VERSION,SCHEMA,validate,Index,sweep,overlap,bounds,world,isLocalVisionFree,movementGroup,prepareNavigation,assertMapSource,install,invalidate,reload,status};
+    function status() {const a=active();return {version:VERSION,schema:SCHEMA,mapId:root.$gameMap?.mapId(),tilesetId:root.$gameMap?.tilesetId(),shapes:a?.variant.shapes.length||0,tilesetShapes:a?.tilesetShapeCount||0,groundOverrides:a?.ground.size||0,draftHash:root.$dataFusionCollisions?.draftHash||null};}
+    return {VERSION,SCHEMA,TILE_SCHEMA,validate,validateTilesets,resolveTileCell,Index,sweep,overlap,bounds,world,isLocalVisionFree,movementGroup,prepareNavigation,assertMapSource,install,invalidate,reload,status};
 });

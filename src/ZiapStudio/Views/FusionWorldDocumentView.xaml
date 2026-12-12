@@ -111,6 +111,10 @@
                             <StackPanel Spacing="2">
                                 <TextBlock FontSize="21" FontWeight="SemiBold" Text="{Binding SelectedTileset.Name}" />
                                 <TextBlock FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{Binding SelectedTilesetStatusText}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,4">
+                                    <Button Content="Proprietà native" Tag="native" Click="OpenTilesetEditor_Click" />
+                                    <Button Content="Collisioni Pixel-Free" Tag="pixel" Click="OpenTilesetEditor_Click" />
+                                </StackPanel>
                             </StackPanel>
                             <TextBlock Grid.Column="1" VerticalAlignment="Center" FontFamily="Consolas" Text="{Binding SelectedTileset.IdText}" />
                         </Grid>

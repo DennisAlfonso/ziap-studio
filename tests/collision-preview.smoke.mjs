@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { checkEditorUi } from './editor-ui.checks.mjs';
+import { checkCollisionWorkflow } from './collision-workflow.checks.mjs';
 const studio = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const project = path.resolve(process.argv[2] || '../Fusion-Hexella-Dive');
 const assets = path.join(studio, 'src/ZiapStudio/Assets/CollisionPreview');
@@ -119,7 +120,7 @@ try {
         for (let i = 0; i < 200 && !await evaluate(`!!ZiapCollisionEditor.state.runtime`); i++) await delay(30);
         assert(await evaluate(`!!ZiapCollisionEditor.state.runtime`), 'Native snapshot import');
         importedNative = true;
-        assert.equal(await evaluate(`document.getElementById('mode').textContent`), 'Cattura dal gioco');
+        assert.equal(await evaluate(`document.getElementById('mode').textContent`), 'Cattura dal gioco · sola lettura');
         assert(await evaluate(`document.getElementById('draft-tool').disabled`), 'Editing must be disabled over runtime snapshots');
         assert(await evaluate(`ZiapCollisionEditor.state.runtime.records.some(r=>r.certainty==='runtime'&&r.channel==='grid')`));
         await evaluate(`document.getElementById('clear-runtime').click()`);
@@ -158,6 +159,7 @@ try {
     await evaluate(`document.getElementById('draft-tool').value='inspect';document.querySelector('[data-source-id^="draft:movement:"]').click();document.querySelector('[data-tab="editing"]').click()`);
     await evaluate(`(()=>{const p=document.getElementById('draft-properties');p.querySelector('input[type=text]').value='Fossa locale';[...p.querySelectorAll('button')].find(b=>b.textContent==='Applica proprietà').click()})()`); await delay(80);
     assert.equal(drafts[22].variants[13].shapes[0].label, 'Fossa locale');
+    await checkCollisionWorkflow({send,evaluate,stroke,output});
     await evaluate(`document.getElementById('draft-save').click()`); await delay(80); assert(await evaluate(`document.getElementById('draft-save').disabled`));
     assert(await evaluate(`!document.getElementById('draft-publish').disabled`));
     await evaluate(`document.getElementById('draft-publish').click()`); await delay(80);
@@ -169,7 +171,7 @@ try {
     assert.equal(await evaluate(`document.querySelectorAll('[data-source-id^="draft:movement:"]').length`), 2);
     const shot = await send('Page.captureScreenshot', { format: 'png' }); await fs.writeFile(path.join(output, 'editor.png'), Buffer.from(shot.data, 'base64'));
     const cameraBefore = await evaluate(`ZiapCollisionEditor.state.camera`); await delay(180); await send('Page.reload'); await ready(22);
-    assert.equal(await evaluate(`ZiapCollisionEditor.state.camera.zoom`), cameraBefore.zoom);
+    assert.equal(await evaluate(`ZiapCollisionEditor.state.camera.zoom`), cameraBefore.zoom, JSON.stringify({cameraBefore,remembered,restored:await evaluate(`ZiapCollisionEditor.exportViewState()`)}));
     await evaluate(`ZiapCollisionEditor.loadMap(29)`);await ready(29);
     await evaluate(`(()=>{const e=ZiapCollisionEditor.state.editing;ZiapCollisionEditor.receive({type:'editing',state:{...e,map:{variants:{4:{shapes:[],groundOverrides:[{x:56,y:26,channels:['movement']}]}}}}});ZiapCollisionEditor.inspectCell(56,26)})()`);
     assert((await evaluate(`document.getElementById('selection').textContent`)).includes('cella riservata a evento/puzzle'), 'Inactive bridge page must keep its inherited ground in preview');

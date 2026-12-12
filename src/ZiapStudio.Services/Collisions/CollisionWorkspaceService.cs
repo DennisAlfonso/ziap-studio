@@ -174,7 +174,13 @@ public sealed partial class CollisionWorkspaceService(FileSystemService files, R
         var diagnostics = new List<string>();
         if (File.Exists(registryPath) && Hash(await files.ReadAllBytesAsync(registryPath, cancellationToken)) != workspace.RegistryHash)
             throw new IOException("Plugin o parametri cambiati dopo l'apertura: riapri Collisioni.");
-        return new(mapId, root, Hash(bytes), diagnostics);
+        // The optional database cannot be probed via fetch on WebView2's
+        // virtual host: absent files reject the request rather than return 404.
+        var pixelPath=Path.Combine(workspace.ProjectPath,Tilesets.TilesetWorkspaceService.RuntimePath);
+        var pixel=files.FileExists(pixelPath)?JsonNode.Parse(await files.ReadAllBytesAsync(pixelPath,cancellationToken))!.AsObject():null;
+        if(pixel is not null)Tilesets.TilesetCollisionRules.Validate(pixel,pixel["tileSize"]!.GetValue<int>(),true);
+        return new(mapId, root, Hash(bytes), diagnostics,
+            files.FileExists(Path.Combine(workspace.ProjectPath, "data", "fusion", "maps.json")),pixel);
     }
 
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));

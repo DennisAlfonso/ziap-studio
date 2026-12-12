@@ -64,6 +64,10 @@ Studio in un editor tecnico di eventi RPG Maker.
 - fallback `Raw command` per i codici non ancora interpretati, senza perdita dei parametri sorgente;
 - risoluzione localizzazione nel testo intero, inclusi token embedded accanto agli escape code RPG Maker;
 - registry di namespace Fusion estensibile: oltre a `locales/{locale}/{namespace}.json`, `mdv` risolve `locales/{locale}/dialogue/mdv.json`;
+- `Database → Tilesets`: editor con proprietà native MZ (passaggio, quattro direzioni, scala, cespuglio,
+  contatore, danni ed etichetta terreno) e collisioni Pixel-Free condivise, gruppi e varianti autotile,
+  cronologie distinte, salvataggio protetto e bridge 1.2.0; accessibile anche dal Tileset Manager
+  (vedi [Workspace Tilesets](docs/TilesetWorkspace.md));
 - Tileset Manager con slot A1–E, mappe utilizzatrici e stato d'uso effettivo;
 - Asset Usage con relazione inversa PNG → tileset → mappe, preview, dimensione e SHA-256;
 - Asset Auditor / Pre-Flight per sheet mancanti, orfani, duplicati byte-per-byte e tileset mancanti dalle mappe;
@@ -74,8 +78,9 @@ Studio in un editor tecnico di eventi RPG Maker.
 - `World → Mappe → Illuminazione`: editor live di Community Lighting con plugin e parametri originali,
   tag e comandi sorgente, ambiente, scenari di stato, annulla/ripeti, salvataggio conservativo e confronto
   con il runtime completo del gioco (vedi [Illuminazione delle mappe](docs/LightingWorkspace.md));
-- `World → Mappe → Collisioni`: editor di ispezione di tutte le mappe, con tilemap MZ, zoom fino al pixel,
-  livelli per origine, provenienza di flag/parametri/commenti, scenario delle pagine evento e importazione
+- `World → Mappe → Collisioni`: editor organizzato come Disegno, con strumenti in alto, profili per le nuove
+  forme e mappe a sinistra, viste Movimento/Proiettili/Visione e proprietà contestuali a destra;
+  tilemap MZ, zoom fino al pixel, sorgenti tecniche raccolte in Diagnostica, scenario delle pagine evento e importazione
   delle forme dal runtime Alpha ABS; disegno a pixel di bozze locali per mappa/tileset con canali,
   annulla/ripeti, salvataggio protetto e applicazione nel gioco tramite ZDP_FusionCollisions,
   con movimento, pathfinding e proiettili verificati su Map022 (vedi [Workspace Collisioni](docs/CollisionWorkspace.md));

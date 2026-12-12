@@ -63,6 +63,10 @@ public partial class App : Application
     {
         StudioDiagnostics.Record("App.OnLaunched");
 #if ZIAP_UI_SMOKE_TEST
+        if(Environment.GetCommandLineArgs().Contains("--tileset-smoke",StringComparer.Ordinal))
+        {
+            _window=Diagnostics.TilesetUiSmoke.CreateWindow();_window.Activate();return;
+        }
         if (Environment.GetCommandLineArgs().Contains("--map-drawing-smoke", StringComparer.Ordinal))
         {
             _window = Diagnostics.MapDrawingUiSmoke.CreateWindow();
@@ -155,6 +159,7 @@ public partial class App : Application
                     fileSystem,
                     pluginRegistry,
                     new CompositeLocalizationTextResolver(localizationService))),
+            new TilesetDocumentProvider(new ZiapStudio.Services.Tilesets.TilesetWorkspaceService(fileSystem)),
             new RpgMakerDatabaseDocumentProvider(fileSystem),
             new FusionAudioDocumentProvider(fusionAudioCatalogService),
             new FusionBossDocumentProvider(fusionBossWorkspaceService),

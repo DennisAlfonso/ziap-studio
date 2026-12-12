@@ -4,10 +4,10 @@
     const mode = document.body.dataset.editor;
     const specs = mode === 'collisions' ? {
         'draft-undo':['arrow-undo-outline','Annulla (Ctrl+Z)'], 'draft-redo':['arrow-redo-outline','Ripeti (Ctrl+Y)'],
-        'draft-save':['save-outline','Salva bozza (Ctrl+S)'], 'draft-publish':['rocket-outline','Applica le collisioni nel gioco','Applica'],
-        reload:['refresh-outline','Rileggi la mappa'], fit:['scan-outline','Adatta la mappa alla vista'], one:['contract-outline','Scala reale · 1:1'],
+        'draft-save':['save-outline','Salva bozza (Ctrl+S)','Salva bozza'], 'draft-publish':['rocket-outline','Applica le collisioni nel gioco','Applica nel gioco'],
+        reload:['refresh-outline','Rileggi la mappa'], fit:['scan-outline','Adatta la mappa alla vista (0)'], one:['contract-outline','Scala reale · 1:1','100%'],
         'zoom-in':['add-outline','Ingrandisci'], 'zoom-out':['remove-outline','Riduci'], 'draft-panel':['options-outline','Proprietà delle collisioni'],
-        'reset-layers':['layers-outline','Ripristina i livelli visibili'], 'place-player':['locate-outline','Posiziona il giocatore di prova'],
+        'reset-layers':['layers-outline','Ripristina la vista Movimento'], 'place-player':['locate-outline','Posiziona il giocatore di prova'],
         'clear-runtime':['return-down-back-outline','Torna alla configurazione del progetto'],
     } : {
         undo:['arrow-undo-outline','Annulla (Ctrl+Z)'], redo:['arrow-redo-outline','Ripeti (Ctrl+Y)'], save:['save-outline','Salva (Ctrl+S)','Salva'],
@@ -54,7 +54,7 @@
             if(button.title){button.dataset.uiTooltip=button.title;button.removeAttribute('title');}
         }
         for(const button of document.querySelectorAll('button[data-tab]')) {
-            if(!button.dataset.uiIcon)decorate(button,tabs[button.dataset.tab]||'options-outline',clean(button.textContent));
+            if(!button.dataset.uiIcon){const label=clean(button.textContent);decorate(button,tabs[button.dataset.tab]||'options-outline',label,mode==='collisions'?label:null);}
             button.parentElement.setAttribute('role','tablist');button.id ||= 'ui-tab-'+button.dataset.tab;
             const panel=document.getElementById('tab-'+button.dataset.tab)||document.querySelector(`[data-panel="${button.dataset.tab}"]`);
             if(panel){panel.id ||= 'ui-panel-'+button.dataset.tab;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',button.id);button.setAttribute('aria-controls',panel.id);}
@@ -68,7 +68,7 @@
     function setupTools(){
         const select=document.getElementById('draft-tool');if(!select)return;
         const group=document.createElement('div');group.className='ui-tool-group';group.role='toolbar';group.setAttribute('aria-label','Strumenti di disegno');
-        const tools=[['inspect','hand-left-outline','Ispeziona e sposta'],['rect','square-outline','Disegna un rettangolo'],['circle','ellipse-outline','Disegna un cerchio'],['brush','brush-outline','Pennello a pixel']];
+        const tools=[['inspect','hand-left-outline','Seleziona e sposta (H)'],['rect','square-outline','Rettangolo (R)'],['circle','ellipse-outline','Cerchio (O)'],['brush','brush-outline','Pennello a pixel (P)']];
         const buttons=[];
         for(const [value,name,label] of tools){
             const button=decorate(document.createElement('button'),name,label);button.dataset.tool=value;
@@ -89,7 +89,7 @@
     function setupPanels(){
         const header=document.querySelector('header'),actions=document.createElement('div');actions.className='ui-header-actions';
         for(const button of [...header.querySelectorAll(':scope > button')])actions.append(button);
-        for(const [key,pane,name,label] of [['nav',nav,'map-outline','Mappe e livelli'],['inspector',inspector,'options-outline','Proprietà e stato']]) {
+        for(const [key,pane,name,label] of [['nav',nav,'map-outline',mode==='collisions'?'Nuove collisioni e mappe':'Mappe e livelli'],['inspector',inspector,'options-outline',mode==='collisions'?'Proprietà, scenario e diagnostica':'Proprietà e stato']]) {
             if(!pane)continue;pane.id ||= 'ui-'+key;
             const button=decorate(document.createElement('button'),name,label);button.id='ui-toggle-'+key;button.setAttribute('aria-controls',pane.id);
             button.onclick=()=>{
