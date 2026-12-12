@@ -11,6 +11,12 @@ public sealed class ProjectExplorerItemViewModel
         Path = node.Path;
         Document = node.Document;
         IconGlyph = GetIconGlyph(node.Kind);
+        IconName = node.Name switch { "Disegno" => "brush-outline", "Collisioni" => "scan-outline", "Illuminazione" => "bulb-outline", _ => node.Kind switch {
+            ProjectExplorerNodeKind.Category or ProjectExplorerNodeKind.Directory => "folder-outline",
+            ProjectExplorerNodeKind.Database => "server-outline", ProjectExplorerNodeKind.Map => "map-outline",
+            ProjectExplorerNodeKind.Plugin => "extension-puzzle-outline", ProjectExplorerNodeKind.Integration => "layers-outline",
+            ProjectExplorerNodeKind.Asset => "image-outline", ProjectExplorerNodeKind.Information => "information-circle-outline",
+            _ => "document-outline" } };
         IsExpanded = isRoot && node.Kind != ProjectExplorerNodeKind.File;
         Children = node.Children
             .Select(child => new ProjectExplorerItemViewModel(child, isRoot: false))
@@ -24,6 +30,7 @@ public sealed class ProjectExplorerItemViewModel
     public DocumentDescriptor? Document { get; }
 
     public string IconGlyph { get; }
+    public string IconName { get; }
 
     public bool IsExpanded { get; }
 
