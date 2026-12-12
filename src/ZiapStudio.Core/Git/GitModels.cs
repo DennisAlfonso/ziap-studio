@@ -76,6 +76,9 @@ public interface IGitRepositoryService
     GitRepositoryStatus GetStatus(string projectRoot);
 
     IReadOnlyList<GitCommitSummary> GetHistory(string projectRoot, int maxCount = 50);
+
+    /// <summary>Commit del branch remoto tracciato che mancano in HEAD; legge solo i dati dell'ultimo fetch.</summary>
+    IReadOnlyList<GitCommitSummary> GetIncomingHistory(string projectRoot, int maxCount = 50);
 }
 
 public interface IGitAccessBroker

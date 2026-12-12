@@ -22,8 +22,8 @@ public sealed class GitPanelModelTests
 
         Assert.True(model.IsRepository);
         Assert.Equal("Branch: feature", model.BranchLabel);
-        Assert.True(model.Changes[0].IsSelected);
-        Assert.False(model.Changes[1].IsSelected);
+        Assert.True(model.Changes.Single(c => c.Path == "data/Map001.json").IsSelected);
+        Assert.False(model.Changes.Single(c => c.Path == "data/Items.json").IsSelected);
         Assert.False(model.CanPull); // conflitti aperti
     }
 
@@ -161,6 +161,8 @@ public sealed class GitPanelModelTests
 
         public IReadOnlyList<GitCommitSummary> GetHistory(string projectRoot, int maxCount = 50) =>
             [new GitCommitSummary("abc1234def", "Initial", "Dev", DateTimeOffset.UtcNow)];
+
+        public IReadOnlyList<GitCommitSummary> GetIncomingHistory(string projectRoot, int maxCount = 50) => [];
     }
 
     private sealed class FakeSync : IGitSyncService
@@ -194,5 +196,20 @@ public sealed class GitPanelModelTests
             PushCalls++;
             return PushError is null ? Task.CompletedTask : Task.FromException(PushError);
         }
+
+        public Task<GitPullOutcome> PullFastForwardAsync(string projectRoot, GitIdentity identity, CancellationToken cancellationToken = default) =>
+            PullAsync(projectRoot, identity, cancellationToken);
+
+        public Task<GitPullOutcome> MergeAsync(string projectRoot, GitIdentity identity, CancellationToken cancellationToken = default) =>
+            Task.FromResult(GitPullOutcome.UpToDate);
+
+        public Task<string> UndoLastCommitAsync(string projectRoot, string expectedHeadSha, CancellationToken cancellationToken = default) =>
+            Task.FromResult("Initial");
+
+        public Task<GitRemoteResetPreview> PreviewRemoteResetAsync(string projectRoot, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<GitRemoteResetResult> ResetToRemoteAsync(string projectRoot, GitRemoteResetPreview preview, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 }

@@ -40,9 +40,10 @@ Cloud Function `ziapStudioGitAccess` (europe-west1), **scritta ma NON deployata*
 - Fatto: modelli (`ZiapStudio.Core/Git`), stato/cronologia in sola lettura
   (`LibGit2GitRepositoryService`), client broker (`HttpGitAccessBroker`),
   commit/fetch/pull/push (`LibGit2GitSyncService`), test.
-- Regole di sicurezza del sync: il token va solo a `https://github.com/...`; pull solo
-  fast-forward (divergenza = errore, niente merge automatici); push rifiutato se il
-  remote ha commit che non hai; il commit usa l'identità myZenkai.
+- Regole di sicurezza: il token va solo a `https://github.com/...`; il comando
+  `Scarica (pull)` esegue fetch e solo fast-forward (divergenza = stop, nessun merge);
+  `Unisci (merge)` integra esplicitamente il remoto già scaricato, senza rete o push.
+  Il push è rifiutato se il remote ha commit che non hai; il commit usa l'identità myZenkai.
 - Non testato automaticamente: fetch/pull/push reali (richiedono GitHub e il broker).
 - Fatto (app): broker e servizi registrati in `App.xaml.cs` (URL sovrascrivibile con
   `ZIAP_GIT_ACCESS_URL`); `GitPanelDialog` apribile da «Git del progetto» nel menu account
@@ -55,8 +56,11 @@ Cloud Function `ziapStudioGitAccess` (europe-west1), **scritta ma NON deployata*
   LFS: NON usarlo. Verificato il 5 dic 2026: `fusion-hexella-dive` non usa LFS, il file più
   grande è 37 MB (limite GitHub 100 MB), pack ~1,2 GiB. libgit2 non scarica i file LFS:
   attivarlo romperebbe il primo download dell'app (resterebbero solo i puntatori).
-- Flusso a due persone (revisione 5 dic 2026): lavoro direttamente su `main`, senza branch.
-  Pulsante «Sincronizza» = scarica le novità delle altre persone + invia i propri commit. Se due persone
+- Flusso a due persone: lavoro direttamente su `main`, senza branch.
+  Da 0.3.1 build 4 i pulsanti principali sono `Controlla (fetch)`, `Scarica (pull)`,
+  `Unisci (merge)` e `Invia (push)`. Il pannello mostra anche i commit remoti in arrivo
+  dell'ultimo fetch, prima di unirli. `Sincronizza` rimane sotto `Operazione combinata`
+  ed esegue esplicitamente pull con eventuale merge e push. Se due persone
   hanno toccato file diversi (o righe diverse dello stesso file) l'unione è automatica; se
   hanno toccato le stesse righe non cambia nulla e l'app nomina i file. L'unione richiede
   nessuna modifica non committata (altrimenti: «crea prima un commit»). Operazioni di rete
@@ -73,5 +77,75 @@ Cloud Function `ziapStudioGitAccess` (europe-west1), **scritta ma NON deployata*
 - Nessuna perdita di file nella sincronizzazione (6 dic 2026): mai force-push; pull solo con disco
   pulito o file diversi; un file non tracciato con lo stesso nome di uno in arrivo ferma l'unione
   (prima veniva sovrascritto: corretto, con test).
+- Collaudo completo (6 dic 2026): 772 test nella suite Services, di cui ~330 sul Git. Repository veri locali
+  (un "GitHub" bare + cloni A e B), nessun mock del codice sotto test; solo la regola sull'host è sostituibile
+  nei test (`GitRemoteResolver`), in produzione resta github.com. Copertura: clone (progresso, annulla, cartelle
+  esistenti/piene, errori), fetch, pull (fast-forward, unioni pulite, tutti i conflitti, file non tracciati,
+  HEAD staccato, storia riscritta, index.lock, file bloccati), push, commit, stato, cronologia, broker (risposte
+  malformate, rete, scadenze, cache, parallelo), pannello end-to-end, fine riga, Unicode, indirizzi dei remote.
+  `GitMergeDifferentialTests`: unioni casuali confrontate col `git` ufficiale (stessi alberi, stessi conflitti);
+  40 semi di serie, `ZIAP_FUZZ_SEEDS=250` per la passata lunga (250/250 identici).
+- Limiti noti: nessuna risoluzione dei conflitti nell'app; nomi di file che differiscono solo per maiuscole non
+  gestiti su Windows; il ramo remoto cancellato non viene segnalato; push forzato di terzi: l'app si ferma.
 - Da fare: verifica visiva del pannello con un login reale, creazione di branch dall'app,
   `.gitignore`/LFS per il progetto RPG Maker, strategia conflitti sui JSON.
+
+## File in attesa e annullamento (0.3.1, build 4)
+
+- Una sola riga per percorso, anche con modifiche sia in staging sia sul disco;
+  l'etichetta distingue le due condizioni. La spunta include **tutto il contenuto
+  attuale** del file nel commit, non soltanto la versione già in staging.
+- Le spunte sono conservate durante aggiornamento, fetch e operazioni successive
+  nello stesso pannello. Sono disponibili selezione e deselezione di tutti i file,
+  con contatore dei file inclusi. I conflitti non sono selezionabili.
+- Un commit parziale conserva lo staging dei file esclusi, inclusi nuovi file e
+  cancellazioni. Una selezione vuota viene rifiutata prima di modificare l'indice;
+  un commit fallito ripristina lo staging precedente.
+- `Annulla ultimo commit locale` mostra SHA e messaggio e richiede conferma nel
+  pannello. Il servizio ricontrolla HEAD, operazioni Git in corso, index.lock e
+  tutti i branch di origin, anche con refspec di fetch limitati a un solo branch.
+- L'annullamento è un soft reset al genitore: conserva esattamente indice e file,
+  comprese ulteriori modifiche non committate e file non tracciati. Recupera il
+  messaggio originale se non c'è già una bozza nel campo del commit.
+- Un commit già pubblicato (anche su un altro branch di origin), un merge, il primo
+  commit, HEAD detached o un remoto non verificabile vengono rifiutati. Per i
+  commit pubblicati occorre creare un revert con uno strumento Git esterno.
+- Il pull, il merge e la sincronizzazione restano bloccati con RPG Maker aperto.
+  Un errore dopo il fetch aggiorna comunque contatori ed elenchi senza perdere le spunte.
+- Il merge dei JSON RPG Maker conserva anche CRLF e newline finale eventualmente
+  introdotti da Git o altri editor, continuando a rifiutare formati incompatibili.
+
+Verifica mirata: `GitWorkflowControlTests` usa un repository bare e due cloni reali
+per pull senza merge, merge senza fetch/push, conflitti, staging parziale e protezioni
+dell'annullamento. Non richiede GitHub, token di produzione o modifiche ai progetti reali.
+
+## Recupero con commit locali scartabili (0.3.2, build 5)
+
+Un progetto con commit locali e remoti sullo stesso file può fermarsi anche con
+zero file in attesa: il conflitto riguarda i commit già creati. Se il lavoro locale
+può essere scartato, non serve risolvere quel conflitto tramite un merge.
+
+Nel pannello Git, sotto i commit in arrivo, aprire **I miei commit non servono:
+usa la versione remota** e scegliere **Prepara allineamento al remoto…**. Dopo il
+fetch l'app mostra i commit locali da scartare (SHA, messaggio e autore), i conteggi
+e il commit remoto di destinazione. La conferma esplicita:
+
+1. Verifica di nuovo il remoto e i branch della fotografia confermata.
+2. Salva l'intera storia locale in un branch `codex/backup-before-remote-*`.
+3. Esegue un reset locale al branch remoto tracciato, conservando il branch attivo.
+4. Mostra il nome del branch di sicurezza. Non effettua alcun push.
+
+L'app si ferma prima del reset se RPG Maker è aperto, ci sono file pendenti
+(compresi i non tracciati), un index.lock, operazioni Git in corso, HEAD detached,
+file ignorati che sarebbero sovrascritti, file bloccati o in sola lettura. Se HEAD,
+branch o remoto cambiano dopo l'anteprima, richiede una nuova conferma. Un branch
+remoto cancellato non può essere usato tramite riferimenti locali obsoleti.
+
+Questa azione sostituisce **tutti** i commit locali del branch corrente. Il backup
+permette il recupero con uno strumento Git, ma non viene inviato automaticamente
+al server. È distinta da `Annulla ultimo commit locale`, che conserva sul disco
+le modifiche del commit annullato e quindi non risolve da sola questa divergenza.
+
+`GitRemoteResetTests` riproduce il caso di un commit locale, quattro remoti e un
+conflitto su `data/Tilesets.json`, verificando l'allineamento e il recupero del
+contenuto locale dal branch di sicurezza.

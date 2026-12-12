@@ -6,17 +6,24 @@ using ZiapStudio.Core.Git;
 namespace ZiapStudio.Services.Git;
 
 /// <summary>
-/// Commit, fetch, pull (solo fast-forward) e push. Il token del broker viene usato solo
+/// Commit, annullamento locale, fetch, pull, merge e push. Il token del broker viene usato solo
 /// verso github.com, vive solo per la durata dell'operazione e non viene scritto nella config.
 /// </summary>
 public sealed partial class LibGit2GitSyncService : IGitSyncService
 {
     private const string RemoteName = "origin";
     private readonly IGitAccessBroker _broker;
+    private readonly GitRemoteResolver _remotes;
 
     public LibGit2GitSyncService(IGitAccessBroker broker)
+        : this(broker, GitRemoteResolver.GitHub)
+    {
+    }
+
+    internal LibGit2GitSyncService(IGitAccessBroker broker, GitRemoteResolver remotes)
     {
         _broker = broker ?? throw new ArgumentNullException(nameof(broker));
+        _remotes = remotes ?? throw new ArgumentNullException(nameof(remotes));
     }
 
     public async Task<string> CloneAsync(
@@ -53,8 +60,25 @@ public sealed partial class LibGit2GitSyncService : IGitSyncService
             createdByUs = true;
         }
 
-        var grant = await _broker.RequestAccessAsync(
-            $"{match.Groups["owner"].Value}/{name}", GitAccessLevel.Read, cancellationToken);
+        GitAccessGrant grant;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            grant = await _broker.RequestAccessAsync(
+                $"{match.Groups["owner"].Value}/{name}", GitAccessLevel.Read, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch
+        {
+            // Nessun download iniziato: si toglie solo la cartella creata da noi (vuota).
+            if (createdByUs)
+            {
+                TryDeleteDirectory(target);
+            }
+
+            throw;
+        }
+
         try
         {
             await Task.Run(() =>
@@ -98,7 +122,7 @@ public sealed partial class LibGit2GitSyncService : IGitSyncService
                     }
                 };
                 Repository.Clone(
-                    $"https://github.com/{match.Groups["owner"].Value}/{name}.git",
+                    _remotes.CloneUrl($"{match.Groups["owner"].Value}/{name}"),
                     target,
                     options);
             }, CancellationToken.None);
@@ -147,51 +171,78 @@ public sealed partial class LibGit2GitSyncService : IGitSyncService
         }
 
         using var repository = Open(projectRoot);
+        GitIntegrator.EnsureIndexNotLocked(repository);
+        if (repository.Info.IsHeadDetached)
+        {
+            throw new GitOperationException(
+                "Il progetto non è su un branch (HEAD staccato): un commit fatto qui si perderebbe. Torna su main e riprova.");
+        }
+
         if (repository.Index.Conflicts.Any())
         {
             throw new GitOperationException("Risolvi prima i conflitti.");
         }
 
-        if (paths is null)
-        {
-            Commands.Stage(repository, "*");
-        }
-        else
-        {
-            // Solo i file scelti entrano nel commit: toglie dall'area di staging quelli già
-            // preparati ma non selezionati (es. preparati da un altro strumento).
-            var selected = new HashSet<string>(paths.Select(p => p.Replace('\\', '/')), StringComparer.Ordinal);
-            var stagedFlags = FileStatus.NewInIndex | FileStatus.ModifiedInIndex |
-                              FileStatus.DeletedFromIndex | FileStatus.RenamedInIndex;
-            foreach (var entry in repository.RetrieveStatus(new StatusOptions { IncludeUntracked = false }))
-            {
-                if ((entry.State & stagedFlags) != 0 && !selected.Contains(entry.FilePath.Replace('\\', '/')))
-                {
-                    Commands.Unstage(repository, entry.FilePath);
-                }
-            }
-
-            foreach (var path in paths)
-            {
-                if (Path.IsPathRooted(path) || path.Split('/', '\\').Contains(".."))
-                {
-                    throw new GitOperationException($"Percorso non valido: {path}");
-                }
-
-                Commands.Stage(repository, path);
-            }
-        }
-
-        var staged = repository.Head.Tip is { } tip
-            ? repository.Diff.Compare<TreeChanges>(tip.Tree, DiffTargets.Index).Count
-            : repository.Index.Count;
-        if (staged == 0)
-        {
-            throw new GitOperationException("Nessuna modifica da committare.");
-        }
-
+        // Tutte le verifiche precedono le modifiche all'indice.
         var signature = ToSignature(identity);
-        return repository.Commit(message.Trim(), signature, signature).Sha;
+        if (paths is not null && (paths.Count == 0 || paths.Any(path =>
+                string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path) ||
+                path.Split('/', '\\').Any(segment => segment is ".." or "." or "") ||
+                path.IndexOfAny(['*', '?', ':']) >= 0)))
+        {
+            throw new GitOperationException("Seleziona almeno un file con un percorso valido, senza cartelle o caratteri jolly.");
+        }
+
+        var originalIndex = repository.Index.WriteToTree();
+        var selected = paths is null ? null : new HashSet<string>(paths.Select(p => p.Replace('\\', '/')), StringComparer.Ordinal);
+        var excluded = selected is null ? [] : repository.Diff.Compare<TreeChanges>(repository.Head.Tip?.Tree, originalIndex)
+            .Select(change => change.Path).Where(path => !selected.Contains(path)).ToList();
+        Commit? committed = null;
+        try
+        {
+            if (paths is null)
+            {
+                Commands.Stage(repository, "*");
+            }
+            else
+            {
+                // Prepara un indice con solo i file scelti; lo staging escluso sarà ripristinato.
+                foreach (var path in excluded)
+                {
+                    Commands.Unstage(repository, path, new ExplicitPathsOptions());
+                }
+
+                foreach (var path in selected!)
+                {
+                    if (Directory.Exists(Path.Combine(repository.Info.WorkingDirectory, path)))
+                        throw new GitOperationException("Seleziona i singoli file, non una cartella.");
+                    Commands.Stage(repository, path, new StageOptions { ExplicitPathsOptions = new ExplicitPathsOptions() });
+                }
+            }
+
+            var staged = repository.Head.Tip is { } tip
+                ? repository.Diff.Compare<TreeChanges>(tip.Tree, DiffTargets.Index).Count
+                : repository.Index.Count;
+            if (staged == 0)
+                throw new GitOperationException("Nessuna modifica da committare.");
+
+            committed = repository.Commit(message.Trim(), signature, signature);
+            return committed.Sha;
+        }
+        finally
+        {
+            if (committed is null)
+            {
+                repository.Index.Replace(originalIndex);
+            }
+            else if (selected is not null)
+            {
+                // Un commit parziale non deve alterare lo staging degli altri file.
+                repository.Index.Replace(originalIndex);
+                repository.Index.Replace(committed, selected, new ExplicitPathsOptions());
+            }
+            repository.Index.Write();
+        }
     }
 
     public async Task FetchAsync(string projectRoot, CancellationToken cancellationToken = default)
@@ -209,6 +260,14 @@ public sealed partial class LibGit2GitSyncService : IGitSyncService
         string projectRoot,
         GitIdentity identity,
         CancellationToken cancellationToken = default)
+        => await PullFromRemoteAsync(projectRoot, identity, allowMerge: true, cancellationToken);
+
+    public Task<GitPullOutcome> PullFastForwardAsync(
+        string projectRoot, GitIdentity identity, CancellationToken cancellationToken = default) =>
+        PullFromRemoteAsync(projectRoot, identity, allowMerge: false, cancellationToken);
+
+    private async Task<GitPullOutcome> PullFromRemoteAsync(
+        string projectRoot, GitIdentity identity, bool allowMerge, CancellationToken cancellationToken)
     {
         var signature = ToSignature(identity);
         var slug = ResolveSlug(projectRoot, requireTrackedBranch: true);
@@ -217,7 +276,50 @@ public sealed partial class LibGit2GitSyncService : IGitSyncService
         {
             using var repository = Open(projectRoot);
             FetchInternal(repository, GetGitHubRemote(repository, out _), grant);
-            return GitIntegrator.Integrate(repository, signature);
+            return GitIntegrator.Integrate(repository, signature, allowMerge);
+        }, cancellationToken);
+    }
+
+    public Task<GitPullOutcome> MergeAsync(
+        string projectRoot, GitIdentity identity, CancellationToken cancellationToken = default) => Task.Run(() =>
+    {
+        using var repository = Open(projectRoot);
+        RequireTrackedBranch(repository);
+        return GitIntegrator.Integrate(repository, ToSignature(identity));
+    }, cancellationToken);
+
+    public async Task<string> UndoLastCommitAsync(
+        string projectRoot, string expectedHeadSha, CancellationToken cancellationToken = default)
+    {
+        var slug = ResolveSlug(projectRoot, requireTrackedBranch: true);
+        var grant = await _broker.RequestAccessAsync(slug, GitAccessLevel.Read, cancellationToken);
+        return await Task.Run(() =>
+        {
+            using var repository = Open(projectRoot);
+            // Controlla tutti i branch di origin, anche con clone configurato per un solo branch.
+            Commands.Fetch(repository, GetGitHubRemote(repository, out _).Name,
+                ["+refs/heads/*:refs/remotes/origin/*"],
+                new FetchOptions { CredentialsProvider = Credentials(grant), Prune = true }, null);
+            cancellationToken.ThrowIfCancellationRequested();
+            GitIntegrator.EnsureIndexNotLocked(repository);
+            var branch = RequireTrackedBranch(repository);
+            var tip = branch.Tip;
+            if (tip is null || tip.Sha != expectedHeadSha)
+                throw new GitOperationException("L'ultimo commit è cambiato. Aggiorna l'elenco e riprova.");
+            if (repository.Info.CurrentOperation != CurrentOperation.None || repository.Index.Conflicts.Any())
+                throw new GitOperationException("Completa prima l'operazione Git in corso o risolvi i conflitti.");
+            if (tip.Parents.Count() != 1)
+                throw new GitOperationException("Si può annullare solo un commit normale, successivo al primo commit; i merge richiedono una verifica manuale.");
+            if (branch.TrackedBranch?.Tip is not { } remoteTip ||
+                repository.ObjectDatabase.FindMergeBase(tip, remoteTip) is null)
+                throw new GitOperationException("Impossibile verificare il branch remoto. Nessun commit è stato annullato.");
+            if (repository.Branches.Where(b => b.CanonicalName.StartsWith("refs/remotes/origin/", StringComparison.Ordinal) && b.Tip is not null)
+                .Any(b => repository.ObjectDatabase.CalculateHistoryDivergence(tip, b.Tip).AheadBy == 0))
+                throw new GitOperationException("Il commit è già pubblicato su origin: non può essere cancellato dall'app. Usa un commit di revert per annullarne gli effetti.");
+
+            // Soft reset: nessuna scrittura ai file o all'indice, anche con lavoro pendente.
+            repository.Reset(ResetMode.Soft, tip.Parents.Single());
+            return tip.Message.TrimEnd();
         }, cancellationToken);
     }
 
@@ -234,7 +336,7 @@ public sealed partial class LibGit2GitSyncService : IGitSyncService
             if (branch.TrackingDetails.BehindBy > 0)
             {
                 throw new GitOperationException(
-                    "Il remoto ha commit che non hai. Esegui prima la sincronizzazione.");
+                    "Il remoto ha commit che non hai. Esegui prima Scarica (pull) e, se necessario, Unisci (merge); poi riprova l'invio.");
             }
 
             try
@@ -252,7 +354,7 @@ public sealed partial class LibGit2GitSyncService : IGitSyncService
         }, cancellationToken);
     }
 
-    private static string ResolveSlug(string projectRoot, bool requireTrackedBranch)
+    private string ResolveSlug(string projectRoot, bool requireTrackedBranch)
     {
         using var repository = Open(projectRoot);
         GetGitHubRemote(repository, out var slug);
@@ -283,7 +385,7 @@ public sealed partial class LibGit2GitSyncService : IGitSyncService
 
     // libgit2 richiama il callback all'infinito se il server rifiuta le credenziali:
     // dopo il primo tentativo si interrompe con un errore chiaro.
-    private static CredentialsHandler Credentials(GitAccessGrant grant)
+    internal static CredentialsHandler Credentials(GitAccessGrant grant)
     {
         var attempts = 0;
         return (_, _, _) =>
@@ -298,18 +400,13 @@ public sealed partial class LibGit2GitSyncService : IGitSyncService
         };
     }
 
-    private static Remote GetGitHubRemote(Repository repository, out string slug)
+    private Remote GetGitHubRemote(Repository repository, out string slug)
     {
         var remote = repository.Network.Remotes[RemoteName]
             ?? throw new GitOperationException("Il repository non ha un remote 'origin'.");
-        var match = GitHubUrl().Match(remote.Url);
-        if (!match.Success)
-        {
-            // Mai inviare il token a host diversi da github.com.
-            throw new GitOperationException("Il remote 'origin' non è un repository GitHub HTTPS.");
-        }
-
-        slug = $"{match.Groups["owner"].Value}/{match.Groups["repo"].Value}";
+        // Mai inviare il token a host diversi da quelli ammessi (in produzione solo github.com).
+        slug = _remotes.SlugFromUrl(remote.Url)
+            ?? throw new GitOperationException("Il remote 'origin' non è un repository GitHub HTTPS.");
         return remote;
     }
 
@@ -321,9 +418,11 @@ public sealed partial class LibGit2GitSyncService : IGitSyncService
             throw new GitOperationException("Nessun branch attivo (HEAD detached).");
         }
 
-        return head.IsTracking
-            ? head
-            : throw new GitOperationException("Il branch corrente non traccia un branch remoto.");
+        if (!head.IsTracking)
+            throw new GitOperationException("Il branch corrente non traccia un branch remoto.");
+        if (head.RemoteName != RemoteName)
+            throw new GitOperationException("Il branch corrente deve tracciare un branch del remote origin.");
+        return head;
     }
 
     private static Repository Open(string projectRoot)
@@ -344,9 +443,6 @@ public sealed partial class LibGit2GitSyncService : IGitSyncService
         return new Signature(identity.Name.Trim(), identity.Email.Trim(), DateTimeOffset.Now);
     }
 
-    [GeneratedRegex(@"^(?<owner>[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99})/(?<repo>[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99})$")]
+    [GeneratedRegex(@"^(?<owner>[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99})/(?<repo>[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99})\z")]
     private static partial Regex RepositorySlug();
-
-    [GeneratedRegex(@"^https://github\.com/(?<owner>[A-Za-z0-9_.-]+)/(?<repo>[A-Za-z0-9_.-]+?)(\.git)?/?$")]
-    private static partial Regex GitHubUrl();
 }

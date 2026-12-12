@@ -12,7 +12,7 @@ namespace ZiapStudio.Services.Git;
 /// i dati veri sì solo se entrambi hanno cambiato la stessa cosa in modo diverso.
 /// Se il file non si riscrive identico al byte, non si fida e lascia il conflitto all'utente.
 /// </summary>
-internal static class GitJsonMerger
+internal static partial class GitJsonMerger
 {
     private static readonly HashSet<string> EditorNoise = new(StringComparer.Ordinal)
     {
@@ -42,16 +42,18 @@ internal static class GitJsonMerger
             var theirs = Parse(theirsText);
 
             // Guardia sul formato: se riscrivere il file così com'è lo cambierebbe, meglio non toccarlo.
-            if (Write(ours, format) != oursText || Write(theirs, format) != theirsText ||
-                (baseText is not null && Write(baseline, format) != baseText))
+            if (Write(ours, format, oursText) != oursText || Write(theirs, format, theirsText) != theirsText ||
+                (baseText is not null && Write(baseline, format, baseText) != baseText))
             {
                 return null;
             }
 
-            return Merge(baseline, ours, theirs, noise: false, out var merged) ? Write(merged, format) : null;
+            return Merge(baseline, ours, theirs, noise: false, out var merged) ? Write(merged, format, oursText) : null;
         }
-        catch (JsonException)
+        catch (Exception)
         {
+            // Mai un'eccezione fino all'utente per colpa di questo aiuto: se qualcosa non torna (JSON non valido,
+            // chiavi duplicate, struttura inattesa) si ricade sul conflitto normale, che si ferma e lo dice.
             return null;
         }
     }
@@ -65,17 +67,33 @@ internal static class GitJsonMerger
 
     private static JsonNode? Parse(string text) => JsonNode.Parse(text);
 
-    private static string Write(JsonNode? node, string format)
+    private static string Write(JsonNode? node, string format, string sourceText)
     {
+        string text;
         if (format == "mapinfos" && node is JsonArray array)
         {
-            // RPG Maker scrive una voce per riga, senza newline finale.
-            var lines = array.Select(item => item is null ? "null" : item.ToJsonString(Compact));
-            return "[\n" + string.Join(",\n", lines) + "\n]";
+            // Una voce per riga; Git o altri editor possono aggiungere il newline finale.
+            var lines = array.Select(item => item is null ? "null" : Serialize(item));
+            text = "[\n" + string.Join(",\n", lines) + "\n]";
         }
+        else text = node is null ? "null" : Serialize(node);
 
-        return node is null ? "null" : node.ToJsonString(Compact);
+        // Conserva i fine riga della propria copia, senza accettare altre riscritture del formato.
+        var newline = sourceText.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        if (newline == "\r\n") text = text.Replace("\n", newline);
+        return sourceText.EndsWith(newline, StringComparison.Ordinal) ? text + newline : text;
     }
+
+    private static string Serialize(JsonNode node) =>
+        SurrogatePairEscape().Replace(
+            node.ToJsonString(Compact),
+            match => char.ConvertFromUtf32(char.ConvertToUtf32(
+                (char)Convert.ToInt32(match.Groups[1].Value, 16),
+                (char)Convert.ToInt32(match.Groups[2].Value, 16))));
+
+    // JSON.stringify di RPG Maker scrive le emoji come caratteri veri; il serializzatore .NET come coppia 😀.
+    [System.Text.RegularExpressions.GeneratedRegex(@"\\u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})")]
+    private static partial System.Text.RegularExpressions.Regex SurrogatePairEscape();
 
     private static bool Merge(JsonNode? baseline, JsonNode? ours, JsonNode? theirs, bool noise, out JsonNode? result)
     {
@@ -97,6 +115,20 @@ internal static class GitJsonMerger
             return true;
         }
 
+        // Una versione che differisce dall'originale solo per rumore dell'editor (es. mappa aperta e scrollata) non
+        // ha "toccato" nulla: vince l'altra, anche se l'altra ha cancellato la voce.
+        if (EqualIgnoringNoise(baseline, theirs))
+        {
+            result = Clone(ours);
+            return true;
+        }
+
+        if (EqualIgnoringNoise(baseline, ours))
+        {
+            result = Clone(theirs);
+            return true;
+        }
+
         if (ours is JsonObject o && theirs is JsonObject t && (baseline is null or JsonObject))
         {
             return MergeObjects(baseline as JsonObject, o, t, out result);
@@ -109,6 +141,28 @@ internal static class GitJsonMerger
 
         result = null;
         return false;
+    }
+
+    private static bool EqualIgnoringNoise(JsonNode? a, JsonNode? b)
+    {
+        if (a is null || b is null)
+        {
+            return a is null && b is null;
+        }
+
+        if (a is JsonObject oa && b is JsonObject ob)
+        {
+            var keysA = oa.Select(p => p.Key).Where(k => !EditorNoise.Contains(k)).ToHashSet(StringComparer.Ordinal);
+            var keysB = ob.Select(p => p.Key).Where(k => !EditorNoise.Contains(k)).ToHashSet(StringComparer.Ordinal);
+            return keysA.SetEquals(keysB) && keysA.All(k => EqualIgnoringNoise(oa[k], ob[k]));
+        }
+
+        if (a is JsonArray aa && b is JsonArray ab)
+        {
+            return aa.Count == ab.Count && aa.Zip(ab).All(pair => EqualIgnoringNoise(pair.First, pair.Second));
+        }
+
+        return JsonNode.DeepEquals(a, b);
     }
 
     private static bool MergeObjects(JsonObject? baseline, JsonObject ours, JsonObject theirs, out JsonNode? result)

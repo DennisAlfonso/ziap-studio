@@ -26,7 +26,7 @@ public sealed class LibGit2GitRepositoryService : IGitRepositoryService
         var origin = repository.Network.Remotes["origin"];
         return new GitRepositoryStatus(
             true,
-            branch.IsCurrentRepositoryHead ? branch.FriendlyName : null,
+            repository.Info.IsHeadDetached ? null : branch.FriendlyName,
             branch.Tip?.Sha,
             origin?.Url,
             branch.TrackingDetails.AheadBy ?? 0,
@@ -43,10 +43,33 @@ public sealed class LibGit2GitRepositoryService : IGitRepositoryService
         }
 
         using var repository = new Repository(path);
-        return repository.Commits
+        if (repository.Info.IsHeadUnborn)
+        {
+            return Array.Empty<GitCommitSummary>();
+        }
+
+        // Topologico + data: i figli prima dei genitori anche per commit creati nello stesso secondo o dopo un'unione.
+        var filter = new CommitFilter { SortBy = CommitSortStrategies.Topological | CommitSortStrategies.Time };
+        return repository.Commits.QueryBy(filter)
             .Take(Math.Min(maxCount, 500))
             .Select(c => new GitCommitSummary(c.Sha, c.MessageShort, c.Author.Name, c.Author.When))
             .ToList();
+    }
+
+    public IReadOnlyList<GitCommitSummary> GetIncomingHistory(string projectRoot, int maxCount = 50)
+    {
+        var path = Repository.Discover(projectRoot);
+        if (path is null || maxCount <= 0) return Array.Empty<GitCommitSummary>();
+        using var repository = new Repository(path);
+        if (repository.Info.IsHeadUnborn || repository.Info.IsHeadDetached || repository.Head.TrackedBranch?.Tip is not { } remote)
+            return Array.Empty<GitCommitSummary>();
+        return repository.Commits.QueryBy(new CommitFilter
+        {
+            IncludeReachableFrom = remote,
+            ExcludeReachableFrom = repository.Head.Tip,
+            SortBy = CommitSortStrategies.Topological | CommitSortStrategies.Time,
+        }).Take(Math.Min(maxCount, 500))
+          .Select(c => new GitCommitSummary(c.Sha, c.MessageShort, c.Author.Name, c.Author.When)).ToList();
     }
 
     private static void AddChanges(List<GitFileChange> changes, StatusEntry entry)

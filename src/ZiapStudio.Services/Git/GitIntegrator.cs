@@ -7,8 +7,27 @@ namespace ZiapStudio.Services.Git;
 /// <summary>Integra il branch remoto tracciato in quello locale, senza mai lasciare conflitti sul disco.</summary>
 internal static class GitIntegrator
 {
-    public static GitPullOutcome Integrate(Repository repository, Signature signature)
+    /// <summary>
+    /// Un index.lock indica un altro programma Git al lavoro (o un crash): libgit2 rifiuterebbe di scrivere l'indice
+    /// ma solo dopo aver già toccato i file del progetto. Meglio fermarsi prima di cambiare qualsiasi cosa.
+    /// </summary>
+    public static void EnsureIndexNotLocked(Repository repository)
     {
+        if (File.Exists(Path.Combine(repository.Info.Path, "index.lock")))
+        {
+            throw new GitOperationException(
+                "Un altro programma sta usando Git su questo progetto (file .git/index.lock). " +
+                "Chiudilo (per esempio Visual Studio o un terminale Git) e riprova; se non ne hai aperti, il file è rimasto da un crash e si può eliminare.");
+        }
+    }
+
+    public static GitPullOutcome Integrate(Repository repository, Signature signature, bool allowMerge = true)
+    {
+        EnsureIndexNotLocked(repository);
+        if (repository.Info.CurrentOperation != CurrentOperation.None || repository.Index.Conflicts.Any())
+        {
+            throw new GitOperationException("Completa prima l'operazione Git in corso o risolvi i conflitti.");
+        }
         var branch = repository.Head;
         var tracked = branch.TrackedBranch
             ?? throw new GitOperationException("Il branch corrente non traccia un branch remoto.");
@@ -36,9 +55,25 @@ internal static class GitIntegrator
             catch (CheckoutConflictException exception)
             {
                 throw new GitOperationException(
-                    "Hai modifiche non committate sugli stessi file del remoto. Crea prima un commit, poi sincronizza.",
+                    "Hai modifiche non committate sugli stessi file del remoto. Crea prima un commit, poi riprova il pull.",
                     exception);
             }
+        }
+
+        if (!allowMerge)
+        {
+            throw new GitOperationException(
+                "Il branch locale e quello remoto hanno commit diversi. Il pull non ha cambiato i file. " +
+                "Controlla i commit e premi Unisci (merge) per unirli esplicitamente.");
+        }
+
+        // Senza un antenato in comune la cronologia sul server è stata sostituita (es. push forzato da riga di comando).
+        // Unirla a quella locale farebbe ricomparire file che l'altra parte ha tolto di proposito: meglio fermarsi.
+        if (repository.ObjectDatabase.FindMergeBase(branch.Tip, tracked.Tip) is null)
+        {
+            throw new GitOperationException(
+                "La cronologia del progetto sul server è stata riscritta e non ha più nulla in comune con la tua copia. " +
+                "Nulla è stato cambiato: avvisa chi gestisce il repository prima di sincronizzare.");
         }
 
         // Divergenza: ognuno ha commit che l'altro non ha. Unione automatica solo se il disco è pulito,
@@ -46,7 +81,7 @@ internal static class GitIntegrator
         if (repository.RetrieveStatus(new StatusOptions { IncludeUntracked = false }).IsDirty)
         {
             throw new GitOperationException(
-                "Qualcun altro ha modificato il progetto mentre lavoravi. Crea prima un commit con le tue modifiche, poi sincronizza.");
+                "Qualcun altro ha modificato il progetto mentre lavoravi. Crea prima un commit con le tue modifiche, poi riprova l'unione.");
         }
 
         var merge = repository.ObjectDatabase.MergeCommits(

@@ -25,6 +25,7 @@ using ZiapStudio.Services.Integration.Console;
 using ZiapStudio.Services.Integration.Remote;
 using ZiapStudio.Services.Providers;
 using ZiapStudio.Services.ProjectSafety;
+using ZiapStudio.Services.Diagnostics;
 
 namespace ZiapStudio.ViewModels;
 
@@ -677,6 +678,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
 
     public void ClearError() => ErrorMessage = null;
 
+    public void ReportUiError(string message) => ErrorMessage = message;
+
     public void OpenLocalizationInConsole(LocalizationReferenceOrigin origin)
     {
         ArgumentNullException.ThrowIfNull(origin);
@@ -1101,8 +1104,9 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 $"{FormatCount(_preflightResult.WarningCount, "avviso", "avvisi")}.";
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
-            System.Text.Json.JsonException or ExternalDocumentModificationException)
+            System.Text.Json.JsonException or ExternalDocumentModificationException or InvalidOperationException)
         {
+            StudioDiagnostics.WriteException(exception, "Preflight.Analyze");
             ErrorMessage = $"Pre-Flight non completato: {exception.Message}";
         }
         finally

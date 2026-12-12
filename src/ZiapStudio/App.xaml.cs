@@ -26,6 +26,10 @@ using ZiapStudio.Services.Integrations;
 using ZiapStudio.Services.ProjectSafety;
 using ZiapStudio.Services.Lighting;
 using ZiapStudio.Services.Git;
+using ZiapStudio.ViewModels;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using ZiapStudio.Services.Diagnostics;
 
 namespace ZiapStudio;
 
@@ -35,11 +39,36 @@ public partial class App : Application
 
     public App()
     {
+        var assembly = typeof(App).Assembly;
+        var version = (assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown").Split('+')[0];
+        var build = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "StudioBuild")?.Value;
+        StudioDiagnostics.Initialize(version, int.TryParse(build, out var number) ? number : 0);
+        if (assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Any(a => a.Key == "DiagnosticCapture" && a.Value == "true"))
+        {
+            AppDomain.CurrentDomain.FirstChanceException += (_, e) => StudioDiagnostics.RecordFirstChance(e.Exception);
+            StudioDiagnostics.Record("FirstChanceCapture.Enabled · bounded InvalidOperationException reports");
+        }
+        UnhandledException += (_, e) => StudioDiagnostics.WriteException(e.Exception, $"WinUI.UnhandledException · {e.Message}");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            StudioDiagnostics.WriteException(e.ExceptionObject as Exception ?? new Exception("Eccezione non gestita senza oggetto Exception."),
+                $"AppDomain.UnhandledException · terminating={e.IsTerminating}");
+        TaskScheduler.UnobservedTaskException += (_, e) => StudioDiagnostics.WriteException(e.Exception, "TaskScheduler.UnobservedTaskException");
+        StudioDiagnostics.Record("App.InitializeComponent");
         InitializeComponent();
+        StudioDiagnostics.Record("App.Initialized");
     }
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        StudioDiagnostics.Record("App.OnLaunched");
+#if ZIAP_UI_SMOKE_TEST
+        if (Environment.GetCommandLineArgs().Contains("--git-panel-smoke", StringComparer.Ordinal))
+        {
+            _window = Diagnostics.GitPanelUiSmoke.CreateWindow();
+            _window.Activate();
+            return;
+        }
+#endif
         var fileSystem = new FileSystemService();
         var settingsDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -236,6 +265,7 @@ public partial class App : Application
             fileSystem,
             atomicJsonWriter);
 
+        StudioDiagnostics.Record("App.MainWindow.Construct");
         _window = new MainWindow(
             new ProjectService(fileSystem),
             new ProjectInitializationService(fileSystem, projectIdGenerator, projectWriteCoordinator),
@@ -266,7 +296,9 @@ public partial class App : Application
             fusionSkillWorkspaceService,
             bossBarPresets,
             gitPanelFactory);
+        StudioDiagnostics.Record("App.MainWindow.Created");
         _window.Activate();
+        StudioDiagnostics.Record("App.MainWindow.Activated");
     }
 
     private static string GetGitDefaultRepository()

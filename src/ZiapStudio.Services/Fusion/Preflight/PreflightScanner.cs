@@ -1,5 +1,6 @@
 using ZiapStudio.Core.Models;
 using ZiapStudio.Core.Preflight;
+using ZiapStudio.Services.Diagnostics;
 
 namespace ZiapStudio.Services.Fusion.Preflight;
 
@@ -23,7 +24,27 @@ public sealed class PreflightScanner
         var issues = new List<PreflightIssue>();
         foreach (var provider in _providers)
         {
-            issues.AddRange(await provider.ScanAsync(project, cancellationToken));
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                issues.AddRange(await provider.ScanAsync(project, cancellationToken));
+            }
+            catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException or StackOverflowException or AccessViolationException))
+            {
+                // Pre-Flight è un controllo del progetto: un modulo guasto deve diventare
+                // un errore visibile, senza impedire l'apertura o gli altri controlli.
+                StudioDiagnostics.WriteException(exception, $"Preflight.{provider.Scope}");
+                issues.Add(new PreflightIssue
+                {
+                    RuleId = "preflight.provider-failed",
+                    Scope = provider.Scope,
+                    RecordId = 0,
+                    RecordName = provider.Scope,
+                    Severity = PreflightSeverity.Error,
+                    Message = $"Il controllo {provider.Scope} non è stato completato. Il progetto rimane aperto.",
+                    Details = exception.Message,
+                });
+            }
         }
 
         var orderedIssues = issues

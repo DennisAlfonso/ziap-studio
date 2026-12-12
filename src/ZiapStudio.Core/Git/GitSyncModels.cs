@@ -2,6 +2,18 @@ namespace ZiapStudio.Core.Git;
 
 public sealed record GitIdentity(string Name, string Email);
 
+/// <summary>Fotografia da confermare prima di sostituire i commit locali con il branch remoto.</summary>
+public sealed record GitRemoteResetPreview(
+    string LocalBranch,
+    string LocalSha,
+    string RemoteBranch,
+    string RemoteSha,
+    int LocalCommitCount,
+    int IncomingCommitCount,
+    IReadOnlyList<GitCommitSummary> LocalCommits);
+
+public sealed record GitRemoteResetResult(string BackupBranch, string PreviousSha, string CurrentSha);
+
 public enum GitTransferPhase
 {
     Downloading,
@@ -54,6 +66,27 @@ public interface IGitSyncService
     /// GitOperationException con l'elenco dei file.
     /// </summary>
     Task<GitPullOutcome> PullAsync(string projectRoot, GitIdentity identity, CancellationToken cancellationToken = default);
+
+    /// <summary>Fetch + solo fast-forward. Se i branch divergono, non modifica indice, file o HEAD.</summary>
+    Task<GitPullOutcome> PullFastForwardAsync(string projectRoot, GitIdentity identity, CancellationToken cancellationToken = default);
+
+    /// <summary>Unisce il branch remoto già scaricato, senza fetch né push.</summary>
+    Task<GitPullOutcome> MergeAsync(string projectRoot, GitIdentity identity, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Verifica il remoto e annulla solo l'ultimo commit non pubblicato, conservando indice e file.
+    /// expectedHeadSha impedisce di annullare un commit diverso da quello mostrato alla conferma.
+    /// </summary>
+    Task<string> UndoLastCommitAsync(string projectRoot, string expectedHeadSha, CancellationToken cancellationToken = default);
+
+    /// <summary>Fetch e anteprima dell'allineamento al remoto; richiede file e indice puliti.</summary>
+    Task<GitRemoteResetPreview> PreviewRemoteResetAsync(string projectRoot, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Dopo conferma, salva i commit locali in un branch di sicurezza e allinea al remoto.
+    /// Rifiuta file pendenti e qualsiasi variazione dei branch rispetto all'anteprima. Nessun push.
+    /// </summary>
+    Task<GitRemoteResetResult> ResetToRemoteAsync(string projectRoot, GitRemoteResetPreview preview, CancellationToken cancellationToken = default);
 
     /// <summary>Push del branch corrente. Rifiutato se il remote ha commit che non hai.</summary>
     Task PushAsync(string projectRoot, CancellationToken cancellationToken = default);

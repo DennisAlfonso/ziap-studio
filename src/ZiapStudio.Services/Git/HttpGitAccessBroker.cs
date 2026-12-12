@@ -91,7 +91,17 @@ public sealed class HttpGitAccessBroker : IGitAccessBroker
                     $"Il broker Git ha risposto con stato {(int)response.StatusCode}.");
             }
 
-            var body = await response.Content.ReadFromJsonAsync<BrokerResponse>(cancellationToken);
+            BrokerResponse? body;
+            try
+            {
+                body = await response.Content.ReadFromJsonAsync<BrokerResponse>(cancellationToken);
+            }
+            catch (Exception exception) when (exception is System.Text.Json.JsonException or NotSupportedException)
+            {
+                // Pagina di errore HTML, risposta troncata o vuota: mai un'eccezione grezza fino all'interfaccia.
+                throw new GitAccessDeniedException("Il broker Git ha restituito una risposta non valida.", exception);
+            }
+
             if (body is null || string.IsNullOrWhiteSpace(body.Token) || body.ExpiresAt <= _clock())
             {
                 throw new GitAccessDeniedException("Il broker Git ha restituito una risposta non valida.");

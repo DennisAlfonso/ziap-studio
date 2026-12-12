@@ -8,6 +8,7 @@ using ZiapStudio.Dialogs;
 using ZiapStudio.Services;
 using ZiapStudio.Core.Git;
 using ZiapStudio.Services.Git;
+using ZiapStudio.Services.Diagnostics;
 using ZiapStudio.ViewModels;
 using ZiapStudio.Views;
 
@@ -33,6 +34,7 @@ public sealed partial class MainPage : Page
     };
 
     private readonly GitPanelFactory _gitPanelFactory;
+    private bool _gitPanelOpen;
 
     public MainPageViewModel ViewModel { get; }
 
@@ -331,13 +333,13 @@ public sealed partial class MainPage : Page
         {
             clonedPath = await _gitPanelFactory.CloneDefaultRepositoryAsync(parent, progress, cancellation.Token);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            // Annullato dall'utente: la cartella parziale è già stata rimossa.
+            // Annullato dall'utente (un timeout di rete non passa da qui: finisce nel messaggio di errore sotto): la cartella parziale è già stata rimossa.
         }
-        catch (Exception exception) when (exception is GitOperationException or GitAccessDeniedException)
+        catch (Exception exception)
         {
-            error = exception.Message;
+            error = GitErrorMessages.Describe(exception);
         }
         finally
         {
@@ -364,16 +366,30 @@ public sealed partial class MainPage : Page
 
     private async void GitPanel_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(ViewModel.ProjectPath))
+        if (_gitPanelOpen || string.IsNullOrWhiteSpace(ViewModel.ProjectPath))
         {
             return;
         }
 
-        var dialog = new GitPanelDialog(_gitPanelFactory.Create(ViewModel.ProjectPath))
+        _gitPanelOpen = true;
+        try
         {
-            XamlRoot = XamlRoot,
-        };
-        await dialog.ShowAsync();
+            StudioDiagnostics.Record("GitPanel.Construct");
+            var dialog = new GitPanelDialog(_gitPanelFactory.Create(ViewModel.ProjectPath)) { XamlRoot = XamlRoot };
+            StudioDiagnostics.Record("GitPanel.Show");
+            await dialog.ShowAsync();
+            StudioDiagnostics.Record("GitPanel.Closed");
+        }
+        catch (Exception exception)
+        {
+            var report = StudioDiagnostics.WriteException(exception, "GitPanel.OpenOrShow");
+            ViewModel.ReportUiError("Impossibile aprire il pannello Git. " +
+                (report is null ? "Controlla gli eventi di Windows." : $"Dettagli salvati in {report}"));
+        }
+        finally
+        {
+            _gitPanelOpen = false;
+        }
     }
 
     private async void RecentProjectsList_ItemClick(object sender, ItemClickEventArgs e)

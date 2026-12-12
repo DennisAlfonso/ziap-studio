@@ -16,7 +16,9 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.2.0</Version>
+    <Version>0.4.1</Version>
+    <StudioBuild Condition="'$(StudioBuild)' == ''">9</StudioBuild>
+    <DefineConstants Condition="'$(ZiapUiSmokeTest)' == 'true'">$(DefineConstants);ZIAP_UI_SMOKE_TEST</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -46,6 +48,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <AssemblyMetadata Include="StudioBuild" Value="$(StudioBuild)" />
+    <AssemblyMetadata Include="DiagnosticCapture" Value="$(StudioDiagnosticCapture)" />
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
 
@@ -91,7 +95,8 @@
 
   <PropertyGroup>
     <PublishReadyToRun>false</PublishReadyToRun>
-    <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">false</PublishTrimmed>
-    <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">true</PublishTrimmed>
+    <!-- Document hosts and existing services serialize reflection-based DTOs.
+         Keep release defaults aligned with the supported packaging command. -->
+    <PublishTrimmed>false</PublishTrimmed>
   </PropertyGroup>
 </Project>

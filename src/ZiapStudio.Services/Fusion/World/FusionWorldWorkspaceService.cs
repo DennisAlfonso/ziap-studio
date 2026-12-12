@@ -678,7 +678,7 @@ public sealed class FusionWorldWorkspaceService
             {
                 break;
             }
-            if (valueIndex >= regionStart && value.TryGetInt32(out var regionId))
+            if (valueIndex >= regionStart && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var regionId))
             {
                 if (regionId is > 0 and <= 255)
                 {
@@ -753,7 +753,9 @@ public sealed class FusionWorldWorkspaceService
         var result = new List<int>(values.GetArrayLength());
         foreach (var value in values.EnumerateArray())
         {
-            result.Add(value.TryGetInt32(out var parsed) ? parsed : 0);
+            // Gli array sparsi salvati come JSON possono contenere null. Lo zero mantiene
+            // l'indice del tile/cella: eliminare la voce sposterebbe tutti i flag successivi.
+            result.Add(value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var parsed) ? parsed : 0);
         }
         return result;
     }
@@ -813,6 +815,7 @@ public sealed class FusionWorldWorkspaceService
     private static int? ReadInt(JsonElement source, string name) =>
         source.ValueKind == JsonValueKind.Object &&
         source.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.Number &&
         value.TryGetInt32(out var result)
             ? result
             : null;
@@ -820,6 +823,7 @@ public sealed class FusionWorldWorkspaceService
     private static double ReadDouble(JsonElement source, string name) =>
         source.ValueKind == JsonValueKind.Object &&
         source.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.Number &&
         value.TryGetDouble(out var result)
             ? result
             : 0;

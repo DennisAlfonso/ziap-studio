@@ -119,6 +119,54 @@ public sealed class PreflightTests
         IsZiapInitialized = true,
     };
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Scanner_ReportsProviderFailureAndContinuesWithOtherChecks(bool asynchronous)
+    {
+        var valid = CreateIssue("rule.active", 4);
+        var scanner = new PreflightScanner([new FailingProvider(new InvalidOperationException("invalid JSON value"), asynchronous), new FixedProvider(valid)]);
+
+        var result = await scanner.ScanAsync(CreateProject("C:/project"), []);
+
+        Assert.Contains(valid, result.ActiveIssues);
+        var failure = Assert.Single(result.ActiveIssues, issue => issue.Scope == "Broken");
+        Assert.Equal(PreflightSeverity.Error, failure.Severity);
+        Assert.Equal("preflight.provider-failed", failure.RuleId);
+        Assert.Contains("invalid JSON value", failure.Details);
+        Assert.NotNull(result.ScannedAt);
+    }
+
+    [Fact]
+    public async Task Scanner_DoesNotTurnCancellationIntoADataError()
+    {
+        var scanner = new PreflightScanner([new FailingProvider(new OperationCanceledException(), true)]);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scanner.ScanAsync(CreateProject("C:/project"), []));
+    }
+
+    [Fact]
+    public async Task Scanner_DoesNotHideProcessIntegrityFailures()
+    {
+        var scanner = new PreflightScanner([new FailingProvider(new OutOfMemoryException("fatal"), false)]);
+        await Assert.ThrowsAsync<OutOfMemoryException>(() => scanner.ScanAsync(CreateProject("C:/project"), []));
+    }
+
+    [Fact]
+    public async Task Scanner_AlreadyCancelledDoesNotStartProviders()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var scanner = new PreflightScanner([new FailingProvider(new InvalidOperationException("must not run"), false)]);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scanner.ScanAsync(CreateProject("C:/project"), [], cancellation.Token));
+    }
+
+    private sealed class FailingProvider(Exception exception, bool asynchronous) : IPreflightProvider
+    {
+        public string Scope => "Broken";
+        public Task<IReadOnlyList<PreflightIssue>> ScanAsync(ZiapProject project, CancellationToken cancellationToken = default) =>
+            asynchronous ? Task.FromException<IReadOnlyList<PreflightIssue>>(exception) : throw exception;
+    }
+
     private static PreflightIssue CreateIssue(string ruleId, int recordId) => new()
     {
         RuleId = ruleId,

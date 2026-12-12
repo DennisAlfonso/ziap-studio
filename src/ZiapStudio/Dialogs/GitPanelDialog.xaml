@@ -5,200 +5,145 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:coreGit="using:ZiapStudio.Core.Git"
     xmlns:git="using:ZiapStudio.Services.Git"
-    Title="Git del progetto"
-    CloseButtonText="Chiudi"
-    DefaultButton="Close">
-
+    xmlns:controls="using:ZiapStudio.Controls"
+    Title="Git del progetto" CloseButtonText="Chiudi" DefaultButton="Close">
     <ContentDialog.Resources>
         <x:Double x:Key="ContentDialogMaxWidth">820</x:Double>
     </ContentDialog.Resources>
-
-    <Grid Width="740" RowSpacing="10">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-
-        <StackPanel Spacing="2">
-            <TextBlock
-                FontSize="15"
-                FontWeight="SemiBold"
-                Text="{x:Bind Model.BranchLabel, Mode=OneWay}" />
-            <TextBlock
-                FontSize="12"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="{x:Bind Model.RemoteLabel, Mode=OneWay}"
-                TextTrimming="CharacterEllipsis" />
-            <TextBlock
-                FontSize="12"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="{x:Bind Model.SyncLabel, Mode=OneWay}" />
-        </StackPanel>
-
-        <InfoBar
-            x:Name="ErrorBar"
-            Grid.Row="2"
-            IsClosable="False"
-            IsOpen="{x:Bind Model.HasError, Mode=OneWay}"
-            Message="{x:Bind Model.ErrorMessage, Mode=OneWay}"
-            Severity="Error" />
-
-        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8">
-            <Button
-                Click="Refresh_Click"
-                Content="Aggiorna elenco"
-                IsEnabled="{x:Bind Model.CanRefresh, Mode=OneWay}">
-                <ToolTipService.ToolTip>
-                    <ToolTip>
-                        <TextBlock MaxWidth="340" TextWrapping="Wrap">
-                            <Run FontWeight="SemiBold" Text="Aggiorna elenco" />
-                            <LineBreak /><LineBreak />
-                            <Run Text="Rilegge dal tuo computer quali file hai cambiato e la cronologia dei commit (in Git: status e log)." />
-                            <LineBreak /><LineBreak />
-                            <Run Text="Non usa internet e non cambia nulla: serve solo a vedere lo stato attuale, per esempio dopo aver salvato dal gioco." />
-                        </TextBlock>
-                    </ToolTip>
-                </ToolTipService.ToolTip>
-            </Button>
-            <Button
-                Click="Fetch_Click"
-                Content="Controlla novità"
-                IsEnabled="{x:Bind Model.CanFetch, Mode=OneWay}">
-                <ToolTipService.ToolTip>
-                    <ToolTip>
-                        <TextBlock MaxWidth="340" TextWrapping="Wrap">
-                            <Run FontWeight="SemiBold" Text="Controlla novità" />
-                            <LineBreak /><LineBreak />
-                            <Run Text="Chiede a GitHub se qualcun altro ha inviato nuove modifiche (in Git: fetch) e aggiorna il contatore «da scaricare»." />
-                            <LineBreak /><LineBreak />
-                            <Run Text="Non tocca i tuoi file: puoi premerlo senza rischi quando vuoi solo sapere se c'è qualcosa di nuovo." />
-                        </TextBlock>
-                    </ToolTip>
-                </ToolTipService.ToolTip>
-            </Button>
-            <Button
-                Click="Sync_Click"
-                Content="Sincronizza"
-                IsEnabled="{x:Bind Model.CanSync, Mode=OneWay}"
-                Style="{StaticResource AccentButtonStyle}">
-                <ToolTipService.ToolTip>
-                    <ToolTip>
-                        <TextBlock MaxWidth="340" TextWrapping="Wrap">
-                            <Run FontWeight="SemiBold" Text="Sincronizza" />
-                            <LineBreak /><LineBreak />
-                            <Run Text="Fa due cose in ordine (in Git: pull e poi push). Prima scarica le modifiche inviate dalle altre persone e le unisce alle tue, poi invia a GitHub i commit che hai creato tu." />
-                            <LineBreak /><LineBreak />
-                            <Run Text="Invia solo i commit: le modifiche non ancora salvate con «Crea commit» restano sul tuo computer." />
-                            <LineBreak /><LineBreak />
-                            <Run Text="Se tu e un'altra persona avete cambiato le stesse righe, non viene modificato nulla e l'app ti dice quali file." />
-                        </TextBlock>
-                    </ToolTip>
-                </ToolTipService.ToolTip>
-            </Button>
-            <ProgressRing
-                Width="20"
-                Height="20"
-                IsActive="{x:Bind Model.IsBusy, Mode=OneWay}" />
-            <TextBlock
-                VerticalAlignment="Center"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="{x:Bind Model.StatusMessage, Mode=OneWay}" />
-        </StackPanel>
-
-        <Grid Grid.Row="4" RowSpacing="6">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <TextBlock FontWeight="SemiBold" Text="Modifiche locali" />
-            <ListView
-                Grid.Row="1"
-                MaxHeight="190"
-                ItemsSource="{x:Bind Model.Changes, Mode=OneWay}"
-                SelectionMode="None">
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="git:GitChangeRow">
-                        <Grid ColumnSpacing="10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="110" />
-                            </Grid.ColumnDefinitions>
-                            <CheckBox
-                                Click="ChangeSelection_Click"
-                                Content="{x:Bind Path}"
-                                IsChecked="{x:Bind IsSelected, Mode=TwoWay}"
-                                IsEnabled="{x:Bind CanSelect}" />
-                            <TextBlock
-                                Grid.Column="1"
-                                VerticalAlignment="Center"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="{x:Bind KindLabel}" />
-                        </Grid>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
-        </Grid>
-
-        <Grid Grid.Row="5" ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBox
-                AcceptsReturn="True"
-                Header="Messaggio del commit"
-                MaxHeight="90"
-                PlaceholderText="Cosa hai cambiato e perché"
-                Text="{x:Bind Model.CommitMessage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                TextWrapping="Wrap" />
-            <Button
-                Grid.Column="1"
-                VerticalAlignment="Bottom"
-                Click="Commit_Click"
-                Content="Crea commit"
-                IsEnabled="{x:Bind Model.CanCommit, Mode=OneWay}">
-                <ToolTipService.ToolTip>
-                    <ToolTip>
-                        <TextBlock MaxWidth="340" TextWrapping="Wrap">
-                            <Run FontWeight="SemiBold" Text="Crea commit" />
-                            <LineBreak /><LineBreak />
-                            <Run Text="Salva le modifiche spuntate come un punto fisso della cronologia, con il tuo messaggio (in Git: commit)." />
-                            <LineBreak /><LineBreak />
-                            <Run Text="Il commit resta sul tuo computer finché non premi «Sincronizza». Serve scrivere un messaggio e spuntare almeno un file." />
-                        </TextBlock>
-                    </ToolTip>
-                </ToolTipService.ToolTip>
-            </Button>
-        </Grid>
-
-        <Grid Grid.Row="6" RowSpacing="6">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <TextBlock FontWeight="SemiBold" Text="Ultimi commit" />
-            <ListView
-                Grid.Row="1"
-                MaxHeight="150"
-                ItemsSource="{x:Bind Model.History, Mode=OneWay}"
-                SelectionMode="None">
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="coreGit:GitCommitSummary">
-                        <StackPanel Padding="0,2" Spacing="0">
-                            <TextBlock Text="{x:Bind MessageShort}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock
-                                FontSize="11"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="{x:Bind AuthorName}" />
+    <ScrollViewer MaxHeight="640" VerticalScrollBarVisibility="Auto">
+        <StackPanel Width="740" Spacing="12">
+            <StackPanel Spacing="2">
+                <TextBlock FontSize="15" FontWeight="SemiBold" Text="{x:Bind Model.BranchLabel, Mode=OneWay}" />
+                <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Text="{x:Bind Model.RemoteLabel, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{x:Bind Model.SyncLabel, Mode=OneWay}" />
+            </StackPanel>
+            <InfoBar IsClosable="False" IsOpen="{x:Bind Model.HasError, Mode=OneWay}"
+                     Message="{x:Bind Model.ErrorMessage, Mode=OneWay}" Severity="Error" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Click="Refresh_Click" IsEnabled="{x:Bind Model.CanRefresh, Mode=OneWay}"
+                        ToolTipService.ToolTip="Rilegge file e cronologia dal computer, senza rete. Conserva la selezione dei file."  AutomationProperties.Name="Aggiorna elenco locale" Width="36" Height="36" Padding="7"><ImageIcon controls:Ionicons.Name="refresh-outline" Width="18" Height="18" /></Button>
+                <Button Click="Fetch_Click" IsEnabled="{x:Bind Model.CanFetch, Mode=OneWay}"
+                        ToolTipService.ToolTip="Scarica le informazioni sui commit remoti e aggiorna i contatori. Non modifica i file del progetto."  AutomationProperties.Name="Controlla il remoto (fetch)"><StackPanel Orientation="Horizontal" Spacing="7"><ImageIcon controls:Ionicons.Name="cloud-download-outline" Width="18" Height="18" /><TextBlock Text="Controlla" /></StackPanel></Button>
+                <Button Click="Pull_Click" IsEnabled="{x:Bind Model.CanPull, Mode=OneWay}"
+                        ToolTipService.ToolTip="Controlla il remoto e aggiorna i file solo con fast-forward. Se le cronologie divergono si ferma: nessun merge e nessun push."  AutomationProperties.Name="Scarica dal remoto (pull)"><StackPanel Orientation="Horizontal" Spacing="7"><ImageIcon controls:Ionicons.Name="arrow-down-outline" Width="18" Height="18" /><TextBlock Text="Scarica" /></StackPanel></Button>
+                <Button Click="Merge_Click" IsEnabled="{x:Bind Model.CanMerge, Mode=OneWay}"
+                        ToolTipService.ToolTip="Unisce i commit remoti già scaricati con Controlla o Scarica. Può creare un commit di merge. Non scarica altre novità e non invia nulla. I conflitti fermano l'unione senza modificare i file."  AutomationProperties.Name="Unisci i commit (merge)"><StackPanel Orientation="Horizontal" Spacing="7"><ImageIcon controls:Ionicons.Name="git-merge-outline" Width="18" Height="18" /><TextBlock Text="Unisci" /></StackPanel></Button>
+                <Button Click="Push_Click" IsEnabled="{x:Bind Model.CanPush, Mode=OneWay}"
+                        ToolTipService.ToolTip="Invia soltanto i commit locali. Se il remoto ha novità, si ferma e chiede prima un pull o un merge. Non unisce i file."  AutomationProperties.Name="Invia i commit (push)"><StackPanel Orientation="Horizontal" Spacing="7"><ImageIcon controls:Ionicons.Name="cloud-upload-outline" Width="18" Height="18" /><TextBlock Text="Invia" /></StackPanel></Button>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <ProgressRing Width="20" Height="20" IsActive="{x:Bind Model.IsBusy, Mode=OneWay}" />
+                <TextBlock MaxWidth="700" VerticalAlignment="Center" TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Text="{x:Bind Model.StatusMessage, Mode=OneWay}" />
+            </StackPanel>
+            <StackPanel Spacing="6">
+                <TextBlock FontWeight="SemiBold" Text="File in attesa di commit" />
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Click="SelectAll_Click" IsEnabled="{x:Bind Model.CanSelectChanges, Mode=OneWay}"  AutomationProperties.Name="Seleziona tutti i file" ToolTipService.ToolTip="Seleziona tutti i file" Width="36" Height="36" Padding="7"><ImageIcon controls:Ionicons.Name="checkbox-outline" Width="18" Height="18" /></Button>
+                    <Button Click="SelectNone_Click" IsEnabled="{x:Bind Model.CanSelectChanges, Mode=OneWay}"  AutomationProperties.Name="Deseleziona tutti i file" ToolTipService.ToolTip="Deseleziona tutti i file" Width="36" Height="36" Padding="7"><ImageIcon controls:Ionicons.Name="square-outline" Width="18" Height="18" /></Button>
+                    <TextBlock VerticalAlignment="Center" Text="{x:Bind Model.SelectionLabel, Mode=OneWay}" />
+                </StackPanel>
+                <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Text="Spunta i file da includere. Il commit include tutto il contenuto attuale dei file scelti; lo staging dei file esclusi viene conservato." />
+                <ListView MaxHeight="210" ItemsSource="{x:Bind Model.Changes, Mode=OneWay}"
+                          IsEnabled="{x:Bind Model.CanRefresh, Mode=OneWay}" SelectionMode="None">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="git:GitChangeRow">
+                            <Grid ColumnSpacing="10" HorizontalAlignment="Stretch">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="175" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox Content="{x:Bind Path}" IsChecked="{x:Bind IsSelected, Mode=TwoWay}"
+                                          IsEnabled="{x:Bind CanSelect}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind KindLabel}" />
+                                    <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               Text="{x:Bind StagingLabel}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </StackPanel>
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox AcceptsReturn="True" Header="Messaggio del commit" MaxHeight="90"
+                         PlaceholderText="Cosa hai cambiato e perché" IsEnabled="{x:Bind Model.CanRefresh, Mode=OneWay}"
+                         Text="{x:Bind Model.CommitMessage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
+                <Button Grid.Column="1" VerticalAlignment="Bottom" Click="Commit_Click" Content="Crea commit"
+                        IsEnabled="{x:Bind Model.CanCommit, Mode=OneWay}"
+                        ToolTipService.ToolTip="Crea un commit locale con i file spuntati. Per pubblicarlo usa Invia (push)." />
+            </Grid>
+            <StackPanel Spacing="6">
+                <TextBlock FontWeight="SemiBold" Text="{x:Bind Model.IncomingLabel, Mode=OneWay}" TextWrapping="Wrap" />
+                <ListView MaxHeight="120" ItemsSource="{x:Bind Model.IncomingHistory, Mode=OneWay}" SelectionMode="None">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="coreGit:GitCommitSummary">
+                            <StackPanel Padding="0,2">
+                                <TextBlock Text="{x:Bind MessageShort}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind AuthorName}" />
+                                <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind Sha}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <Expander Header="I miei commit non servono: usa la versione remota"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{x:Bind Model.RemoteResetHint, Mode=OneWay}" TextWrapping="Wrap" />
+                        <Button Click="PrepareRemoteReset_Click" Content="Prepara allineamento al remoto…"
+                                IsEnabled="{x:Bind Model.CanPrepareRemoteReset, Mode=OneWay}" />
+                        <InfoBar IsOpen="{x:Bind Model.HasRemoteResetPreview, Mode=OneWay}" IsClosable="False"
+                                 Severity="Warning" Title="Scartare i commit locali e usare la versione remota?">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="{x:Bind Model.RemoteResetConfirmation, Mode=OneWay}" TextWrapping="Wrap" />
+                                <Button Click="ApplyRemoteReset_Click" Content="Conferma: scarta i commit locali e usa il remoto"
+                                        IsEnabled="{x:Bind Model.CanApplyRemoteReset, Mode=OneWay}" />
+                                <Button Click="CancelRemoteReset_Click" Content="Mantieni i miei commit"
+                                        IsEnabled="{x:Bind Model.CanRefresh, Mode=OneWay}" />
+                            </StackPanel>
+                        </InfoBar>
+                    </StackPanel>
+                </Expander>
+                <TextBlock FontWeight="SemiBold" Text="Ultimi commit locali" />
+                <Button Click="UndoCommit_Click" Content="Annulla ultimo commit locale"
+                        IsEnabled="{x:Bind Model.CanUndoLastCommit, Mode=OneWay}" />
+                <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Text="{x:Bind Model.UndoCommitHint, Mode=OneWay}" TextWrapping="Wrap" />
+                <InfoBar x:Name="UndoConfirmation" IsOpen="False" IsClosable="False" Severity="Warning" Title="Conferma annullamento">
+                    <StackPanel Spacing="8">
+                        <TextBlock x:Name="UndoConfirmationText" TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Click="ConfirmUndo_Click" Content="Annulla il commit e conserva i file"
+                                    IsEnabled="{x:Bind Model.CanRefresh, Mode=OneWay}" />
+                            <Button Click="CancelUndo_Click" Content="Mantieni il commit" />
                         </StackPanel>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
-        </Grid>
-    </Grid>
+                    </StackPanel>
+                </InfoBar>
+                <ListView MaxHeight="150" ItemsSource="{x:Bind Model.History, Mode=OneWay}" SelectionMode="None">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="coreGit:GitCommitSummary">
+                            <StackPanel Padding="0,2">
+                                <TextBlock Text="{x:Bind MessageShort}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind AuthorName}" />
+                                <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind Sha}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </StackPanel>
+            <Expander Header="Operazione combinata" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="8">
+                    <TextBlock TextWrapping="Wrap" Text="Sincronizza esegue pull, eventuale merge e push in sequenza. Per scegliere ogni passaggio usa i comandi separati in alto." />
+                    <Button Click="Sync_Click" Content="Sincronizza (pull + merge + push)" IsEnabled="{x:Bind Model.CanSync, Mode=OneWay}" />
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
 </ContentDialog>
