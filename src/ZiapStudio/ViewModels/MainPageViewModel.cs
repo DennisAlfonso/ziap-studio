@@ -1450,6 +1450,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         {
             document.FusionBoss?.CloseExternalSurfaces();
             document.Lighting?.CloseExternalSurfaces();
+            document.MapDrawing?.CloseExternalSurfaces();
         }
     }
 

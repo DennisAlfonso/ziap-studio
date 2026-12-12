@@ -301,6 +301,7 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         if (Prismatic is not null) Prismatic.PropertyChanged -= PrismaticChanged;
         Lighting?.CloseExternalSurfaces();
         if (Lighting is not null) Lighting.PropertyChanged -= Lighting_PropertyChanged;
+        MapDrawing?.CloseExternalSurfaces();
         if (Collisions is not null) Collisions.PropertyChanged -= Lighting_PropertyChanged;
         if(MapDrawing is not null)MapDrawing.PropertyChanged-=Lighting_PropertyChanged;
         if (EditSession is not null)

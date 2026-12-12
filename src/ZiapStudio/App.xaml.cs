@@ -63,6 +63,12 @@ public partial class App : Application
     {
         StudioDiagnostics.Record("App.OnLaunched");
 #if ZIAP_UI_SMOKE_TEST
+        if (Environment.GetCommandLineArgs().Contains("--map-drawing-smoke", StringComparer.Ordinal))
+        {
+            _window = Diagnostics.MapDrawingUiSmoke.CreateWindow();
+            _window.Activate();
+            return;
+        }
         if (Environment.GetCommandLineArgs().Contains("--collision-smoke", StringComparer.Ordinal))
         {
             _window = Diagnostics.CollisionUiSmoke.CreateWindow();

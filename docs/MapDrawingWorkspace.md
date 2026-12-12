@@ -24,6 +24,9 @@ Strumenti: Matita **P**, Gomma **E**, Rettangolo **R**, Ellisse **O**,
 Riempimento **F**, Contagocce **I**, Sposta **H**. Il tasto destro copia il tile
 della mappa e porta la palette alla sua sorgente. **Maiusc** conserva il raccordo
 esatto; Maiusc + contagocce crea uno stampo esatto riconoscibile nell'anteprima.
+Il contagocce attiva anche la scheda A–E corretta e porta il tile in vista;
+se la ricerca nasconde il tileset campionato, la ricerca viene rimossa. Lo stesso
+comportamento di apertura della sorgente vale per i pulsanti dei tileset recenti.
 Gli stampi singoli hanno dimensioni 1, 2, 3, 4 o 8 caselle. I gruppi selezionati
 mantengono le proprie dimensioni.
 
@@ -31,6 +34,20 @@ mantengono le proprie dimensioni.
 zoom sul cursore; Maiusc/Alt + rotellina scorrono sui due assi. **0 / Adatta**
 mostra l'intera mappa; **100%** imposta la scala reale. Esc annulla un tratto
 ancora in corso senza aggiungerlo alla cronologia.
+
+## Finestra separata
+
+**Sgancia da ZIAP Studio** apre l'intero editor Disegno in una finestra dedicata.
+Rimane un solo renderer attivo e la sessione C# è condivisa: modifiche non salvate,
+cronologia per mappa e comandi generali di salvataggio restano gli stessi.
+Si conservano mappa, camera, livelli e visibilità, palette A–E, pennello, strumento,
+filtri e opzioni di visualizzazione. Non viene salvata o pubblicata la bozza
+automaticamente durante il trasferimento.
+
+Nella scheda originale compaiono **Mostra finestra** e **Riaggancia a ZIAP Studio**.
+Il comando nella finestra separata e la sua chiusura riportano il disegno nella
+scheda. Chiudere il documento o Studio chiude anche la finestra esterna. Il blocco
+con MZ aperto e la rivalidazione richiesta restano attivi dopo ogni trasferimento.
 
 ## Livelli e autotile
 
@@ -159,6 +176,9 @@ Test automatici con il progetto Fusion in una copia isolata:
   registry già installato, errore nel controllo dei processi, chiusura senza
   ripresa automatica, rivalidazione delle sorgenti e avvio prima del commit.
 - Tab nativa: asterisco, Annulla/Ripeti e salvataggio generale.
+- Finestra WinUI/WebView2: sgancio e riaggancio con un solo renderer, stato della
+  palette e della camera, cronologia condivisa, cattura alla chiusura e chiusura
+  del documento. Il controllo MZ resta attivo fra le due superfici.
 - Pagina reale con mouse/tastiera e servizio C# collegato: sette operazioni,
   selezione multipla, Ctrl+Z/Ctrl+Maiusc+Z, contagocce esatto, Esc, salvataggio,
   pubblicazione e riapertura dopo riavvio del servizio. File nativi verificati

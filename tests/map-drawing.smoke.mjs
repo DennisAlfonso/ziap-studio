@@ -5,13 +5,15 @@ const studio=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),pro
 assert(project.startsWith(path.join(studio,'.codex-temp')+path.sep),'Isolated project required');
 const nativePaths=['data/Map022.json','data/Map073.json','data/Tilesets.json'],hash=b=>createHash('sha256').update(b).digest('hex');
 const before=Object.fromEntries(await Promise.all(nativePaths.map(async p=>[p,hash(await fs.readFile(path.join(project,p)))])));
-let host,reader,responseWaiter,hostLog='',viewState={mapId:22};
+let host,reader,responseWaiter,hostLog='',viewState={mapId:22},detached=false;
 function startHost(){host=spawn('dotnet',[path.join(studio,'tools/ZiapStudio.MapLab/bin/Debug/net8.0/ZiapStudio.MapLab.dll'),'drawing-host',project],{env:{...process.env,ZIAP_MAP_DRAWING_FAKE_PROCESS:'1'},stdio:['pipe','pipe','pipe'],windowsHide:true});reader=readline.createInterface({input:host.stdout});reader.on('line',line=>{const wait=responseWaiter;responseWaiter=null;if(wait){try{wait.resolve(JSON.parse(line));}catch(e){wait.reject(Error(line));}}});host.stderr.on('data',b=>hostLog+=b);}
 startHost();let queue=Promise.resolve();function ask(m){const task=queue.then(()=>new Promise((resolve,reject)=>{responseWaiter={resolve,reject};host.stdin.write(JSON.stringify(m)+'\n');}));queue=task.catch(()=>{});return task;}
 const requests=[],errors=[];
 const server=http.createServer(async(req,res)=>{try{
     const u=new URL(req.url,'http://localhost');if(u.pathname==='/host'){let body='';for await(const b of req)body+=b;const m=JSON.parse(body);requests.push(m);let reply=null;
-        if(m.type==='viewState')viewState=m.state;else{reply=await ask(m);if(reply?.type==='bootstrap')reply.viewState=viewState;}
+        if(m.type==='viewState')viewState=m.state;
+        else if(m.type==='toggleDetach'){viewState=m.viewState;detached=!detached;reply={type:'windowState',detached};}
+        else{reply=await ask(m);if(reply?.type==='bootstrap'){reply.viewState=viewState;reply.detached=detached;}}
         res.setHeader('Content-Type','application/json');res.end(JSON.stringify(reply));return;}
     const shared=u.pathname.startsWith('/ui/'),game=u.pathname.startsWith('/project/');const base=shared?path.join(studio,'src/ZiapStudio/Assets'):game?project:path.join(studio,'src/ZiapStudio/Assets/MapDrawing');
     const relative=decodeURIComponent(shared?u.pathname.slice(4):game?u.pathname.slice(9):u.pathname==='/'?'index.html':u.pathname.slice(1));const file=path.resolve(base,relative);if(!file.startsWith(base+path.sep))throw Error('Rejected path');
@@ -82,6 +84,25 @@ try{
     await click('[data-layer="2"]');await drag(await point(19,9),await point(19,9));
     assert.deepEqual(await cell(19,9,2),[11,530]);assert.deepEqual(await cell(19,10,2),[11,538]);
     assert.equal(await evaluate(`document.getElementById('notice').textContent.includes('proprietà')`),false);
+    // Sampling must reveal the actual source even if the palette search hides it,
+    // activate D from A, and scroll the exact tile into the palette viewport.
+    await source(2);await click('[data-sheet="A"]');
+    await evaluate(`document.getElementById('tileset-search').value='Outside';document.getElementById('tileset-search').dispatchEvent(new Event('input'))`);await idle();
+    const riftPoint=await point(19,9);await send('Input.dispatchMouseEvent',{type:'mousePressed',...riftPoint,button:'right',clickCount:1});await send('Input.dispatchMouseEvent',{type:'mouseReleased',...riftPoint,button:'right',clickCount:1});await idle();
+    assert.deepEqual(await evaluate('ZiapMapDrawingEditor.state.brush[0][0]'),[11,530]);
+    assert.equal(await evaluate(`document.getElementById('tilesets').value`),'11');assert.equal(await evaluate(`document.getElementById('tileset-search').value`),'');
+    assert.equal(await evaluate(`document.querySelector('[data-sheet="D"]').getAttribute('aria-selected')`),'true');
+    assert.equal(await evaluate(`document.querySelector('[data-sheet="A"]').classList.contains('active')`),false);
+    assert(await evaluate(`(()=>{const box=document.getElementById('palette-selection').getBoundingClientRect(),scroll=document.getElementById('palette-scroll').getBoundingClientRect();return box.top>=scroll.top&&box.bottom<=scroll.bottom;})()`));
+    await evaluate(`ZiapMapDrawingEditor.setTool('ellipse');ZiapMapDrawingEditor.setLayer('3');document.getElementById('size').value='4';document.getElementById('size').dispatchEvent(new Event('change'));ZiapMapDrawingEditor.state.camera={x:24,y:-48,zoom:.75};ZiapMapDrawingEditor.rebuild()`);
+    await click('#grid');await click('#events');await click('#animations');
+    const transfer=await evaluate('ZiapMapDrawingEditor.exportViewState()'),beforeTransfer=await cells();
+    await click('#detach');await until('ZiapMapDrawingEditor.state.detached===true','Detached command');
+    assert.equal(await evaluate(`document.getElementById('detach').getAttribute('aria-label')`),'Riaggancia a ZIAP Studio');
+    await send('Page.reload',{ignoreCache:true});await idle();assert.deepEqual(await evaluate('ZiapMapDrawingEditor.exportViewState()'),transfer);assert.equal(await cells(),beforeTransfer);assert.equal((await state()).dirty,true);
+    await history('undo',(await state()).revision);await history('redo',(await state()).revision);assert.equal(await cells(),beforeTransfer);
+    await click('#detach');await until('ZiapMapDrawingEditor.state.detached===false','Reattach command');await send('Page.reload',{ignoreCache:true});await idle();
+    assert.deepEqual(await evaluate('ZiapMapDrawingEditor.exportViewState()'),transfer);assert.equal(await cells(),beforeTransfer);
     const expected=await cells();await click('#save');await idle();assert.equal((await state()).dirty,false);
     const draft=JSON.parse(await fs.readFile(path.join(project,'.ziap/maps.draft.json'),'utf8'));assert(draft.maps[22].cells.length>41);
     await click('#publish');await idle();assert(!await evaluate(`document.getElementById('notice').textContent.includes('cambiat')`));
@@ -95,7 +116,8 @@ try{
     await evaluate(`document.getElementById('tileset-search').value='';document.getElementById('tileset-search').dispatchEvent(new Event('input'));document.getElementById('map-search').value='022';document.getElementById('map-search').dispatchEvent(new Event('input'))`);await click('#map-tree button');await until(`ZiapMapDrawingEditor.state.mapId===22&&!ZiapMapDrawingEditor.state.loading`,'Return to draft');assert.equal(await cells(),expected);
     const old=await cell(10,5,0);await click('[data-visible="0"]');assert.equal(await evaluate(`ZiapMapDrawingEditor.tilemap._mapData[5*25+10]`),0);assert.deepEqual(await cell(10,5,0),old);await click('[data-visible="0"]');
     await send('Emulation.setDeviceMetricsOverride',{width:1100,height:760,deviceScaleFactor:1,mobile:false});await delay(150);assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false);
+    assert(await evaluate(`(()=>{const sidebar=document.querySelector('.sidebar').getBoundingClientRect();return [...document.querySelectorAll('[data-sheet]')].every(b=>{const r=b.getBoundingClientRect();return r.left>=sidebar.left&&r.right<=sidebar.right+1;});})()`),'All A–E tabs must stay visible with many source chips');
     shot=await send('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(output,'drawing-compact.png'),Buffer.from(shot.data,'base64'));
     for(const p of nativePaths)assert.equal(hash(await fs.readFile(path.join(project,p))),before[p],p+' must remain untouched');assert.deepEqual(errors,[]);
-    const result={passed:true,tools:['pencil','erase','rectangle','ellipse','fill','multi-tile stamp'],history:true,reopen:true,publish:true,strictMakerSafety:true,failClosed:true,riftDSparseFlags:true,nativeFilesPreserved:true,previewSources:[2,3,11],requests:requests.filter(m=>m.type==='edit').length,errors};await fs.writeFile(path.join(output,'drawing-report.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
+    const result={passed:true,tools:['pencil','erase','rectangle','ellipse','fill','multi-tile stamp'],history:true,reopen:true,publish:true,strictMakerSafety:true,failClosed:true,riftDSparseFlags:true,eyedropperRevealsFilteredSourceAndSheet:true,detachViewState:true,nativeFilesPreserved:true,previewSources:[2,3,11],requests:requests.filter(m=>m.type==='edit').length,errors};await fs.writeFile(path.join(output,'drawing-report.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
 }finally{socket?.close();browser.kill();host.stdin.end();host.kill();reader?.close();server.close();if(hostLog)console.error(hostLog);}

@@ -15,6 +15,21 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
     public event PropertyChangedEventHandler? PropertyChanged;
     public MapDrawingWorkspaceDocument Document=>document;
     public JsonObject? ViewState {get;set;}
+    public int SelectedMapId=>_mapId;
+    public bool IsDetached {get;private set;}
+    public bool IsClosing {get;private set;}
+    public event EventHandler? ExternalSurfacesCloseRequested;
+    internal void SetDetached(bool detached)
+    {
+        if(IsDetached==detached)return;IsDetached=detached;
+        PropertyChanged?.Invoke(this,new(nameof(IsDetached)));
+    }
+    public void CloseExternalSurfaces()
+    {
+        if(IsClosing)return;IsClosing=true;
+        PropertyChanged?.Invoke(this,new(nameof(IsClosing)));
+        ExternalSurfacesCloseRequested?.Invoke(this,EventArgs.Empty);
+    }
     public bool IsDirty=>_session?.IsDirty==true;
     public bool CanUndo=>_session?.CanUndo(_mapId)==true;
     public bool CanRedo=>_session?.CanRedo(_mapId)==true;
