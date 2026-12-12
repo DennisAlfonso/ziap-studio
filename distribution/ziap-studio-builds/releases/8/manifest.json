@@ -1,0 +1,22 @@
+{
+  "$schema": "./manifest.schema.json",
+  "schemaVersion": 1,
+  "appId": "ziap-studio",
+  "channel": "stable",
+  "version": "0.4.0",
+  "build": 8,
+  "publishedAt": "2026-12-12T12:26:45Z",
+  "releaseNotes": "# ZIAP Studio 0.4.0 · build 8\n\nPacchetto completo Windows x64, preparato localmente il 12 dicembre 2026.\nContiene il workspace Collisioni e il bridge Fusion 1.1.0. Il pacchetto e il\nmanifest locale sono pronti; la preparazione non pubblica oggetti cloud.\n\n## Collisioni\n\n- Ispezione delle 90 mappe Fusion, livelli e origini indipendenti, sprite Yato\n  AnimaX, scenari di switch/pagine/tileset e catture native.\n- Disegno pixel con rettangoli, cerchi e pennello; canali Movimento, Proiettili\n  e Visione, categorie del movimento e condizioni tramite switch.\n- Salvataggio delle bozze anche con sorgenti obsolete; confronto per mappa o\n  globale, commit protetto, archiviazione degli elementi incompatibili e\n  copie di recupero importabili.\n- Assegnazione del corpo fisico agli attori senza modificare Actors.json.\n- Correzione del percorso per richiedenti ABS senza collider, maschere MZ,\n  integrazione del terreno MapEnhancer e giunzioni delle mappe cicliche.\n- Preparazione della griglia durante il caricamento della scena.\n\n## Verifica\n\n68 test Services relativi a collisioni e integrazioni superati. Prova WinUI /\nWebView2 con salvataggio, pubblicazione, riallineamento dopo modifica della\nmappa e assegnazione del corpo. Anteprima su dieci mappe e importazione della\ncattura nativa, senza errori browser. Runtime completo verificato su Map022,\nMap024, Map029, Map001, Map056 e Map059; Speed, corsa, Schivata e veicoli\nconservano le rispettive prove di regressione.\n\nIl carico con 10.000 forme, tre canali, 40 corpi aggiuntivi e quattro profili\nfisici completa 48/48 percorsi: mediana circa 6,3 ms, P95 circa 13,7 ms sulle\nquery già preparate. È una misura delle collisioni/ricerche, non degli FPS\ndell'intero combattimento. La prima preparazione nel carico massimo richiede\ncirca 391 ms e viene eseguita durante il caricamento.\n\nReport: [CollisionFixesAudit.json](../CollisionFixesAudit.json).\nGuida: [CollisionWorkspace.md](../CollisionWorkspace.md).\n\nIl pacchetto conserva la serializzazione basata su reflection dei documenti:\npubblicazione completa senza trimming, come previsto dal flusso supportato.\n",
+  "minimumWindowsBuild": 19041,
+  "minimumUpdaterVersion": "1.0.0",
+  "packages": [
+    {
+      "rid": "win-x64",
+      "format": "zip",
+      "fileName": "ZIAP-Studio-0.4.0-win-x64.zip",
+      "size": 93059062,
+      "sha256": "9c9dc48e3cd0ddcfddb0a2d9fa05ad5e443bd051cf0d663a7906f8fe160f7523",
+      "archiveRoot": "ZIAP-Studio-0.4.0-win-x64"
+    }
+  ]
+}

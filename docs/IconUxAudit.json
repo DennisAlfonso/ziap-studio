@@ -1,0 +1,104 @@
+{
+  "date": "2026-12-12",
+  "studioVersion": "0.4.1",
+  "build": 9,
+  "icons": {
+    "folder": "src/ZiapStudio/Assets/Icons/Ionicons",
+    "count": 1356,
+    "bytes": 866848,
+    "licenseIncluded": true
+  },
+  "verification": {
+    "viewModels": 55,
+    "services": 68,
+    "nativeGitThemeAndSizeChecks": [
+      "UI smoke started",
+      "PASS World preflight on UI thread: 3344 flags including 3295 null slots, project files unchanged",
+      "PASS 7 local SVG icons loaded in Dark; compact toolbar retained accessible command names",
+      "PASS 1100x900 Dark: open, preview, expand, scroll, cancel, confirm, close",
+      "PASS 7 local SVG icons loaded in Light; compact toolbar retained accessible command names",
+      "PASS 1100x900 Light: open, preview, expand, scroll, cancel, confirm, close",
+      "PASS 7 local SVG icons loaded in Dark; compact toolbar retained accessible command names",
+      "PASS 900x600 Dark: open, preview, expand, scroll, cancel, confirm, close",
+      "PASS 7 local SVG icons loaded in Light; compact toolbar retained accessible command names",
+      "PASS 900x600 Light: open, preview, expand, scroll, cancel, confirm, close",
+      "PASS all scenarios"
+    ],
+    "collisionBrowser": {
+      "icons": 30,
+      "localIconResources": 25,
+      "hiddenActionsPreserved": true,
+      "layouts": [
+        {
+          "width": 900,
+          "mainRight": 900,
+          "actionsRight": 884,
+          "canvasWidth": 610,
+          "nav": "none",
+          "inspector": "block"
+        },
+        {
+          "width": 600,
+          "mainRight": 600,
+          "actionsRight": 590,
+          "canvasWidth": 600,
+          "nav": "none",
+          "inspector": "none"
+        }
+      ],
+      "wideSidebarPreferencesAdapt": true,
+      "keyboardTabs": true,
+      "keyboardTooltip": true
+    },
+    "lightingBrowser": {
+      "icons": 26,
+      "localIconResources": 24,
+      "hiddenActionsPreserved": true,
+      "layouts": [
+        {
+          "width": 900,
+          "mainRight": 900,
+          "actionsRight": 884,
+          "canvasWidth": 610,
+          "nav": "none",
+          "inspector": "flex"
+        },
+        {
+          "width": 600,
+          "mainRight": 600,
+          "actionsRight": 590,
+          "canvasWidth": 600,
+          "nav": "none",
+          "inspector": "none"
+        }
+      ],
+      "wideSidebarPreferencesAdapt": true,
+      "keyboardTabs": true,
+      "keyboardTooltip": true
+    },
+    "nativeHost": {
+      "passed": true,
+      "initial": "\"{\\\"maps\\\":90,\\\"sources\\\":26,\\\"notice\\\":\\\"\\\"}\"",
+      "yepWidth": 768,
+      "modelSwitch": true,
+      "reopenRestoresMap": true,
+      "draftHostEditing": true,
+      "nativePublication": true,
+      "nativeRecovery": true,
+      "actorProfilePublication": true,
+      "sharedIconHost": true,
+      "nativeWebView2": "158.0.4370.61"
+    }
+  },
+  "gameRuntimeChanged": false,
+  "cloudPublished": false,
+  "package": {
+    "sha256": "aef917beec9a20d181ab2cb2e79cb7ae55ad2fc5b72afb98feb27d8aeef36c3f",
+    "matchingAssets": 1373,
+    "version": "0.4.1",
+    "bytes": 93810615,
+    "build": 9,
+    "icons": 1356
+  },
+  "manifestChecks": 34
+}

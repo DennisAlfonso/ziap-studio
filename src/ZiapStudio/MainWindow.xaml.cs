@@ -62,7 +62,8 @@ public sealed partial class MainWindow : Window
         ProjectChangeMonitor projectChangeMonitor,
         FusionSkillWorkspaceService fusionSkillWorkspaceService,
         FusionBossBarPresetService bossBarPresets,
-        GitPanelFactory gitPanelFactory)
+        GitPanelFactory gitPanelFactory,
+        StudioUpdatesViewModel updates)
     {
         InitializeComponent();
 
@@ -102,7 +103,7 @@ public sealed partial class MainWindow : Window
             projectChangeMonitor,
             fusionSkillWorkspaceService,
             bossBarPresets);
-        _mainPage = new MainPage(viewModel, layoutSettings, gitPanelFactory);
+        _mainPage = new MainPage(viewModel, layoutSettings, gitPanelFactory, updates);
         RootFrame.Content = _mainPage;
         AppWindow.Changed += AppWindow_Changed;
         AppWindow.Closing += AppWindow_Closing;
@@ -198,6 +199,7 @@ public sealed partial class MainWindow : Window
             }
 
             await SaveLayoutAsync();
+            _mainPage.StopUpdates();
             _mainPage.ViewModel.CloseExternalSurfaces();
             _projectChangeMonitor.Dispose();
             _allowClose = true;

@@ -1,0 +1,76 @@
+<UserControl
+    x:Class="ZiapStudio.Views.StudioSettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:ZiapStudio.ViewModels">
+    <Grid Padding="28,24" RowSpacing="24" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" Spacing="16">
+            <Button Click="Back_Click" AutomationProperties.Name="Torna al workspace" ToolTipService.ToolTip="Torna al workspace"><FontIcon Glyph="&#xE72B;" FontSize="16"/></Button>
+            <TextBlock Text="Impostazioni" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </StackPanel>
+        <Grid Grid.Row="1" ColumnSpacing="28">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="165"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border VerticalAlignment="Top" Padding="12" CornerRadius="6" Background="{ThemeResource AccentFillColorSecondaryBrush}">
+                <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon Glyph="&#xE895;" FontSize="16"/><TextBlock Text="Aggiornamenti" FontWeight="SemiBold"/></StackPanel>
+            </Border>
+            <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel MaxWidth="960" HorizontalAlignment="Stretch" Spacing="20" Padding="0,0,12,24">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Aggiornamenti" FontSize="28" FontWeight="SemiBold"/>
+                        <TextBlock Text="Scegli quando controllare, cosa scaricare e quale versione usare." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        <TextBlock Text="{Binding InstalledVersionLabel}" FontWeight="SemiBold"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ZCardStyle}" Padding="20">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="{Binding AuthenticationMessage}" TextWrapping="Wrap"/>
+                            <Button Content="Accedi con myZenkai" Click="SignIn_Click" Visibility="{Binding IsSignedOut, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Button Content="Controlla versioni" Click="Check_Click" IsEnabled="{Binding CanCheck}" Style="{StaticResource AccentButtonStyle}"/>
+                                <Button Content="Annulla" Click="Cancel_Click" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                <ProgressRing Width="22" Height="22" IsActive="{Binding IsBusy}" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding LastCheckedLabel}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.LiveSetting="Polite"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource ZCardStyle}" Padding="20">
+                        <StackPanel Spacing="16">
+                            <TextBlock Text="Come vuoi aggiornare Studio?" FontSize="18" FontWeight="SemiBold"/>
+                            <ToggleSwitch IsOn="{Binding CheckAutomatically, Mode=TwoWay}" OnContent="Attivo" OffContent="Solo controllo manuale"><ToggleSwitch.Header><TextBlock Text="Controlla automaticamente dopo l'accesso e mentre Studio è aperto" TextWrapping="Wrap"/></ToggleSwitch.Header></ToggleSwitch>
+                            <ToggleSwitch IsOn="{Binding DownloadAutomatically, Mode=TwoWay}" OnContent="Download automatico" OffContent="Scelgo io cosa scaricare"><ToggleSwitch.Header><TextBlock Text="Scarica automaticamente le nuove versioni compatibili" TextWrapping="Wrap"/></ToggleSwitch.Header></ToggleSwitch>
+                            <TextBlock Text="Puoi scaricare anche versioni precedenti e ignorare singole release. L'installazione è manuale: Studio non viene chiuso o sostituito automaticamente." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <ComboBox Header="Canale delle versioni" x:Name="ChannelPicker" SelectionChanged="Channel_SelectionChanged" IsEnabled="{Binding CanChangeSelection}" HorizontalAlignment="Stretch">
+                                <ComboBoxItem Content="Stabile" Tag="stable"/><ComboBoxItem Content="Anteprima" Tag="preview"/>
+                            </ComboBox>
+                            <TextBlock Text="Le anteprime possono contenere funzionalità ancora in lavorazione." FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <TextBlock Text="Cartella dei download" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding DownloadDirectory}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Cambia cartella" Click="ChooseDirectory_Click" IsEnabled="{Binding CanChangeSelection}"/><Button Content="Apri cartella" Click="OpenDirectory_Click"/></StackPanel>
+                            <TextBlock Text="{Binding PreferencesMessage}" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource ZCardStyle}" Padding="20">
+                        <StackPanel Spacing="14">
+                            <TextBlock Text="Versioni disponibili" FontSize="18" FontWeight="SemiBold"/>
+                            <TextBlock Text="Premi Controlla versioni per caricare le release del canale scelto." TextWrapping="Wrap" Visibility="{Binding HasNoReleases, Converter={StaticResource BooleanToVisibilityConverter}}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <ListView ItemsSource="{Binding Releases}" SelectedItem="{Binding SelectedRelease, Mode=TwoWay}" IsEnabled="{Binding CanChangeSelection}" MaxHeight="240" HorizontalContentAlignment="Stretch" SelectionMode="Single">
+                                <ListView.ItemTemplate><DataTemplate x:DataType="models:StudioReleaseOption"><StackPanel Padding="4,8" Spacing="4"><TextBlock Text="{x:Bind Title}" FontWeight="SemiBold"/><TextBlock Text="{x:Bind Detail}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel></DataTemplate></ListView.ItemTemplate>
+                            </ListView>
+                            <StackPanel Visibility="{Binding HasReleases, Converter={StaticResource BooleanToVisibilityConverter}}" Spacing="12">
+                                <TextBlock Text="{Binding SelectedDescription}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding SelectedReleaseNotes}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="Scarica versione selezionata" Click="Download_Click" IsEnabled="{Binding CanDownload}" Style="{StaticResource AccentButtonStyle}"/>
+                                </StackPanel>
+                                <StackPanel Visibility="{Binding IsDownloading, Converter={StaticResource BooleanToVisibilityConverter}}" Spacing="6"><ProgressBar Value="{Binding DownloadProgress}" Maximum="100"/><TextBlock Text="{Binding ProgressLabel}"/></StackPanel>
+                                <Button Content="{Binding IgnoreButtonLabel}" Click="Ignore_Click" IsEnabled="{Binding CanManageSelected}"/>
+                                <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{Binding HasSelectedDownload, Converter={StaticResource BooleanToVisibilityConverter}}"><Button Content="Apri download" Click="OpenDownload_Click"/><Button Content="Rimuovi download" Click="RemoveDownload_Click" IsEnabled="{Binding CanRemoveDownload}"/></StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

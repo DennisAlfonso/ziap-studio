@@ -1,0 +1,22 @@
+{
+  "$schema": "./manifest.schema.json",
+  "schemaVersion": 1,
+  "appId": "ziap-studio",
+  "channel": "preview",
+  "version": "0.3.3",
+  "build": 6,
+  "publishedAt": "2026-12-07T19:19:12Z",
+  "releaseNotes": "ZIAP Studio 0.3.3 build 6 - Anteprima diagnostica dei crash.\n\nQuesta build serve a raccogliere il messaggio e lo stack trace del crash segnalato nella 0.3.2. La causa precisa e la sua risoluzione non sono ancora confermate.\n\nDiagnostica\n- Log locali in %LOCALAPPDATA%/Zenkaiverse/ZIAP Studio/logs con versione, build, sistema, runtime e passaggi eseguiti.\n- Report di eccezioni WinUI, AppDomain e TaskScheduler con HRESULT, eccezioni interne e stack trace.\n- Cattura mirata delle ultime otto InvalidOperationException prima dei callback WinRT, per recuperare gli errori che non raggiungono gli handler globali.\n- Mascheramento di Bearer, token/firme nei parametri, credenziali Git comuni e chiavi private riconosciute. Nessun caricamento automatico dei log.\n- Apertura del pannello Git protetta da richieste simultanee ed errori gestibili durante la visualizzazione.\n\nVerifica\n- 882 test automatici superati, quattro prove dell'interfaccia reale e cattura verificata con un crash WinRT deliberato su dati fittizi.\n- La modalità di prova e i suoi dati fittizi sono esclusi da questo pacchetto.\n\nEstrarre in una cartella nuova, ripetere l'azione che causa la chiusura e raccogliere i file session, error e firstchance più recenti dalla cartella logs. I file firstchance possono contenere anche errori gestiti: indicare sempre orario e azione del crash.\n\nCanale Anteprima. La release Stabile rimane 0.3.2 build 5. Installazione manuale del pacchetto Windows x64 completo.",
+  "minimumWindowsBuild": 19041,
+  "minimumUpdaterVersion": "1.0.0",
+  "packages": [
+    {
+      "rid": "win-x64",
+      "format": "zip",
+      "fileName": "ZIAP-Studio-0.3.3-win-x64.zip",
+      "size": 92966324,
+      "sha256": "e6eef5fec63c8615deb2a67da10b39a3daf65d934577e5256488484ac1c531a9",
+      "archiveRoot": "ZIAP-Studio-0.3.3-win-x64"
+    }
+  ]
+}

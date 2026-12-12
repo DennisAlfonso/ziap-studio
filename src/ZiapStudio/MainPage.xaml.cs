@@ -35,20 +35,31 @@ public sealed partial class MainPage : Page
 
     private readonly GitPanelFactory _gitPanelFactory;
     private bool _gitPanelOpen;
+    private readonly DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromHours(6) };
+    public StudioUpdatesViewModel Updates { get; }
+    public string ApplicationVersion => Updates.InstalledVersion;
+    public string ApplicationVersionLabel => "ZIAP Studio " + ApplicationVersion;
 
     public MainPageViewModel ViewModel { get; }
 
     public MainPage(
         MainPageViewModel viewModel,
         StudioLayoutSettings layoutSettings,
-        GitPanelFactory gitPanelFactory)
+        GitPanelFactory gitPanelFactory,
+        StudioUpdatesViewModel updates)
     {
         ViewModel = viewModel;
+        Updates = updates;
         _gitPanelFactory = gitPanelFactory;
         _layoutSettings = layoutSettings;
         _explorerWidth = layoutSettings.ExplorerWidth;
         _databaseListWidth = layoutSettings.DatabaseListWidth;
         InitializeComponent();
+        SettingsView.SetModel(updates);
+        SettingsView.PickDirectory = () => ViewModel.PickFolderAsync("Usa per i download");
+        SettingsView.BackRequested += (_, _) => CloseSettings();
+        SettingsView.SignInRequested += async (_, _) => await ViewModel.SignInAsync();
+        _updateTimer.Tick += async (_, _) => await Updates.CheckAsync(automatic: true);
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         _projectSafetyTimer.Tick += ProjectSafetyTimer_Tick;
         SetProjectsPaneExpanded(expanded: true);
@@ -58,6 +69,20 @@ public sealed partial class MainPage : Page
     {
         await ViewModel.InitializeAsync();
         _projectSafetyTimer.Start();
+        await Updates.InitializeAsync();
+        _updateTimer.Start();
+    }
+
+    public void StopUpdates() { _updateTimer.Stop(); Updates.Cancel(); }
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        WorkspaceSurface.Visibility = Visibility.Collapsed;
+        SettingsView.Visibility = Visibility.Visible;
+    }
+    private void CloseSettings()
+    {
+        SettingsView.Visibility = Visibility.Collapsed;
+        WorkspaceSurface.Visibility = Visibility.Visible;
     }
 
     private async void ProjectSafetyTimer_Tick(object? sender, object e) =>
@@ -73,6 +98,8 @@ public sealed partial class MainPage : Page
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(MainPageViewModel.IsAuthenticated))
+            _ = Updates.AuthenticationChangedAsync();
         if (args.PropertyName == nameof(MainPageViewModel.HasProject))
         {
             DispatcherQueue.TryEnqueue(() =>

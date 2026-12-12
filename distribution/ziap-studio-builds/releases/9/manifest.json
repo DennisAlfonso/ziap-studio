@@ -1,0 +1,22 @@
+{
+  "$schema": "./manifest.schema.json",
+  "schemaVersion": 1,
+  "appId": "ziap-studio",
+  "channel": "stable",
+  "version": "0.4.1",
+  "build": 9,
+  "publishedAt": "2026-12-12T13:09:19Z",
+  "releaseNotes": "# ZIAP Studio 0.4.1 · build 9\n\nRevisione UX/UI con Ionicons, preparata localmente il 12 dicembre 2026.\n\n- Raccolta SVG organizzata in Assets/Icons/Ionicons, con licenza inclusa.\n- Icone coerenti per shell, Explorer, barra dei documenti e comandi Git.\n- Barre compatte, overflow nativo, tooltip e nomi accessibili.\n- Collisioni e Illuminazione condividono comandi, focus e pannelli richiudibili.\n- Palette diretta di disegno e gestione delle finestre strette.\n- SVG nativi che seguono il colore e il tema; icone web locali senza CDN.\n\nVerificati 55 test ViewModels, 68 Services pertinenti, flussi WinUI/WebView2,\ntemi chiaro/scuro e layout browser da 600/900 px. Conservati editing,\nsalvataggio, recupero e pubblicazione delle collisioni, e le funzioni delle luci.\n\nGuida e valutazione: [IconUx.md](../IconUx.md).\nIl pacchetto completo include le funzioni e il bridge Fusion 1.1.0 della 0.4.0.\nLa preparazione locale non pubblica la release nello Storage cloud.\n",
+  "minimumWindowsBuild": 19041,
+  "minimumUpdaterVersion": "1.0.0",
+  "packages": [
+    {
+      "rid": "win-x64",
+      "format": "zip",
+      "fileName": "ZIAP-Studio-0.4.1-win-x64.zip",
+      "size": 93810615,
+      "sha256": "aef917beec9a20d181ab2cb2e79cb7ae55ad2fc5b72afb98feb27d8aeef36c3f",
+      "archiveRoot": "ZIAP-Studio-0.4.1-win-x64"
+    }
+  ]
+}

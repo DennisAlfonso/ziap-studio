@@ -8,6 +8,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:viewModels="using:ZiapStudio.ViewModels"
     xmlns:views="using:ZiapStudio.Views"
+    xmlns:controls="using:ZiapStudio.Controls"
     KeyboardAcceleratorPlacementMode="Hidden"
     Loaded="Page_Loaded"
     mc:Ignorable="d">
@@ -72,7 +73,7 @@
                         Click="ToggleProjectsPane_Click"
                         IsEnabled="{x:Bind ViewModel.HasProject, Mode=OneWay}"
                         ToolTipService.ToolTip="Comprimi pannello Progetti">
-                        <FontIcon FontSize="14" Glyph="&#xE76B;" />
+                        <ImageIcon controls:Ionicons.Name="chevron-back-outline" Width="20" Height="20" />
                     </Button>
                 </Grid>
 
@@ -84,7 +85,7 @@
                     IsEnabled="{x:Bind ViewModel.CanInteract, Mode=OneWay}"
                     Style="{StaticResource AccentButtonStyle}">
                     <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontSize="16" Glyph="&#xE8B7;" />
+                        <ImageIcon controls:Ionicons.Name="folder-open-outline" Width="20" Height="20" />
                         <TextBlock Text="Apri progetto" />
                     </StackPanel>
                 </Button>
@@ -117,12 +118,11 @@
                                         <ColumnDefinition Width="28" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <FontIcon
+                                    <ImageIcon
                                         Margin="0,2,0,0"
                                         HorizontalAlignment="Left"
                                         VerticalAlignment="Top"
-                                        FontSize="15"
-                                        Glyph="&#xE8B7;" />
+                                        controls:Ionicons.Name="folder-open-outline" Width="20" Height="20" />
                                     <StackPanel Grid.Column="1" Spacing="2">
                                         <TextBlock
                                             FontWeight="SemiBold"
@@ -141,6 +141,9 @@
                 </Grid>
 
                 <StackPanel Grid.Row="3" Margin="0,12,0,0" Spacing="8">
+                    <Button HorizontalAlignment="Stretch" Click="Settings_Click" AutomationProperties.Name="Impostazioni">
+                        <StackPanel Orientation="Horizontal" Spacing="10"><ImageIcon controls:Ionicons.Name="settings-outline" Width="20" Height="20"/><TextBlock Text="Impostazioni"/><ImageIcon controls:Ionicons.Name="arrow-up-circle-outline" Width="12" Height="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Visibility="{x:Bind Updates.HasNewVersion, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/></StackPanel>
+                    </Button>
                     <Button
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"
@@ -151,7 +154,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <FontIcon FontSize="17" Glyph="&#xE77B;" />
+                            <ImageIcon controls:Ionicons.Name="person-circle-outline" Width="20" Height="20" />
                             <StackPanel Grid.Column="1" Spacing="1">
                                 <TextBlock
                                     FontWeight="SemiBold"
@@ -163,7 +166,7 @@
                                     Text="{x:Bind ViewModel.AccountDetail, Mode=OneWay}"
                                     TextTrimming="CharacterEllipsis" />
                             </StackPanel>
-                            <FontIcon Grid.Column="2" FontSize="11" Glyph="&#xE70D;" />
+                            <ImageIcon Grid.Column="2" controls:Ionicons.Name="chevron-down-outline" Width="12" Height="12" />
                         </Grid>
                         <Button.Flyout>
                             <Flyout Placement="RightEdgeAlignedTop">
@@ -224,7 +227,7 @@
                         Margin="4,0,0,0"
                         FontSize="12"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Text="ZIAP Studio 0.2.0" />
+                        Text="{x:Bind ApplicationVersionLabel}" />
                 </StackPanel>
             </Grid>
 
@@ -240,6 +243,7 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Button
                     Width="44"
@@ -247,7 +251,7 @@
                     AutomationProperties.Name="Espandi pannello Progetti"
                     Click="ToggleProjectsPane_Click"
                     ToolTipService.ToolTip="Espandi Progetti e recenti">
-                    <FontIcon FontSize="17" Glyph="&#xE700;" />
+                    <ImageIcon controls:Ionicons.Name="menu-outline" Width="20" Height="20" />
                 </Button>
                 <Button
                     Grid.Row="1"
@@ -258,7 +262,7 @@
                     Click="OpenProject_Click"
                     IsEnabled="{x:Bind ViewModel.CanInteract, Mode=OneWay}"
                     ToolTipService.ToolTip="Apri progetto">
-                    <FontIcon FontSize="17" Glyph="&#xE8B7;" />
+                    <ImageIcon controls:Ionicons.Name="folder-open-outline" Width="20" Height="20" />
                 </Button>
                 <Button
                     Grid.Row="2"
@@ -301,11 +305,10 @@
                             Background="{ThemeResource AccentFillColorDefaultBrush}"
                             CornerRadius="2"
                             x:Load="{x:Bind ViewModel.IsRemoteLocalizationDocumentSelected, Mode=OneWay}" />
-                        <FontIcon
+                        <ImageIcon
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            FontSize="17"
-                            Glyph="&#xE774;" />
+                            controls:Ionicons.Name="language-outline" Width="20" Height="20" />
                     </Grid>
                 </Button>
                 <Button
@@ -326,20 +329,24 @@
                             Background="{ThemeResource AccentFillColorDefaultBrush}"
                             CornerRadius="2"
                             x:Load="{x:Bind ViewModel.IsPreflightDocumentSelected, Mode=OneWay}" />
-                        <FontIcon
+                        <ImageIcon
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            FontSize="17"
-                            Glyph="&#xE9D9;" />
+                            controls:Ionicons.Name="shield-checkmark-outline" Width="20" Height="20" />
                     </Grid>
                 </Button>
                 <Button
                     Grid.Row="5"
+                    Width="44" Height="44" Click="Settings_Click" AutomationProperties.Name="Impostazioni" ToolTipService.ToolTip="Impostazioni → Aggiornamenti">
+                    <Grid><ImageIcon controls:Ionicons.Name="settings-outline" Width="20" Height="20"/><Ellipse Width="7" Height="7" Fill="{ThemeResource AccentFillColorDefaultBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="{x:Bind Updates.HasNewVersion, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/></Grid>
+                </Button>
+                <Button
+                    Grid.Row="6"
                     Width="44"
                     Height="44"
                     AutomationProperties.Name="Account myZenkai"
                     ToolTipService.ToolTip="{x:Bind ViewModel.AccountDisplayName, Mode=OneWay}">
-                    <FontIcon FontSize="17" Glyph="&#xE77B;" />
+                    <ImageIcon controls:Ionicons.Name="person-circle-outline" Width="20" Height="20" />
                     <Button.Flyout>
                         <Flyout Placement="RightEdgeAlignedBottom">
                             <Grid Width="270">
@@ -396,17 +403,18 @@
                     </Button.Flyout>
                 </Button>
                 <TextBlock
-                    Grid.Row="6"
+                    Grid.Row="7"
                     Margin="0,8,0,0"
                     HorizontalAlignment="Center"
                     FontSize="10"
                     Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                    Text="0.2.0" />
+                    Text="{x:Bind ApplicationVersion}" />
             </Grid>
             </Grid>
         </Border>
 
-        <Grid Grid.Column="1">
+        <views:StudioSettingsView x:Name="SettingsView" Grid.Column="1" Visibility="Collapsed"/>
+        <Grid x:Name="WorkspaceSurface" Grid.Column="1">
             <Grid
                 x:Name="EmptyState"
                 Margin="48"
@@ -421,12 +429,11 @@
                         HorizontalAlignment="Center"
                         Background="{ThemeResource AccentFillColorSecondaryBrush}"
                         CornerRadius="20">
-                        <FontIcon
+                        <ImageIcon
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            FontSize="30"
                             Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
-                            Glyph="&#xE8B7;" />
+                            controls:Ionicons.Name="folder-open-outline" Width="30" Height="30" />
                     </Border>
                     <TextBlock
                         HorizontalAlignment="Center"
@@ -446,7 +453,7 @@
                         Click="OpenProject_Click"
                         IsEnabled="{x:Bind ViewModel.CanInteract, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon FontSize="16" Glyph="&#xE8B7;" />
+                            <ImageIcon controls:Ionicons.Name="folder-open-outline" Width="20" Height="20" />
                             <TextBlock Text="Scegli cartella" />
                         </StackPanel>
                     </Button>
@@ -455,7 +462,7 @@
                         Click="CloneProject_Click"
                         IsEnabled="{x:Bind ViewModel.CanCloneFromGit, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon FontSize="16" Glyph="&#xE896;" />
+                            <ImageIcon controls:Ionicons.Name="git-branch-outline" Width="20" Height="20" />
                             <TextBlock Text="Scarica da Git" />
                         </StackPanel>
                     </Button>
@@ -533,7 +540,7 @@
                                         ToolTipService.ToolTip="{x:Bind Path}">
                                         <TreeViewItem.Content>
                                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <FontIcon FontSize="14" Glyph="{x:Bind IconGlyph}" />
+                                                <ImageIcon controls:Ionicons.Name="{x:Bind IconName}" Width="18" Height="18" />
                                                 <TextBlock
                                                     VerticalAlignment="Center"
                                                     Text="{x:Bind Name}"
@@ -590,8 +597,8 @@
                         Grid.Row="1"
                         Padding="8,0"
                         Background="{ThemeResource LayerFillColorAltBrush}"
-                        DefaultLabelPosition="Right"
-                        IsDynamicOverflowEnabled="False">
+                        DefaultLabelPosition="Collapsed"
+                        IsDynamicOverflowEnabled="True">
                         <AppBarButton
                             x:Name="OverviewRefreshCommand"
                             AutomationProperties.Name="Verifica localizzazione remota"
@@ -601,7 +608,7 @@
                             ToolTipService.ToolTip="Verifica le versioni pubblicate"
                             x:Load="{x:Bind ViewModel.IsProjectOverviewSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE72C;" />
+                                <ImageIcon controls:Ionicons.Name="refresh-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -612,7 +619,7 @@
                             ToolTipService.ToolTip="Apri il documento Remote Localization"
                             x:Load="{x:Bind ViewModel.IsProjectOverviewSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE774;" />
+                                <ImageIcon controls:Ionicons.Name="language-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -623,7 +630,7 @@
                             ToolTipService.ToolTip="Apri la cartella del progetto"
                             x:Load="{x:Bind ViewModel.IsProjectOverviewSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE838;" />
+                                <ImageIcon controls:Ionicons.Name="folder-open-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -634,7 +641,7 @@
                             ToolTipService.ToolTip="Mostra l'analisi Pre-Flight"
                             x:Load="{x:Bind ViewModel.IsProjectOverviewSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE9D9;" />
+                                <ImageIcon controls:Ionicons.Name="shield-checkmark-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -646,7 +653,7 @@
                             ToolTipService.ToolTip="Aggiorna lo stato Remote Localization"
                             x:Load="{x:Bind ViewModel.IsRemoteLocalizationDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE72C;" />
+                                <ImageIcon controls:Ionicons.Name="refresh-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -658,7 +665,7 @@
                             ToolTipService.ToolTip="Esegui nuovamente il Pre-Flight"
                             x:Load="{x:Bind ViewModel.IsPreflightDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE72C;" />
+                                <ImageIcon controls:Ionicons.Name="refresh-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -669,7 +676,7 @@
                             ToolTipService.ToolTip="Rimuovi tutte le eccezioni Pre-Flight"
                             x:Load="{x:Bind ViewModel.IsPreflightDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE777;" />
+                                <ImageIcon controls:Ionicons.Name="arrow-undo-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -680,7 +687,7 @@
                             ToolTipService.ToolTip="Elimina manualmente le eccezioni senza problemi corrispondenti"
                             x:Load="{x:Bind ViewModel.IsPreflightDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE74D;" />
+                                <ImageIcon controls:Ionicons.Name="trash-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -690,7 +697,7 @@
                             Label="Nuovo evento"
                             x:Load="{x:Bind ViewModel.IsFusionAudioDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE710;" />
+                                <ImageIcon controls:Ionicons.Name="add-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -702,7 +709,7 @@
                             ToolTipService.ToolTip="Esegui il Pre-Flight dei contratti boss battle"
                             x:Load="{x:Bind ViewModel.IsFusionBossDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE9D9;" />
+                                <ImageIcon controls:Ionicons.Name="shield-checkmark-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -712,7 +719,7 @@
                             Label="Pre-Flight"
                             x:Load="{x:Bind ViewModel.IsFusionBossDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE773;" />
+                                <ImageIcon controls:Ionicons.Name="list-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -723,7 +730,7 @@
                             ToolTipService.ToolTip="Apri ZIAP Studio Docs per il Fusion Boss Battle Engine"
                             x:Load="{x:Bind ViewModel.IsFusionBossDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE82D;" />
+                                <ImageIcon controls:Ionicons.Name="document-text-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -733,7 +740,7 @@
                             Label="Rimuovi"
                             x:Load="{x:Bind ViewModel.IsFusionAudioDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE74D;" />
+                                <ImageIcon controls:Ionicons.Name="trash-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -743,7 +750,7 @@
                             Label="Riproduci evento"
                             x:Load="{x:Bind ViewModel.IsFusionAudioDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE768;" />
+                                <ImageIcon controls:Ionicons.Name="play-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -753,7 +760,7 @@
                             Label="Stop"
                             x:Load="{x:Bind ViewModel.IsFusionAudioDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE71A;" />
+                                <ImageIcon controls:Ionicons.Name="stop-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -763,7 +770,7 @@
                             Label="Valida"
                             x:Load="{x:Bind ViewModel.IsFusionAudioDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE9D9;" />
+                                <ImageIcon controls:Ionicons.Name="shield-checkmark-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -773,7 +780,7 @@
                             Label="Apri cartella"
                             x:Load="{x:Bind ViewModel.IsFusionAudioDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE838;" />
+                                <ImageIcon controls:Ionicons.Name="folder-open-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -784,7 +791,7 @@
                             ToolTipService.ToolTip="Apri l'area Localization di ZIAP Console"
                             x:Load="{x:Bind ViewModel.IsRemoteLocalizationDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE8A7;" />
+                                <ImageIcon controls:Ionicons.Name="open-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -796,7 +803,7 @@
                             ToolTipService.ToolTip="Annulla (Ctrl+Z)"
                             x:Load="{x:Bind ViewModel.IsEditingDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE7A7;" />
+                                <ImageIcon controls:Ionicons.Name="arrow-undo-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -808,7 +815,7 @@
                             ToolTipService.ToolTip="Ripristina (Ctrl+Y)"
                             x:Load="{x:Bind ViewModel.IsEditingDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE7A6;" />
+                                <ImageIcon controls:Ionicons.Name="arrow-redo-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarSeparator
@@ -823,7 +830,7 @@
                             ToolTipService.ToolTip="Salva (Ctrl+S)"
                             x:Load="{x:Bind ViewModel.IsEditingDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xE74E;" />
+                                <ImageIcon controls:Ionicons.Name="save-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton
@@ -835,7 +842,7 @@
                             ToolTipService.ToolTip="Salva tutto (Ctrl+Shift+S)"
                             x:Load="{x:Bind ViewModel.IsEditingDocumentSelected, Mode=OneWay}">
                             <AppBarButton.Icon>
-                                <FontIcon FontSize="14" Glyph="&#xEA35;" />
+                                <ImageIcon controls:Ionicons.Name="documents-outline" Width="20" Height="20" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                     </CommandBar>
@@ -1359,7 +1366,7 @@
                                                         AutomationProperties.Name="Apri in Console"
                                                         Click="OpenRemoteLocalizationInConsole_Click"
                                                         ToolTipService.ToolTip="{x:Bind ConsoleNavigationToolTip}">
-                                                        <FontIcon FontSize="13" Glyph="&#xE8A7;" />
+                                                        <ImageIcon controls:Ionicons.Name="open-outline" Width="20" Height="20" />
                                                     </Button>
                                                 </StackPanel>
                                             </Grid>
@@ -1703,17 +1710,17 @@
                                                                                 AutomationProperties.Name="Riproduci asset grezzo"
                                                                                 Click="PreviewFusionAudioFile_Click"
                                                                                 ToolTipService.ToolTip="Riproduci asset grezzo (Spazio)">
-                                                                                <FontIcon FontSize="12" Glyph="&#xE768;" />
+                                                                                <ImageIcon controls:Ionicons.Name="play-outline" Width="12" Height="12" />
                                                                             </Button>
                                                                         </Grid>
                                                                     </DataTemplate>
                                                                 </AutoSuggestBox.ItemTemplate>
                                                             </AutoSuggestBox>
                                                             <Button Grid.Column="1" Click="PlayFusionAudioVariant_Click" ToolTipService.ToolTip="Riproduci asset grezzo selezionato (Spazio)">
-                                                                <FontIcon FontSize="12" Glyph="&#xE768;" />
+                                                                <ImageIcon controls:Ionicons.Name="play-outline" Width="12" Height="12" />
                                                             </Button>
                                                             <Button Grid.Column="2" Click="RemoveFusionAudioVariant_Click" ToolTipService.ToolTip="Rimuovi variante">
-                                                                <FontIcon FontSize="12" Glyph="&#xE74D;" />
+                                                                <ImageIcon controls:Ionicons.Name="trash-outline" Width="12" Height="12" />
                                                             </Button>
                                                         </Grid>
                                                     </DataTemplate>
@@ -2461,7 +2468,7 @@
                                                                          VerticalAlignment="Bottom"
                                                                          AutomationProperties.Name="Rimuovi parametro custom"
                                                                          Click="RemoveCustomParameter_Click">
-                                                                         <FontIcon FontSize="12" Glyph="&#xE74D;" />
+                                                                         <ImageIcon controls:Ionicons.Name="trash-outline" Width="12" Height="12" />
                                                                      </Button>
                                                                  </Grid>
                                                              </DataTemplate>
@@ -2539,7 +2546,7 @@
                                                                          VerticalAlignment="Bottom"
                                                                          AutomationProperties.Name="Rimuovi risultato disassemblaggio"
                                                                          Click="RemoveDisassemblyResult_Click">
-                                                                         <FontIcon FontSize="12" Glyph="&#xE74D;" />
+                                                                         <ImageIcon controls:Ionicons.Name="trash-outline" Width="12" Height="12" />
                                                                      </Button>
                                                                  </Grid>
                                                              </DataTemplate>

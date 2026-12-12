@@ -26,6 +26,7 @@ using ZiapStudio.Services.Integrations;
 using ZiapStudio.Services.ProjectSafety;
 using ZiapStudio.Services.Lighting;
 using ZiapStudio.Services.Git;
+using ZiapStudio.Services.Updates;
 using ZiapStudio.ViewModels;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -197,6 +198,19 @@ public partial class App : Application
                 "ZIAP_GIT_ACCESS_URL",
                 "https://europe-west1-myzenkai-c58ee.cloudfunctions.net/ziapStudioGitAccess"),
             authenticationService);
+        var updateHttp = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(30) };
+        var buildClient = new HttpStudioBuildClient(updateHttp,
+            GetConfiguredUri("ZIAP_STUDIO_BUILD_CATALOG_URL", "https://europe-west1-myzenkai-c58ee.cloudfunctions.net/getZiapStudioBuildCatalog"),
+            GetConfiguredUri("ZIAP_STUDIO_BUILD_DOWNLOAD_URL", "https://europe-west1-myzenkai-c58ee.cloudfunctions.net/createZiapStudioBuildDownload"), authenticationService);
+        var downloadHttp = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromHours(2) };
+        var assembly = typeof(App).Assembly;
+        var studioVersion = (assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? assembly.GetName().Version?.ToString(3) ?? "0.0.0").Split('+')[0];
+        var buildMetadata = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "StudioBuild")?.Value;
+        var updates = new StudioUpdatesViewModel(
+            new StudioUpdateSettingsStore(Path.Combine(settingsDirectory, "updates.json"), Path.Combine(settingsDirectory, "downloads")),
+            buildClient, new StudioBuildDownloader(downloadHttp, buildClient), () => authenticationService.IsAuthenticated,
+            studioVersion, int.TryParse(buildMetadata, out var studioBuild) ? studioBuild : 1,
+            "win-" + RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(), Environment.OSVersion.Version.Build);
         var gitPanelFactory = new GitPanelFactory(
             new LibGit2GitRepositoryService(),
             new LibGit2GitSyncService(gitAccessBroker),
@@ -295,7 +309,8 @@ public partial class App : Application
             projectChangeMonitor,
             fusionSkillWorkspaceService,
             bossBarPresets,
-            gitPanelFactory);
+            gitPanelFactory,
+            updates);
         StudioDiagnostics.Record("App.MainWindow.Created");
         _window.Activate();
         StudioDiagnostics.Record("App.MainWindow.Activated");
