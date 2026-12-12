@@ -88,7 +88,7 @@
             const cells=[...this.cells.values()],ids=[this.base,...[...new Set(cells.filter(c=>c[1]).map(c=>c[0]))].filter(id=>id!==this.base).sort((a,b)=>a-b)];
             const data=this.map.data.slice();for(const [i,ref]of this.cells)data[i]=ref[1]?ids.indexOf(ref[0])*8192+ref[1]:0;
             const area=this.width*this.height;for(let z=0;z<4;z++)if(!visible[z])data.fill(0,z*area,(z+1)*area);
-            const sources=ids.map(id=>this.tilesets[id]);return{data,sources,key:ids.join(':'),flags:sources.flatMap(s=>Array.from({length:8192},(_,id)=>s.flags[id]??16))};
+            const sources=ids.map(id=>this.tilesets[id]);return{data,sources,key:ids.join(':'),flags:sources.flatMap(s=>Array.from({length:8192},(_,id)=>s.flags[id]??0))};
         }
     }
     function line(a,b){const points=[],dx=b.x-a.x,dy=b.y-a.y,n=Math.max(Math.abs(dx),Math.abs(dy));for(let i=0;i<=n;i++)points.push({x:Math.round(a.x+(n?dx*i/n:0)),y:Math.round(a.y+(n?dy*i/n:0))});return points;}

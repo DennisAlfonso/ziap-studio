@@ -40,6 +40,34 @@ public sealed class FusionMapRuntimeTests
         Assert.Throws<JsonException>(()=>FusionMapRuntimeService.Compile(Map(),sources,48,Cells));
     }
     [Fact]
+    public void SparseAndNullFlagsRetainNativeMzSemanticsWithoutRewritingTheSource()
+    {
+        var sources=Tilesets();sources[2]!["name"]="Rift";sources[2]!["flags"]=new JsonArray(16);
+        var edits=new[]{new FusionMapCell(0,0,2,2,530),new(0,1,2,2,538)};var original=sources.ToJsonString();
+        var compiled=FusionMapRuntimeService.Compile(Map(),sources,48,edits);
+        Assert.Equal(2,compiled["cells"]!.AsArray().Count);Assert.Equal(original,sources.ToJsonString());
+        Assert.Equal(FusionMapRuntimeService.SourceHash(sources[2]!.AsObject()),compiled["sourceHashes"]!["2"]!.GetValue<string>());
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"fusion-maps-sparse.fixture.json"),new JsonObject{["map"]=Map(),["tilesets"]=sources.DeepClone(),
+            ["database"]=new JsonObject{["schema"]=FusionMapRuntimeService.Schema,["maps"]=new JsonObject{["22"]=compiled}}}.ToJsonString());
+        sources[2]!["flags"]=new JsonArray(16,null);FusionMapRuntimeService.Compile(Map(),sources,48,[new(0,0,2,2,1)]);
+        sources[2]!["flags"]=new JsonArray();FusionMapRuntimeService.Compile(Map(),sources,48,edits);
+    }
+    [Theory]
+    [InlineData("-1")][InlineData("65536")][InlineData("1.5")][InlineData("\"16\"")][InlineData("true")]
+    public void InvalidExplicitFlagsStillFailWithTileContext(string raw)
+    {
+        var sources=Tilesets();sources[2]!["name"]="Rift";sources[2]!["flags"]![530]=JsonNode.Parse(raw);
+        var error=Assert.Throws<JsonException>(()=>FusionMapRuntimeService.Compile(Map(),sources,48,[new(0,0,2,2,530)]));
+        Assert.Contains("Tileset 2 «Rift», tile 530",error.Message);Assert.Contains("proprietà non valida",error.Message);
+    }
+    [Fact]
+    public void UnassignedSheetIsDistinguishedFromMissingFlags()
+    {
+        var sources=Tilesets();sources[2]!["name"]="Rift";sources[2]!["tilesetNames"]![7]="";sources[2]!["flags"]=new JsonArray(16);
+        var error=Assert.Throws<JsonException>(()=>FusionMapRuntimeService.Compile(Map(),sources,48,[new(0,0,2,2,530)]));
+        Assert.Contains("Tileset 2 «Rift», tile 530",error.Message);Assert.Contains("foglio D non assegnato",error.Message);
+    }
+    [Fact]
     public async Task PublicationUsesCoordinatorPreservesRegistryAndNeverWritesNativeMap()
     {
         using var w=new TestWorkspace();var map=Map().ToJsonString();

@@ -11,6 +11,8 @@ documentano il contratto runtime e il laboratorio della prima tranche.
 - `Assets/MapRuntime/ZDP_FusionMaps.js` è il medesimo modulo usato da Studio e
   dal gioco. La copia nel repository Fusion è in
   `js/plugins/zenkaiDevPlugins/ZDP_FusionMaps.js`.
+  La pubblicazione da Studio aggiorna la copia installata; il fix delle proprietà
+  sparse richiede il bridge **0.1.2**.
 - `FusionMapRuntimeService` compila e pubblica con `ProjectWriteCoordinator`.
 - Arena/Map Inspector, Illuminazione e Collisioni caricano il modulo locale
   di Studio e i dati dal progetto. Verificano che il bridge sia attivo nel registry.
@@ -32,6 +34,13 @@ Un tile locale zero cancella la cella. Nessuna cella può essere duplicata, né
 scrivere sui livelli 4 e 5. Dimensioni massime 256×256, quattro livelli grafici,
 64 tileset per mappa e 1000 mappe nel database runtime. Sono limiti della tranche
 tecnica, non una promessa di prestazioni a quei massimi.
+
+Le tabelle `flags` possono essere corte o contenere valori null: MZ tratta i
+valori mancanti come zero nelle operazioni bitwise. Compiler, preview e bridge
+0.1.2 applicano la stessa regola senza modificare `Tilesets.json` o normalizzare
+i dati usati per `sourceHashes`. Proprietà esplicite non numeriche o fuori
+intervallo vengono rifiutate; fogli non assegnati hanno un messaggio distinto
+che identifica tileset, tile e slot.
 
 Eventi, note, ombre e Regioni rimangono nativi. Modificare un evento luce o una
 Regione non invalida il disegno esteso. Cambiare i tile nativi, le dimensioni,

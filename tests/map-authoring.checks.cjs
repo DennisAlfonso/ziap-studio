@@ -26,4 +26,7 @@ assert(api.region({x:0,y:0},{x:4,y:4},true).length<25);
 const pattern=model();pattern.paintRegion({x:1,y:1},{x:4,y:2},[[[2,1],[2,2]],[[2,9],[2,10]]],'2');
 assert.deepEqual([pattern.get(1,1,2)[1],pattern.get(2,1,2)[1],pattern.get(3,1,2)[1],pattern.get(4,2,2)[1]],[1,2,1,10]);
 const hidden=m.render([false,true,true,true]);assert(hidden.data.slice(0,64).every(n=>n===0));
+const sparseTilesets=structuredClone(tilesets);sparseTilesets[2].flags=[16,null];
+const sparse=new api.Model(blank(),sparseTilesets,[[1,1,2,2,530],[1,2,2,2,538]],{floor}),sparsePlan=sparse.render();
+assert.equal(sparsePlan.flags[8192],16);assert.equal(sparsePlan.flags[8192+1],0);assert.equal(sparsePlan.flags[8192+530],0);
 console.log('Map authoring: 256 neighbourhoods, floor/wall/waterfall, seams, exact stamps, erase repair, fill, layers and loops passed.');

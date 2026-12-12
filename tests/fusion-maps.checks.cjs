@@ -9,6 +9,17 @@ const helper=require(path.resolve(__dirname,'../../Fusion-Hexella-Dive/tools/hel
     const cross=await api.prepare(22,fixture.map,fixture.tilesets,48,fixture.database);
     assert.equal(cross.sources.length,2,'C# and JS fingerprints must agree');
     assert.equal(cross.data[1],8192+2048);
+    const sparse=JSON.parse(fs.readFileSync(path.resolve(__dirname,'ZiapStudio.Services.Tests/bin/Debug/net8.0/fusion-maps-sparse.fixture.json')));
+    const sparsePlan=await api.prepare(22,structuredClone(sparse.map),sparse.tilesets,48,sparse.database);
+    assert.equal(sparsePlan.flags[8192],16);assert.equal(sparsePlan.flags[8192+530],0);assert.equal(sparsePlan.flags[8192+538],0);
+    assert.equal(sparsePlan.flags[8192+530]&0x1f,sparse.tilesets[2].flags[530]&0x1f,'Missing flags retain native MZ bitwise semantics');
+    const refreshSparseHash=()=>sparse.database.maps[22].sourceHashes[2]=crypto.createHash('sha256').update(JSON.stringify([2,sparse.tilesets[2].tilesetNames,sparse.tilesets[2].flags])).digest('hex');
+    sparse.tilesets[2].flags[530]=null;refreshSparseHash();
+    assert.equal((await api.prepare(22,structuredClone(sparse.map),sparse.tilesets,48,sparse.database)).flags[8192+530],0);
+    sparse.tilesets[2].flags[530]='invalid';refreshSparseHash();
+    await assert.rejects(api.prepare(22,structuredClone(sparse.map),sparse.tilesets,48,sparse.database),/tileset 2 «Rift», tile 530: proprietà non valida/);
+    sparse.tilesets[2].flags=[16];sparse.tilesets[2].tilesetNames[7]='';refreshSparseHash();
+    await assert.rejects(api.prepare(22,structuredClone(sparse.map),sparse.tilesets,48,sparse.database),/foglio D non assegnato/);
     const primary=env.$dataTilesets[13],extra=env.$dataTilesets[4];
     const floor=primary.flags.findIndex((f,id)=>id>=2816&&id<4352&&id%48===32&&(f&31)===0);
     const block=extra.flags.findIndex((f,id)=>id>0&&id<1024&&(f&31)===15);
@@ -42,5 +53,5 @@ const helper=require(path.resolve(__dirname,'../../Fusion-Hexella-Dive/tools/hel
     assert.throws(()=>env.$gameMap.changeTileset(4),/variante/);
     assert.equal(await api.prepare(7,structuredClone(native),env.$dataTilesets,48,db),null);
     await assert.rejects(api.loadProject(22,structuredClone(native),env.$dataTilesets,48,'https://project.test/',async url=>({ok:true,status:200,json:async()=>db,text:async()=>'var $plugins=[];'})),/bridge mappe disattivato/);
-    console.log(JSON.stringify({passed:true,crossLanguageFingerprints:true,sources:plan.sources.map(s=>s.id),floor,block,star,gridColliders:run('AAMapCollisionsManager.getTilemapColliders().length')}));
+    console.log(JSON.stringify({passed:true,crossLanguageFingerprints:true,sparseFlagsMatchNative:true,sources:plan.sources.map(s=>s.id),floor,block,star,gridColliders:run('AAMapCollisionsManager.getTilemapColliders().length')}));
 })().catch(e=>{console.error(e);process.exitCode=1;});

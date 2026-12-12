@@ -41,8 +41,15 @@ public sealed class FusionMapRuntimeService(FileSystemService files, ProjectWrit
             if(c.TileId==0) continue;
             used.Add(c.TilesetId);
             var source=Source(tilesets,c.TilesetId); var slot=TileSlot(c.TileId);
-            if(slot<0||string.IsNullOrEmpty(source["tilesetNames"]![slot]!.GetValue<string>())||source["flags"] is not JsonArray flags||
-                c.TileId>=flags.Count||flags[c.TileId] is null||flags[c.TileId]!.GetValue<int>() is <0 or >65535) throw new JsonException("Tile senza immagine o proprietà.");
+            var label=$"Tileset {c.TilesetId} «{source["name"]?.GetValue<string>()??"senza nome"}», tile {c.TileId}";
+            if(slot<0)throw new JsonException(label+": ID non appartenente a un foglio MZ supportato.");
+            if(string.IsNullOrEmpty(source["tilesetNames"]![slot]!.GetValue<string>()))throw new JsonException(label+$": foglio {new[]{"A1","A2","A3","A4","A5","B","C","D","E"}[slot]} non assegnato nel tileset.");
+            var flags=source["flags"]!.AsArray();
+            // MZ uses bitwise flags: missing/null entries have the same effect as zero.
+            // Preserve the original sparse array for source fingerprints and never rewrite Tilesets.json.
+            if(c.TileId<flags.Count&&flags[c.TileId] is{} flag&&
+                (flag is not JsonValue value||!value.TryGetValue<int>(out var bits)||bits is <0 or >65535))
+                throw new JsonException(label+": proprietà non valida; atteso un intero da 0 a 65535.");
             if(c.TileId>=2048)
             {
                 var kind=(c.TileId-2048)/48; var shape=(c.TileId-2048)%48;
@@ -98,7 +105,7 @@ public sealed class FusionMapRuntimeService(FileSystemService files, ProjectWrit
             if(entries.Length>1)throw new JsonException("Plugin mappe duplicato.");
             var entry=entries.SingleOrDefault()??new JsonObject{["name"]=name,["parameters"]=new JsonObject()};
             if(entries.Length==1)plugins.Remove(entry);
-            entry["status"]=true;entry["description"]="[ZIAP 0.1.1] Mappe con più tileset";plugins.Add(entry);
+            entry["status"]=true;entry["description"]="[ZIAP 0.1.2] Mappe con più tileset";plugins.Add(entry);
         }
         var patched=LightingJsonPatcher.Apply(original,plugins);
         var next=Encoding.UTF8.GetBytes(registry[..start]+Encoding.UTF8.GetString(patched)+registry[(end+1)..]);

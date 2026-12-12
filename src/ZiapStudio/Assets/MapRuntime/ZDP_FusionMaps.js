@@ -1,6 +1,6 @@
 /*:
  * @target MZ
- * @plugindesc [ZIAP 0.1.1] Mappe con materiali da più tileset.
+ * @plugindesc [ZIAP 0.1.2] Mappe con materiali da più tileset.
  * @author ZIAP Studio
  * @orderAfter Community_Lighting_MZ
  * @orderAfter Alpha_ABSZ_Ext_GridFreeMovement
@@ -18,7 +18,7 @@
     if (root.PluginManager?._scripts?.some(n => /(?:^|\/)ZDP_FusionMaps$/i.test(n))) api.installRuntime();
 })(globalThis, root => {
     'use strict';
-    const SCHEMA = 'fusion.maps/v1', VERSION = '0.1.1', STRIDE = 8192;
+    const SCHEMA = 'fusion.maps/v1', VERSION = '0.1.2', STRIDE = 8192;
     const plans = new WeakMap();
     let queriesInstalled = false, spritesInstalled = false, runtimeInstalled = false, FusionTilemap;
     const fail = message => { throw Error('Fusion Mappe: ' + message); };
@@ -87,11 +87,15 @@
         const sources = ids.map(id => sourceDefinition(tilesets,id)), flags = [];
         for (const [bank,s] of sources.entries()) {
             if(await digest([s.id,s.tilesetNames,s.flags])!==entry.sourceHashes[s.id].toLowerCase())fail('tileset cambiato: ripubblicare Map' + mapId);
-            for (let id=0;id<STRIDE;id++) flags[bank*STRIDE+id] = integer(s.flags[id],0,65535) ? s.flags[id] : 0x10;
+            for (let id=0;id<STRIDE;id++) flags[bank*STRIDE+id] = integer(s.flags[id],0,65535) ? s.flags[id] : 0;
         }
         const data = map.data.slice();
         for (const [x,y,z,tilesetId,id] of entry.cells) {
-            if (id && (!sourceDefinition(tilesets,tilesetId).tilesetNames[tileSlot(id)] || !integer(tilesets[tilesetId].flags[id],0,65535))) fail('tile senza immagine o proprietà: ' + tilesetId + '/' + id);
+            if(id){
+                const source=sourceDefinition(tilesets,tilesetId),label='tileset '+tilesetId+' «'+(source.name||'senza nome')+'», tile '+id;
+                if(!source.tilesetNames[tileSlot(id)])fail(label+': foglio '+['A1','A2','A3','A4','A5','B','C','D','E'][tileSlot(id)]+' non assegnato.');
+                if(source.flags[id]!=null&&!integer(source.flags[id],0,65535))fail(label+': proprietà non valida; atteso un intero da 0 a 65535.');
+            }
             // Validate native shape ranges too: wall and waterfall tables have fewer entries.
             if (id >= 2048) {
                 const kind = Math.floor((id-2048)/48), shape = (id-2048)%48;

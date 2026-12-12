@@ -76,6 +76,12 @@ try{
     await source(2);await click('[data-tool="fill"]');await drag(await point(4,17),await point(4,17));assert.equal((await cell(4,17,0))[0],2);
     await click('[data-tool="ellipse"]');await drag(await point(10,16),await point(14,20));
     const beforeCancel=await cells(),cancelFrom=await point(8,19),cancelTo=await point(9,20);await click('[data-tool="pencil"]');await send('Input.dispatchMouseEvent',{type:'mousePressed',...cancelFrom,button:'left',clickCount:1});await send('Input.dispatchMouseEvent',{type:'mouseMoved',...cancelTo,button:'left',buttons:1});await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchMouseEvent',{type:'mouseReleased',...cancelTo,button:'left',clickCount:1});assert.equal(await cells(),beforeCancel);
+    await source(11);await click('[data-sheet="D"]');await until(`!ZiapMapDrawingEditor.state.paletteLoading`,'Rift D palette');
+    const riftPalette=await evaluate(`(()=>{const r=document.getElementById('palette').getBoundingClientRect();return{x:r.left+80,y:r.top+102};})()`);
+    await drag(riftPalette,{x:riftPalette.x,y:riftPalette.y+32});assert.deepEqual(await evaluate('ZiapMapDrawingEditor.state.brush.map(r=>r.map(c=>c[1]))'),[[530],[538]]);
+    await click('[data-layer="2"]');await drag(await point(19,9),await point(19,9));
+    assert.deepEqual(await cell(19,9,2),[11,530]);assert.deepEqual(await cell(19,10,2),[11,538]);
+    assert.equal(await evaluate(`document.getElementById('notice').textContent.includes('proprietà')`),false);
     const expected=await cells();await click('#save');await idle();assert.equal((await state()).dirty,false);
     const draft=JSON.parse(await fs.readFile(path.join(project,'.ziap/maps.draft.json'),'utf8'));assert(draft.maps[22].cells.length>41);
     await click('#publish');await idle();assert(!await evaluate(`document.getElementById('notice').textContent.includes('cambiat')`));
@@ -91,5 +97,5 @@ try{
     await send('Emulation.setDeviceMetricsOverride',{width:1100,height:760,deviceScaleFactor:1,mobile:false});await delay(150);assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false);
     shot=await send('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(output,'drawing-compact.png'),Buffer.from(shot.data,'base64'));
     for(const p of nativePaths)assert.equal(hash(await fs.readFile(path.join(project,p))),before[p],p+' must remain untouched');assert.deepEqual(errors,[]);
-    const result={passed:true,tools:['pencil','erase','rectangle','ellipse','fill','multi-tile stamp'],history:true,reopen:true,publish:true,strictMakerSafety:true,failClosed:true,nativeFilesPreserved:true,previewSources:[2,3],requests:requests.filter(m=>m.type==='edit').length,errors};await fs.writeFile(path.join(output,'drawing-report.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
+    const result={passed:true,tools:['pencil','erase','rectangle','ellipse','fill','multi-tile stamp'],history:true,reopen:true,publish:true,strictMakerSafety:true,failClosed:true,riftDSparseFlags:true,nativeFilesPreserved:true,previewSources:[2,3,11],requests:requests.filter(m=>m.type==='edit').length,errors};await fs.writeFile(path.join(output,'drawing-report.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
 }finally{socket?.close();browser.kill();host.stdin.end();host.kill();reader?.close();server.close();if(hostLog)console.error(hostLog);}
