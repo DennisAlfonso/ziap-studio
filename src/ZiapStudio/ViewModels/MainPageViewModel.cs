@@ -279,6 +279,9 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(IsProjectOverviewSelected));
                 OnPropertyChanged(nameof(IsRemoteLocalizationDocumentSelected));
                 OnPropertyChanged(nameof(IsPreflightDocumentSelected));
+                OnPropertyChanged(nameof(IsGitDocumentSelected));
+                OnPropertyChanged(nameof(IsDocumentToolbarVisible));
+                OnPropertyChanged(nameof(ActiveGitDocument));
                 OnPropertyChanged(nameof(IsFusionAudioDocumentSelected));
                 OnPropertyChanged(nameof(IsFusionPuzzleDocumentSelected));
                 OnPropertyChanged(nameof(IsFusionBossDocumentSelected));
@@ -319,6 +322,13 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         SelectedDocument?.IsRemoteLocalization == true;
 
     public bool IsPreflightDocumentSelected => SelectedDocument?.IsPreflight == true;
+
+    public bool IsGitDocumentSelected => SelectedDocument?.IsGit == true;
+
+    /// <summary>La scheda Git ha i propri comandi: la barra Salva/Annulla resterebbe vuota.</summary>
+    public bool IsDocumentToolbarVisible => !IsGitDocumentSelected;
+
+    public ZiapStudio.Services.Git.GitPanelModel? ActiveGitDocument => SelectedDocument?.Git;
 
     public bool IsFusionAudioDocumentSelected => SelectedDocument?.IsFusionAudio == true;
 
@@ -913,6 +923,60 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         }
 
         SelectedDocument = openDocument;
+    }
+
+    public void OpenGitDocument(Func<string, ZiapStudio.Services.Git.GitPanelModel> create)
+    {
+        if (CurrentProject is null)
+        {
+            return;
+        }
+
+        var openDocument = OpenDocuments.FirstOrDefault(document => document.IsGit);
+        if (openDocument is null)
+        {
+            openDocument = DocumentTabViewModel.CreateGit(CurrentProject.Id, create(CurrentProject.Path));
+            OpenDocuments.Add(openDocument);
+        }
+
+        SelectedDocument = openDocument;
+    }
+
+    /// <summary>Nodi dell'albero del progetto dalla radice al file indicato; vuoto se non è elencato.</summary>
+    public IReadOnlyList<ProjectExplorerItemViewModel> FindExplorerPath(string fullPath)
+    {
+        static bool Find(IEnumerable<ProjectExplorerItemViewModel> items, string target,
+            List<ProjectExplorerItemViewModel> chain, bool documentsOnly)
+        {
+            foreach (var item in items)
+            {
+                chain.Add(item);
+                if ((!documentsOnly || item.Document is not null) && item.Path is { Length: > 0 } path &&
+                    string.Equals(Path.GetFullPath(path), target, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                if (Find(item.Children, target, chain, documentsOnly))
+                {
+                    return true;
+                }
+
+                chain.RemoveAt(chain.Count - 1);
+            }
+
+            return false;
+        }
+
+        var found = new List<ProjectExplorerItemViewModel>();
+        var wanted = Path.GetFullPath(fullPath);
+        // Prima il nodo apribile (database, mappa); altrimenti il semplice file.
+        if (!Find(ProjectExplorerNodes, wanted, found, documentsOnly: true))
+        {
+            Find(ProjectExplorerNodes, wanted, found, documentsOnly: false);
+        }
+
+        return found;
     }
 
     public void AddFusionAudioEvent()

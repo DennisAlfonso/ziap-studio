@@ -34,7 +34,6 @@ public sealed partial class MainPage : Page
     };
 
     private readonly GitPanelFactory _gitPanelFactory;
-    private bool _gitPanelOpen;
     private readonly DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromHours(6) };
     public StudioUpdatesViewModel Updates { get; }
     public string ApplicationVersion => Updates.InstalledVersion;
@@ -101,6 +100,8 @@ public sealed partial class MainPage : Page
     {
         if (args.PropertyName == nameof(MainPageViewModel.IsAuthenticated))
             _ = Updates.AuthenticationChangedAsync();
+        if (args.PropertyName == nameof(MainPageViewModel.ProjectPath))
+            DispatcherQueue.TryEnqueue(() => _ = UpdateGitAvailabilityAsync());
         if (args.PropertyName == nameof(MainPageViewModel.HasProject))
         {
             DispatcherQueue.TryEnqueue(() =>
@@ -392,32 +393,67 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private async void GitPanel_Click(object sender, RoutedEventArgs e)
+    private void OpenGitDocument_Click(object sender, RoutedEventArgs e)
     {
-        if (_gitPanelOpen || string.IsNullOrWhiteSpace(ViewModel.ProjectPath))
-        {
-            return;
-        }
-
-        _gitPanelOpen = true;
         try
         {
-            StudioDiagnostics.Record("GitPanel.Construct");
-            var dialog = new GitPanelDialog(_gitPanelFactory.Create(ViewModel.ProjectPath)) { XamlRoot = XamlRoot };
-            StudioDiagnostics.Record("GitPanel.Show");
-            await dialog.ShowAsync();
-            StudioDiagnostics.Record("GitPanel.Closed");
+            CloseSettings();
+            ViewModel.OpenGitDocument(_gitPanelFactory.Create);
         }
         catch (Exception exception)
         {
-            var report = StudioDiagnostics.WriteException(exception, "GitPanel.OpenOrShow");
-            ViewModel.ReportUiError("Impossibile aprire il pannello Git. " +
+            var report = StudioDiagnostics.WriteException(exception, "GitDocument.Open");
+            ViewModel.ReportUiError("Impossibile aprire la scheda Git. " +
                 (report is null ? "Controlla gli eventi di Windows." : $"Dettagli salvati in {report}"));
         }
-        finally
+    }
+
+    /// <summary>La voce Git compare solo quando è aperto il progetto di gioco.</summary>
+    private async Task UpdateGitAvailabilityAsync()
+    {
+        var path = ViewModel.ProjectPath;
+        var available = await Task.Run(() => _gitPanelFactory.IsGameProject(path));
+        if (path != ViewModel.ProjectPath) return;
+        ExpandedGitButton.Visibility = CompactGitButton.Visibility =
+            available ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void GitDocument_Loaded(object sender, RoutedEventArgs e)
+    {
+        var view = (GitDocumentView)sender;
+        view.OpenInStudio = OpenGitFileInStudioAsync;
+        view.RevealInProject = RevealInProjectExplorerAsync;
+    }
+
+    private async Task<bool> OpenGitFileInStudioAsync(string fullPath)
+    {
+        if (ViewModel.FindExplorerPath(fullPath) is not [.., { Document: not null } item]) return false;
+        await ViewModel.OpenDocumentAsync(item);
+        return true;
+    }
+
+    private async Task<bool> RevealInProjectExplorerAsync(string fullPath)
+    {
+        var chain = ViewModel.FindExplorerPath(fullPath);
+        if (chain.Count == 0 || ProjectExplorerTree is null) return false;
+        foreach (var parent in chain.Take(chain.Count - 1))
         {
-            _gitPanelOpen = false;
+            if (ProjectExplorerTree.ContainerFromItem(parent) is TreeViewItem container) container.IsExpanded = true;
+            // I contenitori dei figli nascono al giro di layout successivo.
+            await Task.Delay(60);
+            ProjectExplorerTree.UpdateLayout();
         }
+
+        if (ProjectExplorerTree.ContainerFromItem(chain[^1]) is not TreeViewItem target) return false;
+        ProjectExplorerTree.SelectedItem = chain[^1];
+        target.StartBringIntoView();
+        return true;
+    }
+
+    /// <summary>Al ritorno su Studio (per esempio da RPG Maker) la scheda Git si aggiorna da sola.</summary>
+    public async void WindowActivated()
+    {
+        if (ViewModel.ActiveGitDocument is { } git) await git.RefreshQuietlyAsync();
     }
 
     private async void RecentProjectsList_ItemClick(object sender, ItemClickEventArgs e)

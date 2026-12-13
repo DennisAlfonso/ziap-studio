@@ -94,33 +94,23 @@ public sealed class GitPanelEndToEndTests : IDisposable
     }
 
     [Fact]
-    public async Task Commit_RespectsTheCheckboxes()
+    public async Task Commit_WithStagedFiles_LeavesTheOthersPending()
     {
         GitLab.WriteFile(_a, "b.txt", "x\n");
         GitLab.WriteFile(_a, "c.txt", "y\n");
         var panel = PanelFor(_a);
         await panel.RefreshAsync();
-        panel.Changes.Single(c => c.Path == "c.txt").IsSelected = false;
-        panel.NotifySelectionChanged();
+        Assert.True(panel.CommitsEverything);
+        await panel.StageAsync(panel.Changes.Single(c => c.Path == "b.txt"));
+        Assert.False(panel.CommitsEverything);
         panel.CommitMessage = "solo b";
 
         await panel.CommitAsync();
 
+        Assert.False(panel.HasError, panel.ErrorMessage);
         Assert.Equal("c.txt", Assert.Single(panel.Changes).Path); // resta tra le modifiche locali
+        Assert.Empty(panel.StagedChanges);
         Assert.Equal("y", GitLab.Read(_a, "c.txt").Trim());
-    }
-
-    [Fact]
-    public async Task Commit_WithEverythingUnchecked_CannotBePressed()
-    {
-        GitLab.WriteFile(_a, "b.txt", "x\n");
-        var panel = PanelFor(_a);
-        await panel.RefreshAsync();
-        panel.CommitMessage = "m";
-        Assert.True(panel.CanCommit);
-        panel.Changes[0].IsSelected = false;
-        panel.NotifySelectionChanged();
-        Assert.False(panel.CanCommit);
     }
 
     // ---------- fallimenti: mai eccezioni fino all'interfaccia, sempre pulsanti di nuovo attivi ----------
@@ -246,7 +236,7 @@ public sealed class GitPanelEndToEndTests : IDisposable
     }
 
     [Fact]
-    public async Task ConflictedFilesCannotBeSelectedOrCommitted_AndBlockSync()
+    public async Task ConflictedFilesCannotBeStagedOrCommitted_AndBlockSync()
     {
         _lab.Commit(_a, "A", ("b.txt", "da A\n"));
         _lab.Push(_a);
@@ -262,8 +252,8 @@ public sealed class GitPanelEndToEndTests : IDisposable
 
         var row = panel.Changes.Single(c => c.Path == "b.txt");
         Assert.True(row.IsConflicted);
-        Assert.False(row.IsSelected);
-        Assert.False(row.CanSelect);
+        Assert.False(row.CanStage);
+        Assert.False(row.CanDiscard);
         panel.CommitMessage = "m";
         Assert.False(panel.CanCommit);
         Assert.False(panel.CanSync);

@@ -265,12 +265,12 @@ public sealed class GitWorkflowControlTests : IDisposable
         Assert.False(panel.CanUndoLastCommit);
         Assert.Equal(parent, GitLab.Head(_mine));
         Assert.Equal(hasDraft ? "draft" : "original message", panel.CommitMessage);
-        Assert.Equal("a.txt", Assert.Single(panel.Changes).Path);
+        Assert.Equal("a.txt", Assert.Single(panel.StagedChanges).Path);
         Assert.True(panel.CanCommit);
     }
 
     [Fact]
-    public async Task PendingFiles_AreUniqueAndSelectionSurvivesRefreshFetchAndPartialCommit()
+    public async Task StagedAndUnstagedVersionsAreListedSeparately_AndCommitTakesTheStagedOne()
     {
         GitLab.WriteFile(_mine, "a.txt", "staged\n");
         using (var repo = new Repository(_mine)) Commands.Stage(repo, "a.txt");
@@ -278,47 +278,19 @@ public sealed class GitWorkflowControlTests : IDisposable
         GitLab.WriteFile(_mine, "b.txt", "excluded\n");
         var panel = Panel();
         await panel.RefreshAsync();
-        Assert.Equal(2, panel.Changes.Count);
-        var row = panel.Changes.Single(c => c.Path == "a.txt");
-        Assert.True(row.IsStaged);
-        Assert.True(row.HasUnstagedChanges);
-        panel.Changes.Single(c => c.Path == "b.txt").IsSelected = false;
-        await panel.RefreshAsync();
+        Assert.Equal("a.txt", Assert.Single(panel.StagedChanges).Path);
+        Assert.Equal(["a.txt", "b.txt"], panel.Changes.Select(c => c.Path));
         await panel.FetchAsync();
-        Assert.False(panel.Changes.Single(c => c.Path == "b.txt").IsSelected);
-        Assert.Equal("1 di 2 file nel prossimo commit", panel.SelectionLabel);
+        Assert.Single(panel.StagedChanges);
         panel.CommitMessage = "only a";
 
         await panel.CommitAsync();
 
         Assert.False(panel.HasError, panel.ErrorMessage);
-        Assert.False(Assert.Single(panel.Changes).IsSelected);
+        Assert.Equal(2, panel.Changes.Count);
         using var check = new Repository(_mine);
-        Assert.Equal("unstaged too\n", ((Blob)check.Head.Tip["a.txt"].Target).GetContentText());
-    }
-
-    [Fact]
-    public async Task BulkSelectionNotifiesBindings_AndEmptyCommitCannotAlterTheIndex()
-    {
-        GitLab.WriteFile(_mine, "a.txt", "staged\n");
-        using (var repo = new Repository(_mine)) Commands.Stage(repo, "a.txt");
-        var panel = Panel();
-        await panel.RefreshAsync();
-        panel.CommitMessage = "message";
-        var notified = new HashSet<string>();
-        panel.PropertyChanged += (_, e) => notified.Add(e.PropertyName!);
-
-        panel.SelectAllChanges(false);
-        Assert.False(panel.CanCommit);
-        var index = File.ReadAllBytes(Path.Combine(_mine, ".git/index"));
-        await panel.CommitAsync();
-
-        Assert.True(panel.HasError);
-        Assert.Equal(index, File.ReadAllBytes(Path.Combine(_mine, ".git/index")));
-        panel.SelectAllChanges(true);
-        Assert.True(panel.CanCommit);
-        Assert.Contains(nameof(GitPanelModel.SelectionLabel), notified);
-        Assert.Contains(nameof(GitPanelModel.CanCommit), notified);
+        Assert.Equal("staged\n", ((Blob)check.Head.Tip["a.txt"].Target).GetContentText());
+        Assert.Equal("unstaged too\n", GitLab.Read(_mine, "a.txt"));
     }
 
     [Theory]

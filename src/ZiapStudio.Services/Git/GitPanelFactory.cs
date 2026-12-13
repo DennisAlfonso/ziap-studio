@@ -39,6 +39,25 @@ public sealed class GitPanelFactory
         CancellationToken cancellationToken = default) =>
         _sync.CloneAsync(_defaultRepository, parentDirectory, progress, cancellationToken);
 
+    /// <summary>La scheda Git esiste solo per il progetto di gioco: lo riconosce dall'indirizzo di origin.</summary>
+    public bool IsGameProject(string? projectRoot)
+    {
+        if (string.IsNullOrWhiteSpace(projectRoot)) return false;
+        try
+        {
+            var path = LibGit2Sharp.Repository.Discover(projectRoot);
+            if (path is null) return false;
+            using var repository = new LibGit2Sharp.Repository(path);
+            var url = repository.Network.Remotes["origin"]?.Url;
+            var slug = url is null ? null : GitRemoteResolver.GitHub.SlugFromUrl(url);
+            return string.Equals(slug, _defaultRepository, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception exception) when (exception is LibGit2Sharp.LibGit2SharpException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public GitPanelModel Create(string projectRoot) =>
         new(_repository, _sync, _rpgMaker, () => ToIdentity(_account()), projectRoot);
 

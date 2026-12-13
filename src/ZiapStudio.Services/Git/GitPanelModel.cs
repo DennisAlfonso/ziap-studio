@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using ZiapStudio.Core.Git;
@@ -7,56 +7,40 @@ using ZiapStudio.Services.Diagnostics;
 
 namespace ZiapStudio.Services.Git;
 
-public sealed class GitChangeRow : INotifyPropertyChanged
+public sealed class GitChangeRow
 {
-    private bool _isSelected;
     public GitChangeRow(GitFileChange change)
     {
-        Path = change.Path;
-        IsStaged = change.IsStaged;
-        KindLabel = change.Kind switch
-        {
-            GitChangeKind.Added => "Nuovo",
-            GitChangeKind.Modified => "Modificato",
-            GitChangeKind.Deleted => "Eliminato",
-            GitChangeKind.Renamed => "Rinominato",
-            GitChangeKind.Untracked => "Non tracciato",
-            GitChangeKind.Conflicted => "Conflitto",
-            _ => "Modificato",
-        };
+        Change = change;
         IsConflicted = change.Kind == GitChangeKind.Conflicted;
-        IsSelected = !IsConflicted;
-    }
-
-    public string Path { get; }
-
-    public string KindLabel { get; }
-
-    public bool IsStaged { get; internal set; }
-
-    public bool HasUnstagedChanges { get; internal set; }
-
-    public string StagingLabel => IsStaged
-        ? HasUnstagedChanges ? "In staging + altre modifiche" : "In staging"
-        : "Da preparare";
-
-    public bool IsConflicted { get; }
-
-    public bool CanSelect => !IsConflicted;
-
-    public bool IsSelected
-    {
-        get => _isSelected;
-        set
+        (Letter, KindLabel) = change.Kind switch
         {
-            value &= CanSelect;
-            if (_isSelected == value) return;
-            _isSelected = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
-        }
+            GitChangeKind.Added => ("A", "Nuovo, già preparato"),
+            GitChangeKind.Deleted => ("D", "Cancellato"),
+            GitChangeKind.Renamed => ("R", "Rinominato"),
+            GitChangeKind.Untracked => ("U", "Non tracciato: Git non lo conosce ancora"),
+            GitChangeKind.Conflicted => ("!", "Conflitto: da risolvere"),
+            _ => ("M", "Modificato"),
+        };
     }
 
-    public event PropertyChangedEventHandler? PropertyChanged;
+    public GitFileChange Change { get; }
+    public string Path => Change.Path;
+    public string FileName => System.IO.Path.GetFileName(Change.Path);
+    public string Folder => System.IO.Path.GetDirectoryName(Change.Path)?.Replace('\\', '/') ?? string.Empty;
+    public string Letter { get; }
+    public string KindLabel { get; }
+    public string Help => Change.OldPath is null ? $"{Path}\n{KindLabel}" : $"{Change.OldPath} → {Path}\n{KindLabel}";
+    public bool IsStaged => Change.IsStaged;
+    public bool IsUnstaged => !Change.IsStaged;
+    public bool IsConflicted { get; }
+    public bool CanStage => IsUnstaged && !IsConflicted;
+    public bool CanDiscard => IsUnstaged && !IsConflicted;
+    public bool CanIgnore => Change.Kind == GitChangeKind.Untracked;
+    public bool IsYellow => Letter is "M" or "R";
+    public bool IsBlue => Letter == "U";
+    public bool IsRed => Letter is "D" or "!";
+    public bool IsGreen => Letter == "A";
 }
 
 /// <summary>Stato e azioni del pannello Git: nessuna dipendenza dalla UI, quindi testabile.</summary>
@@ -90,7 +74,41 @@ public sealed class GitPanelModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    /// <summary>Modifiche non ancora preparate per il commit (compresi file non tracciati e conflitti).</summary>
     public ObservableCollection<GitChangeRow> Changes { get; } = [];
+
+    /// <summary>Modifiche preparate (in staging): sono quelle che entrano nel prossimo commit.</summary>
+    public ObservableCollection<GitChangeRow> StagedChanges { get; } = [];
+
+    public ObservableCollection<GitGraphRow> Graph { get; } = [];
+
+    public string ProjectRoot => _projectRoot;
+
+    public string RepositoryName => string.IsNullOrWhiteSpace(_status.RemoteUrl)
+        ? System.IO.Path.GetFileName(_projectRoot.TrimEnd('\\', '/'))
+        : _status.RemoteUrl!.TrimEnd('/').Split('/')[^1].Replace(".git", string.Empty, StringComparison.OrdinalIgnoreCase);
+
+    public string BranchName => _status.BranchName ?? "HEAD staccato";
+
+    public bool HasStaged => StagedChanges.Count > 0;
+
+    public bool HasChanges => Changes.Count > 0;
+
+    public bool HasNoFiles => Changes.Count == 0 && StagedChanges.Count == 0;
+
+    public string StagedHeader => $"Pronti per il commit ({StagedChanges.Count})";
+
+    public string ChangesHeader => $"Modifiche ({Changes.Count})";
+
+    public string PullCount => _status.BehindBy > 0 ? _status.BehindBy.ToString() : string.Empty;
+
+    public string PushCount => _status.AheadBy > 0 ? _status.AheadBy.ToString() : string.Empty;
+
+    /// <summary>Ci sono commit sia da inviare sia da scaricare: il pull semplice non basta.</summary>
+    public bool IsDiverged => _status.AheadBy > 0 && _status.BehindBy > 0;
+
+    /// <summary>Senza file preparati il commit li include tutti: l'interfaccia chiede conferma.</summary>
+    public bool CommitsEverything => !HasStaged && HasChanges;
 
     public ObservableCollection<GitCommitSummary> History { get; } = [];
 
@@ -112,13 +130,13 @@ public sealed class GitPanelModel : INotifyPropertyChanged
 
     public bool HasError => _errorMessage.Length > 0;
 
-    public bool CanPrepareRemoteReset => CanPull && _status.AheadBy > 0 && Changes.Count == 0;
+    public bool CanPrepareRemoteReset => CanPull && _status.AheadBy > 0 && HasNoFiles;
 
     public bool HasRemoteResetPreview => _remoteResetPreview is not null;
 
     public bool CanApplyRemoteReset => !_isBusy && HasRemoteResetPreview;
 
-    public string RemoteResetHint => Changes.Count > 0
+    public string RemoteResetHint => !HasNoFiles
         ? "Per usare la versione remota, prima salva in un commit o sposta al sicuro tutti i file in attesa."
         : "Se i tuoi commit locali non servono, puoi usare la versione remota. Prima viene creato un branch di sicurezza recuperabile; nessun invio al server.";
 
@@ -127,8 +145,6 @@ public sealed class GitPanelModel : INotifyPropertyChanged
         "I file tracciati saranno sostituiti con quelli della versione remota. I commit locali resteranno in un branch di sicurezza.\n\n" +
         string.Join("\n", preview.LocalCommits.Select(c => $"{c.Sha[..7]} · {c.MessageShort} · {c.AuthorName}")) +
         $"\n\nDestinazione: {preview.RemoteBranch} · {preview.RemoteSha[..7]}.";
-
-    public string SelectionLabel => $"{Changes.Count(c => c.IsSelected && c.CanSelect)} di {Changes.Count} file nel prossimo commit";
 
     public string LastCommitSha => _status.HeadSha ?? string.Empty;
 
@@ -147,6 +163,8 @@ public sealed class GitPanelModel : INotifyPropertyChanged
             _commitMessage = value ?? string.Empty;
             OnPropertyChanged();
             OnPropertyChanged(nameof(CanCommit));
+            OnPropertyChanged(nameof(CanAmend));
+            OnPropertyChanged(nameof(CanUseCommitButton));
         }
     }
 
@@ -162,46 +180,157 @@ public sealed class GitPanelModel : INotifyPropertyChanged
         ? string.Empty
         : $"{_status.AheadBy} da inviare · {_status.BehindBy} da scaricare";
 
+    private bool HasConflicts => Changes.Any(c => c.IsConflicted);
+
     public bool CanCommit => !_isBusy && _status.IsRepository && _status.BranchName is not null &&
-        Changes.All(c => !c.IsConflicted) &&
-        _commitMessage.Trim().Length > 0 && Changes.Any(c => c.IsSelected && !c.IsConflicted);
+        !HasConflicts && _commitMessage.Trim().Length > 0 && !HasNoFiles;
+
+    /// <summary>Si può correggere solo un commit non ancora inviato.</summary>
+    public bool CanAmend => CanPull && _status.AheadBy > 0 && LastCommitSha.Length > 0 &&
+        (!HasNoFiles || _commitMessage.Trim().Length > 0);
+
+    public bool CanUseCommitButton => CanCommit || CanAmend;
+
+    public bool CanEditFiles => !_isBusy && _status.IsRepository;
 
     public bool CanRefresh => !_isBusy;
 
     public bool CanFetch => !_isBusy && _status.IsRepository;
 
-    public bool CanPull => CanFetch && _status.BranchName is not null && Changes.All(c => !c.IsConflicted);
+    public bool CanPull => CanFetch && _status.BranchName is not null && !HasConflicts;
 
     public bool CanMerge => CanPull && _status.BehindBy > 0;
 
-    public bool CanSelectChanges => !_isBusy && Changes.Any(c => c.CanSelect);
-
     public bool CanUndoLastCommit => CanPull && _status.AheadBy > 0 && LastCommitSha.Length > 0;
 
-    public bool CanSync => !_isBusy && _status.IsRepository && Changes.All(c => !c.IsConflicted);
+    public bool CanSync => !_isBusy && _status.IsRepository && !HasConflicts;
 
     public bool CanPush => !_isBusy && _status.IsRepository && _status.AheadBy > 0;
 
     public Task RefreshAsync() => RunAsync(null, ReloadAsync);
 
-    public Task CommitAsync() => RunAsync("Commit creato.", async () =>
+    /// <summary>Rilegge file e cronologia senza cancellare messaggi o anteprime (la finestra torna in primo piano).</summary>
+    public async Task RefreshQuietlyAsync()
     {
-        if (!Changes.Any(c => c.IsSelected && c.CanSelect))
-            throw new GitOperationException("Seleziona almeno un file da committare.");
-        var identity = RequireIdentity();
-        var paths = Changes.Where(c => c.IsSelected && !c.IsConflicted).Select(c => c.Path).Distinct(StringComparer.Ordinal).ToList();
-        var message = _commitMessage;
-        var sha = await Task.Run(() => _sync.Commit(_projectRoot, message, identity, paths));
-        _commitMessage = string.Empty;
-        OnPropertyChanged(nameof(CommitMessage));
-        await ReloadAsync();
-        _statusMessage = $"Commit {sha[..7]} creato. Premi Invia (push) per pubblicarlo.";
+        if (_isBusy) return;
+        SetBusy(true);
+        try
+        {
+            await ReloadAsync();
+        }
+        catch (Exception exception)
+        {
+            StudioDiagnostics.WriteException(exception, "Git.RefreshQuietly");
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    /// <summary>Il file com'è nell'ultimo commit, o null se non esisteva.</summary>
+    public Task<byte[]?> ReadHeadAsync(GitChangeRow row) =>
+        Task.Run(() => _repository.GetFileVersions(_projectRoot, row.Change with { IsStaged = true }).Before);
+
+    public Task CommitAsync() => RunAsync(null, async () =>
+    {
+        var sha = await CommitCoreAsync();
+        _statusMessage = $"Commit {Short(sha)} creato. Premi Invia (push) per pubblicarlo.";
     });
 
-    public Task FetchAsync() => RunAsync("Controllo completato.", async () =>
+    public Task CommitAndPushAsync() => RunAsync(null, async () =>
     {
-        await _sync.FetchAsync(_projectRoot);
+        var sha = await CommitCoreAsync();
+        await PushCoreAsync();
+        _statusMessage = $"Commit {Short(sha)} creato e inviato.";
+    });
+
+    public Task CommitAndSyncAsync() => RunAsync(null, async () =>
+    {
+        // Verificato prima del commit, per non lasciare l'operazione a metà.
+        EnsureRpgMakerClosed();
+        var sha = await CommitCoreAsync();
+        await PullCoreAsync(allowMerge: true);
+        await PushCoreAsync();
+        _statusMessage = $"Commit {Short(sha)} creato e progetto sincronizzato.";
+    });
+
+    public Task AmendAsync() => RunAsync(null, async () =>
+    {
+        var identity = RequireIdentity();
+        var sha = await _sync.AmendAsync(_projectRoot, LastCommitSha, _commitMessage, identity, CommitsEverything);
+        ClearCommitMessage();
         await ReloadAsync();
+        _statusMessage = $"Ultimo commit aggiornato ({Short(sha)}). Premi Invia (push) per pubblicarlo.";
+    });
+
+    public Task StageAsync(params GitChangeRow[] rows) =>
+        FileOperationAsync(rows.Where(r => r.CanStage), paths => _sync.Stage(_projectRoot, paths));
+
+    public Task StageAllAsync() => StageAsync(Changes.ToArray());
+
+    public Task UnstageAsync(params GitChangeRow[] rows) =>
+        FileOperationAsync(rows.Where(r => r.IsStaged), paths => _sync.Unstage(_projectRoot, paths));
+
+    public Task UnstageAllAsync() => UnstageAsync(StagedChanges.ToArray());
+
+    /// <summary>removeUntracked elimina i file nuovi: l'interfaccia li manda nel Cestino.</summary>
+    public Task DiscardAsync(Action<string> removeUntracked, params GitChangeRow[] rows) =>
+        FileOperationAsync(rows.Where(r => r.CanDiscard), paths =>
+        {
+            EnsureRpgMakerClosed();
+            _sync.Discard(_projectRoot, paths, removeUntracked);
+        });
+
+    public Task IgnoreAsync(GitChangeRow row) =>
+        FileOperationAsync(row.CanIgnore ? [row] : [], paths => _sync.Ignore(_projectRoot, paths[0]));
+
+    public Task<GitFileVersions> ReadVersionsAsync(GitChangeRow row) =>
+        Task.Run(() => _repository.GetFileVersions(_projectRoot, row.Change));
+
+    private Task FileOperationAsync(IEnumerable<GitChangeRow> rows, Action<IReadOnlyList<string>> operation,
+        [CallerMemberName] string operationName = "")
+    {
+        // Un file rinominato occupa due percorsi: vanno trattati insieme.
+        var paths = rows.SelectMany(r => r.Change.OldPath is null ? [r.Path] : new[] { r.Change.OldPath, r.Path })
+            .Distinct(StringComparer.Ordinal).ToList();
+        if (paths.Count == 0) return Task.CompletedTask;
+        return RunAsync(null, async () =>
+        {
+            await Task.Run(() => operation(paths));
+            await ReloadAsync();
+        }, operationName);
+    }
+
+    private async Task<string> CommitCoreAsync()
+    {
+        if (HasNoFiles) throw new GitOperationException("Non ci sono modifiche da committare.");
+        var identity = RequireIdentity();
+        var message = _commitMessage;
+        var everything = CommitsEverything;
+        var sha = await Task.Run(() => everything
+            ? _sync.Commit(_projectRoot, message, identity)
+            : _sync.CommitStaged(_projectRoot, message, identity));
+        ClearCommitMessage();
+        await ReloadAsync();
+        return sha;
+    }
+
+    private void ClearCommitMessage()
+    {
+        _commitMessage = string.Empty;
+        OnPropertyChanged(nameof(CommitMessage));
+    }
+
+    private static string Short(string sha) => sha.Length > 7 ? sha[..7] : sha;
+
+    public Task FetchAsync() => RunAsync(null, async () =>
+    {
+        var skipped = await _sync.FetchAsync(_projectRoot);
+        await ReloadAsync();
+        _statusMessage = skipped.Count == 0
+            ? "Controllo completato."
+            : "Controllo completato. Remoti non controllati: " + string.Join(", ", skipped) + ".";
     });
 
     public Task PullAsync() => RunAsync(null, () => PullCoreAsync(allowMerge: false));
@@ -278,7 +407,7 @@ public sealed class GitPanelModel : INotifyPropertyChanged
             _statusMessage = "Sincronizzato.";
         }
 
-        if (Changes.Count > 0)
+        if (!HasNoFiles)
         {
             _statusMessage += " Hai ancora modifiche locali non committate.";
         }
@@ -359,26 +488,15 @@ public sealed class GitPanelModel : INotifyPropertyChanged
     private async Task ReloadAsync()
     {
         // Lettura di stato e cronologia su un thread di lavoro: su un progetto grande può richiedere secondi.
-        var (status, history, incoming) = await Task.Run(() =>
-            (_repository.GetStatus(_projectRoot), _repository.GetHistory(_projectRoot, 30), _repository.GetIncomingHistory(_projectRoot, 30)));
+        var (status, history, incoming, graph) = await Task.Run(() =>
+            (_repository.GetStatus(_projectRoot), _repository.GetHistory(_projectRoot, 30),
+                _repository.GetIncomingHistory(_projectRoot, 30), GitGraphLayout.Build(_repository.GetGraph(_projectRoot, 200))));
         _status = status;
-        var selection = Changes.ToDictionary(c => c.Path, c => c.IsSelected, StringComparer.Ordinal);
-        foreach (var row in Changes) row.PropertyChanged -= ChangeSelectionChanged;
         Changes.Clear();
-        foreach (var group in status.Changes.GroupBy(c => c.Path, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal))
+        StagedChanges.Clear();
+        foreach (var change in status.Changes.OrderBy(c => c.Path, StringComparer.Ordinal))
         {
-            // Un file può avere modifiche sia in staging sia sul disco: una sola casella,
-            // che include nel commit l'intero contenuto corrente del file.
-            var change = group.FirstOrDefault(c => c.Kind == GitChangeKind.Conflicted)
-                ?? group.FirstOrDefault(c => !c.IsStaged) ?? group.First();
-            var row = new GitChangeRow(change)
-            {
-                IsStaged = group.Any(c => c.IsStaged),
-                HasUnstagedChanges = group.Any(c => !c.IsStaged),
-            };
-            if (selection.TryGetValue(row.Path, out var selected)) row.IsSelected = selected;
-            row.PropertyChanged += ChangeSelectionChanged;
-            Changes.Add(row);
+            (change.IsStaged ? StagedChanges : Changes).Add(new GitChangeRow(change));
         }
 
         History.Clear();
@@ -388,32 +506,20 @@ public sealed class GitPanelModel : INotifyPropertyChanged
         }
         IncomingHistory.Clear();
         foreach (var commit in incoming) IncomingHistory.Add(commit);
+        Graph.Clear();
+        foreach (var row in graph) Graph.Add(row);
 
         foreach (var name in new[]
         {
             nameof(IsRepository), nameof(IsNotRepository), nameof(BranchLabel), nameof(RemoteLabel),
             nameof(SyncLabel), nameof(LastCommitSha), nameof(LastCommitMessage), nameof(UndoCommitHint),
-            nameof(SelectionLabel), nameof(IncomingLabel), nameof(RemoteResetHint),
+            nameof(IncomingLabel), nameof(RemoteResetHint), nameof(RepositoryName), nameof(BranchName),
+            nameof(HasStaged), nameof(HasChanges), nameof(HasNoFiles), nameof(StagedHeader),
+            nameof(ChangesHeader), nameof(CommitsEverything), nameof(PullCount), nameof(PushCount), nameof(IsDiverged),
         })
         {
             OnPropertyChanged(name);
         }
-    }
-
-    /// <summary>Da chiamare quando l'utente cambia la selezione dei file.</summary>
-    public void NotifySelectionChanged()
-    {
-        OnPropertyChanged(nameof(CanCommit));
-        OnPropertyChanged(nameof(SelectionLabel));
-    }
-
-    private void ChangeSelectionChanged(object? sender, PropertyChangedEventArgs e) => NotifySelectionChanged();
-
-    public void SelectAllChanges(bool selected)
-    {
-        if (_isBusy) return;
-        foreach (var row in Changes.Where(c => c.CanSelect)) row.IsSelected = selected;
-        NotifySelectionChanged();
     }
 
     private void SetBusy(bool value)
@@ -421,8 +527,9 @@ public sealed class GitPanelModel : INotifyPropertyChanged
         _isBusy = value;
         foreach (var name in new[]
         {
-            nameof(IsBusy), nameof(CanRefresh), nameof(CanCommit), nameof(CanFetch), nameof(CanPull), nameof(CanPush), nameof(CanSync),
-            nameof(CanMerge), nameof(CanUndoLastCommit), nameof(CanSelectChanges), nameof(UndoCommitHint),
+            nameof(IsBusy), nameof(CanRefresh), nameof(CanCommit), nameof(CanAmend), nameof(CanUseCommitButton),
+            nameof(CanEditFiles), nameof(CanFetch), nameof(CanPull), nameof(CanPush), nameof(CanSync),
+            nameof(CanMerge), nameof(CanUndoLastCommit), nameof(UndoCommitHint),
             nameof(CanPrepareRemoteReset), nameof(CanApplyRemoteReset),
         })
         {

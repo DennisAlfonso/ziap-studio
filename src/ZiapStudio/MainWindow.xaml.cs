@@ -104,6 +104,10 @@ public sealed partial class MainWindow : Window
             fusionSkillWorkspaceService,
             bossBarPresets);
         _mainPage = new MainPage(viewModel, layoutSettings, gitPanelFactory, updates);
+        Activated += (_, args) =>
+        {
+            if (args.WindowActivationState != WindowActivationState.Deactivated) _mainPage.WindowActivated();
+        };
         RootFrame.Content = _mainPage;
         AppWindow.Changed += AppWindow_Changed;
         AppWindow.Closing += AppWindow_Closing;

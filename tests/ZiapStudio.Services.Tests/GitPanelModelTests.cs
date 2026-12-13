@@ -22,13 +22,13 @@ public sealed class GitPanelModelTests
 
         Assert.True(model.IsRepository);
         Assert.Equal("Branch: feature", model.BranchLabel);
-        Assert.True(model.Changes.Single(c => c.Path == "data/Map001.json").IsSelected);
-        Assert.False(model.Changes.Single(c => c.Path == "data/Items.json").IsSelected);
+        Assert.True(model.Changes.Single(c => c.Path == "data/Map001.json").CanStage);
+        Assert.False(model.Changes.Single(c => c.Path == "data/Items.json").CanStage);
         Assert.False(model.CanPull); // conflitti aperti
     }
 
     [Fact]
-    public async Task Commit_RequiresMessageAndSelection_ThenCommitsSelectedPaths()
+    public async Task Commit_RequiresMessage_ThenCommitsEverythingWhenNothingIsStaged()
     {
         var model = Create(out _, out var sync, changes: [new GitFileChange("a.json", GitChangeKind.Modified, false)]);
         await model.RefreshAsync();
@@ -38,7 +38,7 @@ public sealed class GitPanelModelTests
         Assert.True(model.CanCommit);
         await model.CommitAsync();
 
-        Assert.Equal(new[] { "a.json" }, sync.CommittedPaths);
+        Assert.Null(sync.CommittedPaths);
         Assert.Equal("Fix a", sync.CommittedMessage);
         Assert.Equal(string.Empty, model.CommitMessage);
         Assert.False(model.HasError);
@@ -163,6 +163,10 @@ public sealed class GitPanelModelTests
             [new GitCommitSummary("abc1234def", "Initial", "Dev", DateTimeOffset.UtcNow)];
 
         public IReadOnlyList<GitCommitSummary> GetIncomingHistory(string projectRoot, int maxCount = 50) => [];
+
+        public IReadOnlyList<GitGraphCommit> GetGraph(string projectRoot, int maxCount = 200) => [];
+
+        public GitFileVersions GetFileVersions(string projectRoot, GitFileChange change) => new(null, null);
     }
 
     private sealed class FakeSync : IGitSyncService
@@ -183,7 +187,17 @@ public sealed class GitPanelModelTests
         public Task<string> CloneAsync(string repository, string parentDirectory, IProgress<GitTransferProgress>? progress = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(Path.Combine(parentDirectory, "clone"));
 
-        public Task FetchAsync(string projectRoot, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<IReadOnlyList<string>> FetchAsync(string projectRoot, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<string>>([]);
+
+        public void Stage(string projectRoot, IReadOnlyList<string> paths) { }
+        public void Unstage(string projectRoot, IReadOnlyList<string> paths) { }
+        public void Discard(string projectRoot, IReadOnlyList<string> paths, Action<string> removeUntracked) { }
+        public void Ignore(string projectRoot, string path) { }
+        public string CommitStaged(string projectRoot, string message, GitIdentity identity) => "1234567890abcdef";
+
+        public Task<string> AmendAsync(string projectRoot, string expectedHeadSha, string? message, GitIdentity identity,
+            bool includeAll, CancellationToken cancellationToken = default) => Task.FromResult("1234567890abcdef");
 
         public Task<GitPullOutcome> PullAsync(string projectRoot, GitIdentity identity, CancellationToken cancellationToken = default)
         {

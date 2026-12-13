@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using ZiapStudio.Core.Documents;
 using ZiapStudio.Core.Assets;
 using ZiapStudio.Core.Editing;
+using ZiapStudio.Services.Git;
 
 namespace ZiapStudio.ViewModels;
 
@@ -68,6 +69,20 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    public GitPanelModel? Git { get; private init; }
+    public bool IsGit => Git is not null;
+
+    public static DocumentTabViewModel CreateGit(string projectId, GitPanelModel git) => new(
+        new DocumentDescriptor
+        {
+            Id = new DocumentId($"{projectId}:git"),
+            DisplayName = "Git",
+            Kind = DocumentKind.Tool,
+            ResourceId = new Uri("ziap://project/git"),
+        },
+        database: null)
+    { Git = git };
 
     public DocumentDescriptor Descriptor { get; }
 

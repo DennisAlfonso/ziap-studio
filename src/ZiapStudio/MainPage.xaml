@@ -141,6 +141,9 @@
                 </Grid>
 
                 <StackPanel Grid.Row="3" Margin="0,12,0,0" Spacing="8">
+                    <Button x:Name="ExpandedGitButton" HorizontalAlignment="Stretch" Click="OpenGitDocument_Click" AutomationProperties.Name="Git" Visibility="Collapsed" ToolTipService.ToolTip="Git: salva nella cronologia le modifiche al gioco, condividile e scarica quelle degli altri.">
+                        <StackPanel Orientation="Horizontal" Spacing="10"><ImageIcon controls:Ionicons.Name="git-branch-outline" Width="20" Height="20"/><TextBlock Text="Git"/></StackPanel>
+                    </Button>
                     <Button HorizontalAlignment="Stretch" Click="Settings_Click" AutomationProperties.Name="Impostazioni">
                         <StackPanel Orientation="Horizontal" Spacing="10"><ImageIcon controls:Ionicons.Name="settings-outline" Width="20" Height="20"/><TextBlock Text="Impostazioni"/><ImageIcon controls:Ionicons.Name="arrow-up-circle-outline" Width="12" Height="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Visibility="{x:Bind Updates.HasNewVersion, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/></StackPanel>
                     </Button>
@@ -200,11 +203,6 @@
                                             Text="{x:Bind ViewModel.AccountDetail, Mode=OneWay}"
                                             TextWrapping="Wrap" />
                                         <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
-                                        <Button
-                                            HorizontalAlignment="Stretch"
-                                            Click="GitPanel_Click"
-                                            Content="Git del progetto"
-                                            IsEnabled="{x:Bind ViewModel.HasProject, Mode=OneWay}" />
                                         <Button
                                             HorizontalAlignment="Stretch"
                                             Click="SignOut_Click"
@@ -311,12 +309,11 @@
                             controls:Ionicons.Name="language-outline" Width="20" Height="20" />
                     </Grid>
                 </Button>
+                <StackPanel Grid.Row="4" VerticalAlignment="Top">
                 <Button
-                    Grid.Row="4"
                     Width="44"
                     Height="44"
                     Padding="0"
-                    VerticalAlignment="Top"
                     AutomationProperties.Name="Pre-Flight"
                     Click="OpenPreflightDocument_Click"
                     ToolTipService.ToolTip="Pre-Flight">
@@ -335,6 +332,13 @@
                             controls:Ionicons.Name="shield-checkmark-outline" Width="20" Height="20" />
                     </Grid>
                 </Button>
+                <Button x:Name="CompactGitButton" Width="44" Height="44" Padding="0" Visibility="Collapsed" AutomationProperties.Name="Git" Click="OpenGitDocument_Click" ToolTipService.ToolTip="Git: salva nella cronologia le modifiche al gioco, condividile e scarica quelle degli altri.">
+                    <Grid Width="44" Height="44">
+                        <Border Width="3" Height="24" HorizontalAlignment="Left" Background="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="2" Visibility="{x:Bind ViewModel.IsGitDocumentSelected, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <ImageIcon HorizontalAlignment="Center" VerticalAlignment="Center" controls:Ionicons.Name="git-branch-outline" Width="20" Height="20" />
+                    </Grid>
+                </Button>
+                </StackPanel>
                 <Button
                     Grid.Row="5"
                     Width="44" Height="44" Click="Settings_Click" AutomationProperties.Name="Impostazioni" ToolTipService.ToolTip="Impostazioni → Aggiornamenti">
@@ -379,11 +383,6 @@
                                         Text="{x:Bind ViewModel.AccountDetail, Mode=OneWay}"
                                         TextWrapping="Wrap" />
                                     <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
-                                    <Button
-                                        HorizontalAlignment="Stretch"
-                                        Click="GitPanel_Click"
-                                        Content="Git del progetto"
-                                        IsEnabled="{x:Bind ViewModel.HasProject, Mode=OneWay}" />
                                     <Button
                                         HorizontalAlignment="Stretch"
                                         Click="SignOut_Click"
@@ -528,6 +527,7 @@
                         </Button>
 
                         <TreeView
+                            x:Name="ProjectExplorerTree"
                             Grid.Row="2"
                             ItemInvoked="ProjectExplorer_ItemInvoked"
                             ItemsSource="{x:Bind ViewModel.ProjectExplorerNodes, Mode=OneWay}"
@@ -574,7 +574,7 @@
                 <Grid Grid.Column="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="48" />
-                        <RowDefinition Height="44" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
@@ -595,9 +595,8 @@
 
                     <CommandBar
                         Grid.Row="1"
-                        Padding="8,0"
-                        Background="{ThemeResource LayerFillColorAltBrush}"
-                        DefaultLabelPosition="Collapsed"
+                        Padding="8,0" Height="44"
+                        Background="{ThemeResource LayerFillColorAltBrush}" Visibility="{x:Bind ViewModel.IsDocumentToolbarVisible, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" DefaultLabelPosition="Collapsed"
                         IsDynamicOverflowEnabled="True">
                         <AppBarButton
                             x:Name="OverviewRefreshCommand"
@@ -1825,6 +1824,8 @@
                         Grid.Row="2"
                         DataContext="{x:Bind ViewModel.ActiveCollisionDocument, Mode=OneWay}"
                         x:Load="{x:Bind ViewModel.IsCollisionDocumentSelected, Mode=OneWay}" />
+                    <views:GitDocumentView x:Name="GitDocument" Grid.Row="2" DataContext="{x:Bind ViewModel.ActiveGitDocument, Mode=OneWay}"
+                        Loaded="GitDocument_Loaded" x:Load="{x:Bind ViewModel.IsGitDocumentSelected, Mode=OneWay}" />
                     <views:MapDrawingDocumentView x:Name="MapDrawingDocument" Grid.Row="2" DataContext="{x:Bind ViewModel.ActiveMapDrawingDocument, Mode=OneWay}"
                         x:Load="{x:Bind ViewModel.IsMapDrawingDocumentSelected, Mode=OneWay}" />
                     <views:TilesetDocumentView x:Name="TilesetDocument" Grid.Row="2" DataContext="{x:Bind ViewModel.ActiveTilesetDocument, Mode=OneWay}"

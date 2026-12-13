@@ -245,15 +245,44 @@ public sealed partial class LibGit2GitSyncService : IGitSyncService
         }
     }
 
-    public async Task FetchAsync(string projectRoot, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<string>> FetchAsync(string projectRoot, CancellationToken cancellationToken = default)
     {
         var slug = ResolveSlug(projectRoot, requireTrackedBranch: false);
         var grant = await _broker.RequestAccessAsync(slug, GitAccessLevel.Read, cancellationToken);
+        List<(string Name, string? Slug)> others;
+        using (var repository = Open(projectRoot))
+        {
+            others = repository.Network.Remotes.Where(r => r.Name != RemoteName)
+                .Select(r => (r.Name, _remotes.SlugFromUrl(r.Url))).ToList();
+        }
+
         await Task.Run(() =>
         {
             using var repository = Open(projectRoot);
             FetchInternal(repository, GetGitHubRemote(repository, out _), grant);
         }, cancellationToken);
+
+        // Gli altri remoti sono facoltativi: il token va solo a GitHub e un errore non annulla il controllo di origin.
+        var skipped = new List<string>();
+        foreach (var (name, otherSlug) in others)
+        {
+            if (otherSlug is null) { skipped.Add(name); continue; }
+            try
+            {
+                var otherGrant = await _broker.RequestAccessAsync(otherSlug, GitAccessLevel.Read, cancellationToken);
+                await Task.Run(() =>
+                {
+                    using var repository = Open(projectRoot);
+                    FetchInternal(repository, repository.Network.Remotes[name], otherGrant);
+                }, cancellationToken);
+            }
+            catch (Exception exception) when (exception is GitOperationException or GitAccessDeniedException or HttpRequestException)
+            {
+                skipped.Add(name);
+            }
+        }
+
+        return skipped;
     }
 
     public async Task<GitPullOutcome> PullAsync(

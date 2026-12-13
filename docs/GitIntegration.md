@@ -46,9 +46,15 @@ Cloud Function `ziapStudioGitAccess` (europe-west1), **scritta ma NON deployata*
   Il push è rifiutato se il remote ha commit che non hai; il commit usa l'identità myZenkai.
 - Non testato automaticamente: fetch/pull/push reali (richiedono GitHub e il broker).
 - Fatto (app): broker e servizi registrati in `App.xaml.cs` (URL sovrascrivibile con
-  `ZIAP_GIT_ACCESS_URL`); `GitPanelDialog` apribile da «Git del progetto» nel menu account
-  (solo con login e progetto aperto); logica in `GitPanelModel` (testata). Il pull è
-  bloccato se RPG Maker è aperto; al logout i token Git in memoria vengono azzerati.
+  `ZIAP_GIT_ACCESS_URL`); scheda «Git» (`GitDocumentView`) aperta dalla sidebar, visibile solo
+  quando `origin` del progetto è il repository predefinito; logica in `GitPanelModel` (testata).
+  Pull e «Annulla modifiche» sono bloccati se RPG Maker è aperto; al logout i token Git in memoria
+  vengono azzerati.
+- Scheda Git: messaggio e `Commit` (menu: Amend, Commit & Push, Commit & Sync), file preparati e
+  modificati con stage/unstage, apri, annulla e menu del tasto destro (differenze, versione HEAD,
+  `.gitignore`, Esplora file, albero del progetto), poi grafo di branch corrente e remoto. Senza
+  file preparati il commit include tutto, dopo conferma. I file nuovi scartati vanno nel Cestino.
+  Amend e annullamento valgono solo per commit non ancora inviati.
 - Primo download: nello stato vuoto (nessun progetto aperto) il pulsante «Scarica da Git»
   (attivo solo con login) clona il repository predefinito (`ZIAP_GIT_DEFAULT_REPOSITORY`,
   default `DennisAlfonso/fusion-hexella-dive`) in una nuova sottocartella scelta dall'utente
@@ -57,10 +63,10 @@ Cloud Function `ziapStudioGitAccess` (europe-west1), **scritta ma NON deployata*
   grande è 37 MB (limite GitHub 100 MB), pack ~1,2 GiB. libgit2 non scarica i file LFS:
   attivarlo romperebbe il primo download dell'app (resterebbero solo i puntatori).
 - Flusso a due persone: lavoro direttamente su `main`, senza branch.
-  Da 0.3.1 build 4 i pulsanti principali sono `Controlla (fetch)`, `Scarica (pull)`,
-  `Unisci (merge)` e `Invia (push)`. Il pannello mostra anche i commit remoti in arrivo
-  dell'ultimo fetch, prima di unirli. `Sincronizza` rimane sotto `Operazione combinata`
-  ed esegue esplicitamente pull con eventuale merge e push. Se due persone
+  Fetch, pull e push sono nella barra del grafo, che mostra anche i commit remoti in arrivo
+  dell'ultimo fetch. `Unisci (merge)` compare come avviso quando le cronologie divergono;
+  `Unisci`, `Sincronizza` (pull con eventuale merge e push), «Annulla ultimo commit» e «Usa la
+  versione del server» stanno nel menu `…`. Se due persone
   hanno toccato file diversi (o righe diverse dello stesso file) l'unione è automatica; se
   hanno toccato le stesse righe non cambia nulla e l'app nomina i file. L'unione richiede
   nessuna modifica non committata (altrimenti: «crea prima un commit»). Operazioni di rete

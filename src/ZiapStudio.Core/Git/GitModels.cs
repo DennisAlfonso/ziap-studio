@@ -10,7 +10,22 @@ public enum GitChangeKind
     Conflicted,
 }
 
-public sealed record GitFileChange(string Path, GitChangeKind Kind, bool IsStaged);
+public sealed record GitFileChange(string Path, GitChangeKind Kind, bool IsStaged, string? OldPath = null);
+
+/// <summary>Commit del grafo: branch corrente e branch remoto tracciato.</summary>
+public sealed record GitGraphCommit(
+    string Sha,
+    string MessageShort,
+    string AuthorName,
+    DateTimeOffset AuthoredAt,
+    IReadOnlyList<string> Parents,
+    IReadOnlyList<string> Refs,
+    bool IsHead,
+    bool IsIncoming,
+    bool IsOutgoing);
+
+/// <summary>Contenuto di un file prima e dopo la modifica; null se il file non esiste da quel lato.</summary>
+public sealed record GitFileVersions(byte[]? Before, byte[]? After);
 
 public sealed record GitRepositoryStatus(
     bool IsRepository,
@@ -79,6 +94,11 @@ public interface IGitRepositoryService
 
     /// <summary>Commit del branch remoto tracciato che mancano in HEAD; legge solo i dati dell'ultimo fetch.</summary>
     IReadOnlyList<GitCommitSummary> GetIncomingHistory(string projectRoot, int maxCount = 50);
+
+    IReadOnlyList<GitGraphCommit> GetGraph(string projectRoot, int maxCount = 200);
+
+    /// <summary>staged: ultimo commit → versione preparata; altrimenti versione preparata → file sul disco.</summary>
+    GitFileVersions GetFileVersions(string projectRoot, GitFileChange change);
 }
 
 public interface IGitAccessBroker

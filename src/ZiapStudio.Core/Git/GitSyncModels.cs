@@ -58,7 +58,33 @@ public interface IGitSyncService
     /// <summary>Crea un commit con le modifiche indicate (o tutte se paths è null). Restituisce lo sha.</summary>
     string Commit(string projectRoot, string message, GitIdentity identity, IReadOnlyList<string>? paths = null);
 
-    Task FetchAsync(string projectRoot, CancellationToken cancellationToken = default);
+    /// <summary>Fetch di tutti i remoti; restituisce i nomi di quelli che non è stato possibile controllare.</summary>
+    Task<IReadOnlyList<string>> FetchAsync(string projectRoot, CancellationToken cancellationToken = default);
+
+    /// <summary>Prepara per il commit i file indicati.</summary>
+    void Stage(string projectRoot, IReadOnlyList<string> paths);
+
+    /// <summary>Toglie i file dal prossimo commit senza toccare il disco.</summary>
+    void Unstage(string projectRoot, IReadOnlyList<string> paths);
+
+    /// <summary>
+    /// Scarta le modifiche non preparate. I file non tracciati vengono passati a removeUntracked,
+    /// che decide come eliminarli (in Studio: Cestino di Windows).
+    /// </summary>
+    void Discard(string projectRoot, IReadOnlyList<string> paths, Action<string> removeUntracked);
+
+    /// <summary>Aggiunge un file non tracciato a .gitignore.</summary>
+    void Ignore(string projectRoot, string path);
+
+    /// <summary>Crea un commit con i soli file preparati. Restituisce lo sha.</summary>
+    string CommitStaged(string projectRoot, string message, GitIdentity identity);
+
+    /// <summary>
+    /// Sostituisce l'ultimo commit, solo se non è ancora pubblicato. message vuoto conserva il messaggio;
+    /// includeAll prepara prima tutte le modifiche. Restituisce lo sha.
+    /// </summary>
+    Task<string> AmendAsync(string projectRoot, string expectedHeadSha, string? message, GitIdentity identity,
+        bool includeAll, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Fetch + integrazione: fast-forward, oppure unione automatica se i branch divergono e non ci sono

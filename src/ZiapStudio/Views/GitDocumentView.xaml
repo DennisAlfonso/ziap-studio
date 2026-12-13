@@ -1,0 +1,343 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="ZiapStudio.Views.GitDocumentView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:git="using:ZiapStudio.Services.Git"
+    xmlns:controls="using:ZiapStudio.Controls">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="GitYellowBrush" Color="#E2B340" />
+                    <SolidColorBrush x:Key="GitBlueBrush" Color="#58A6FF" />
+                    <SolidColorBrush x:Key="GitRedBrush" Color="#F85149" />
+                    <SolidColorBrush x:Key="GitGreenBrush" Color="#4CC26B" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="GitYellowBrush" Color="#8A5A00" />
+                    <SolidColorBrush x:Key="GitBlueBrush" Color="#0969DA" />
+                    <SolidColorBrush x:Key="GitRedBrush" Color="#CF222E" />
+                    <SolidColorBrush x:Key="GitGreenBrush" Color="#1A7F37" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <Style x:Key="GitIconButton" TargetType="Button">
+                <Setter Property="Width" Value="28" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="MinWidth" Value="28" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+            </Style>
+            <Style x:Key="GitToolButton" TargetType="Button" BasedOn="{StaticResource GitIconButton}">
+                <Setter Property="Width" Value="NaN" />
+                <Setter Property="Padding" Value="6,0" />
+            </Style>
+            <Style x:Key="GitSectionText" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="GitRowContainer" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                <Setter Property="MinHeight" Value="30" />
+                <Setter Property="Padding" Value="8,0" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            </Style>
+            <Style x:Key="GitGraphContainer" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                <Setter Property="MinHeight" Value="26" />
+                <Setter Property="Padding" Value="8,0" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            </Style>
+
+            <DataTemplate x:Key="GitChangeTemplate" x:DataType="git:GitChangeRow">
+                <Grid Background="Transparent" ColumnSpacing="6" Tag="{x:Bind}" ContextRequested="Row_ContextRequested"
+                      ToolTipService.ToolTip="{x:Bind Help}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="18" />
+                    </Grid.ColumnDefinitions>
+                    <Grid ColumnSpacing="8" VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock MaxWidth="420" Text="{x:Bind FileName}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1" FontSize="12" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Text="{x:Bind Folder}" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Border Background="Transparent" ToolTipService.ToolTip="Apri il file">
+                            <Button Style="{StaticResource GitIconButton}" Tag="{x:Bind}" Click="OpenFile_Click"
+                                    AutomationProperties.Name="Apri file">
+                                <ImageIcon controls:Ionicons.Name="open-outline" Width="16" Height="16" />
+                            </Button>
+                        </Border>
+                        <Border Background="Transparent" Visibility="{x:Bind CanDiscard}"
+                                ToolTipService.ToolTip="Annulla modifiche: il file torna com'era. Un file nuovo finisce nel Cestino. Prima ti chiede conferma.">
+                            <Button Style="{StaticResource GitIconButton}" Tag="{x:Bind}" Click="Discard_Click"
+                                    AutomationProperties.Name="Annulla modifiche">
+                                <ImageIcon controls:Ionicons.Name="arrow-undo-outline" Width="16" Height="16" />
+                            </Button>
+                        </Border>
+                        <Border Background="Transparent" Visibility="{x:Bind CanStage}"
+                                ToolTipService.ToolTip="Prepara (stage): metti questo file nel prossimo commit, cioè nel prossimo salvataggio della cronologia.">
+                            <Button Style="{StaticResource GitIconButton}" Tag="{x:Bind}" Click="Stage_Click"
+                                    AutomationProperties.Name="Prepara per il commit">
+                                <ImageIcon controls:Ionicons.Name="add-outline" Width="18" Height="18" />
+                            </Button>
+                        </Border>
+                        <Border Background="Transparent" Visibility="{x:Bind IsStaged}"
+                                ToolTipService.ToolTip="Togli dal prossimo commit (unstage). Il file sul computer non cambia.">
+                            <Button Style="{StaticResource GitIconButton}" Tag="{x:Bind}" Click="Unstage_Click"
+                                    AutomationProperties.Name="Togli dal commit">
+                                <ImageIcon controls:Ionicons.Name="remove-outline" Width="18" Height="18" />
+                            </Button>
+                        </Border>
+                    </StackPanel>
+                    <Grid Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="{x:Bind KindLabel}">
+                        <TextBlock FontWeight="Bold" Foreground="{ThemeResource GitYellowBrush}" Text="{x:Bind Letter}" Visibility="{x:Bind IsYellow}" />
+                        <TextBlock FontWeight="Bold" Foreground="{ThemeResource GitBlueBrush}" Text="{x:Bind Letter}" Visibility="{x:Bind IsBlue}" />
+                        <TextBlock FontWeight="Bold" Foreground="{ThemeResource GitRedBrush}" Text="{x:Bind Letter}" Visibility="{x:Bind IsRed}" />
+                        <TextBlock FontWeight="Bold" Foreground="{ThemeResource GitGreenBrush}" Text="{x:Bind Letter}" Visibility="{x:Bind IsGreen}" />
+                    </Grid>
+                </Grid>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid Padding="16,12,16,12" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="120" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="120" />
+        </Grid.RowDefinitions>
+
+        <!-- Messaggio e commit -->
+        <StackPanel Spacing="6">
+            <InfoBar IsClosable="False" Severity="Error" IsOpen="{x:Bind Model.HasError, Mode=OneWay}"
+                     Message="{x:Bind Model.ErrorMessage, Mode=OneWay}" />
+            <InfoBar IsClosable="False" Severity="Warning" IsOpen="{x:Bind Model.IsDiverged, Mode=OneWay}"
+                     Message="Hai commit da inviare e ci sono novità da scaricare: prima uniscile.">
+                <InfoBar.ActionButton>
+                    <Button Click="Merge_Click" Content="Unisci" IsEnabled="{x:Bind Model.CanMerge, Mode=OneWay}"
+                            ToolTipService.ToolTip="Mette insieme il tuo lavoro e quello degli altri già scaricato. Se toccano le stesse righe si ferma senza cambiare nulla." />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <Border Background="Transparent"
+                    ToolTipService.ToolTip="Descrivi in breve cosa hai cambiato: resta scritto nella cronologia. Ctrl+Invio crea il commit.">
+                <TextBox x:Name="MessageBox" AcceptsReturn="True" MaxHeight="110" TextWrapping="Wrap"
+                         AutomationProperties.Name="Messaggio del commit" PlaceholderText="Cosa hai cambiato? (Ctrl+Invio per il commit)"
+                         IsEnabled="{x:Bind Model.CanRefresh, Mode=OneWay}"
+                         Text="{x:Bind Model.CommitMessage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                    <TextBox.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Enter" Modifiers="Control" Invoked="CommitAccelerator_Invoked" />
+                    </TextBox.KeyboardAccelerators>
+                </TextBox>
+            </Border>
+            <Border Background="Transparent"
+                    ToolTipService.ToolTip="Commit: salva nella cronologia, solo sul tuo computer, i file preparati (o tutti, se non ne hai preparato nessuno). La freccia apre le altre opzioni. Serve un messaggio.">
+                <SplitButton x:Name="CommitButton" HorizontalAlignment="Stretch" Click="Commit_Click"
+                             AutomationProperties.Name="Commit"
+                             IsEnabled="{x:Bind Model.CanUseCommitButton, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ImageIcon controls:Ionicons.Name="checkmark-outline" Width="16" Height="16" />
+                        <TextBlock Text="Commit" />
+                    </StackPanel>
+                    <SplitButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="CommitMenu_Opening">
+                            <MenuFlyoutItem x:Name="CommitItem" Text="Commit" Click="CommitItem_Click"
+                                            ToolTipService.ToolTip="Salva le modifiche nella cronologia del tuo computer. Gli altri non le vedono ancora." />
+                            <MenuFlyoutItem x:Name="AmendItem" Text="Commit (Amend)" Click="Amend_Click"
+                                            ToolTipService.ToolTip="Corregge l'ultimo commit invece di crearne uno nuovo. Solo se non l'hai ancora inviato." />
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem x:Name="CommitPushItem" Text="Commit &amp; Push" Click="CommitPush_Click"
+                                            ToolTipService.ToolTip="Salva il commit e lo invia subito al server, così gli altri possono scaricarlo." />
+                            <MenuFlyoutItem x:Name="CommitSyncItem" Text="Commit &amp; Sync" Click="CommitSync_Click"
+                                            ToolTipService.ToolTip="Salva il commit, scarica le novità degli altri, le unisce e invia tutto." />
+                        </MenuFlyout>
+                    </SplitButton.Flyout>
+                </SplitButton>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="8" MinHeight="18">
+                <ProgressRing Width="16" Height="16" MinWidth="16" MinHeight="16" IsActive="{x:Bind Model.IsBusy, Mode=OneWay}" />
+                <TextBlock FontSize="12" MaxWidth="700" TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Text="{x:Bind Model.StatusMessage, Mode=OneWay}" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- File modificati -->
+        <Grid Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Visibility="{x:Bind Model.HasStaged, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource GitSectionText}" Text="{x:Bind Model.StagedHeader, Mode=OneWay}" />
+                <Border Grid.Column="1" Background="Transparent" ToolTipService.ToolTip="Togli tutti i file dal prossimo commit. I file sul computer non cambiano.">
+                    <Button Style="{StaticResource GitIconButton}" Click="UnstageAll_Click" AutomationProperties.Name="Togli tutto dal commit"
+                            IsEnabled="{x:Bind Model.CanEditFiles, Mode=OneWay}">
+                        <ImageIcon controls:Ionicons.Name="remove-outline" Width="18" Height="18" />
+                    </Button>
+                </Border>
+            </Grid>
+            <ListView x:Name="StagedList" Grid.Row="1" MaxHeight="180" SelectionMode="None" IsItemClickEnabled="True"
+                      ItemClick="Change_ItemClick" Visibility="{x:Bind Model.HasStaged, Mode=OneWay}"
+                      ItemsSource="{x:Bind Model.StagedChanges, Mode=OneWay}"
+                      IsEnabled="{x:Bind Model.CanEditFiles, Mode=OneWay}"
+                      ItemTemplate="{StaticResource GitChangeTemplate}"
+                      ItemContainerStyle="{StaticResource GitRowContainer}" />
+            <Grid Grid.Row="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource GitSectionText}" Text="{x:Bind Model.ChangesHeader, Mode=OneWay}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Visibility="{x:Bind Model.HasChanges, Mode=OneWay}">
+                    <Border Background="Transparent" ToolTipService.ToolTip="Annulla tutte le modifiche non preparate. Prima ti chiede conferma.">
+                        <Button Style="{StaticResource GitIconButton}" Click="DiscardAll_Click" AutomationProperties.Name="Annulla tutte le modifiche"
+                                IsEnabled="{x:Bind Model.CanEditFiles, Mode=OneWay}">
+                            <ImageIcon controls:Ionicons.Name="arrow-undo-outline" Width="16" Height="16" />
+                        </Button>
+                    </Border>
+                    <Border Background="Transparent" ToolTipService.ToolTip="Prepara tutti i file per il prossimo commit (stage).">
+                        <Button Style="{StaticResource GitIconButton}" Click="StageAll_Click" AutomationProperties.Name="Prepara tutti i file"
+                                IsEnabled="{x:Bind Model.CanEditFiles, Mode=OneWay}">
+                            <ImageIcon controls:Ionicons.Name="add-outline" Width="18" Height="18" />
+                        </Button>
+                    </Border>
+                </StackPanel>
+            </Grid>
+            <Grid Grid.Row="3">
+                <ListView x:Name="ChangesList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Change_ItemClick"
+                          ItemsSource="{x:Bind Model.Changes, Mode=OneWay}"
+                          IsEnabled="{x:Bind Model.CanEditFiles, Mode=OneWay}"
+                          ItemTemplate="{StaticResource GitChangeTemplate}"
+                          ItemContainerStyle="{StaticResource GitRowContainer}" />
+                <TextBlock x:Name="CleanText" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Visibility="{x:Bind Model.HasNoFiles, Mode=OneWay}"
+                           Text="Nessuna modifica: il progetto è uguale all'ultimo commit." />
+            </Grid>
+        </Grid>
+
+        <!-- Barra del grafo -->
+        <Grid Grid.Row="2" ColumnSpacing="8" Padding="0,6,0,0"
+              BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Style="{StaticResource GitSectionText}" Text="Cronologia" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                <Border Background="Transparent" ToolTipService.ToolTip="{x:Bind Model.RemoteLabel, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <ImageIcon controls:Ionicons.Name="folder-outline" Width="14" Height="14" />
+                        <TextBlock FontSize="12" MaxWidth="220" TextTrimming="CharacterEllipsis" Text="{x:Bind Model.RepositoryName, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+                <Border Background="Transparent" ToolTipService.ToolTip="Branch: la linea di lavoro su cui ti trovi. In questo progetto si lavora su main.">
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <ImageIcon controls:Ionicons.Name="git-branch-outline" Width="14" Height="14" />
+                        <TextBlock FontSize="12" Text="{x:Bind Model.BranchName, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <Border Background="Transparent" ToolTipService.ToolTip="Vai al commit attuale: mostra nel grafo il punto in cui si trovano i tuoi file.">
+                    <Button Style="{StaticResource GitToolButton}" Click="Locate_Click" AutomationProperties.Name="Vai al commit attuale">
+                        <ImageIcon controls:Ionicons.Name="locate-outline" Width="16" Height="16" />
+                    </Button>
+                </Border>
+                <Border Background="Transparent" ToolTipService.ToolTip="Fetch da tutti i remoti: controlla se sul server ci sono novità. Non modifica i tuoi file.">
+                    <Button Style="{StaticResource GitToolButton}" Click="Fetch_Click" AutomationProperties.Name="Fetch da tutti i remoti"
+                            IsEnabled="{x:Bind Model.CanFetch, Mode=OneWay}">
+                        <ImageIcon controls:Ionicons.Name="cloud-download-outline" Width="16" Height="16" />
+                    </Button>
+                </Border>
+                <Border Background="Transparent" ToolTipService.ToolTip="Pull: scarica le novità degli altri e aggiorna i tuoi file. Il numero indica quanti commit ti mancano.">
+                    <Button Style="{StaticResource GitToolButton}" Click="Pull_Click" AutomationProperties.Name="Pull"
+                            IsEnabled="{x:Bind Model.CanPull, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <ImageIcon controls:Ionicons.Name="arrow-down-outline" Width="16" Height="16" />
+                            <TextBlock FontSize="11" Text="{x:Bind Model.PullCount, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+                </Border>
+                <Border Background="Transparent" ToolTipService.ToolTip="Push: invia i tuoi commit al server, così gli altri possono scaricarli. Il numero indica quanti aspettano.">
+                    <Button Style="{StaticResource GitToolButton}" Click="Push_Click" AutomationProperties.Name="Push"
+                            IsEnabled="{x:Bind Model.CanPush, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <ImageIcon controls:Ionicons.Name="arrow-up-outline" Width="16" Height="16" />
+                            <TextBlock FontSize="11" Text="{x:Bind Model.PushCount, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+                </Border>
+                <Border Background="Transparent" ToolTipService.ToolTip="Aggiorna: rilegge file e cronologia dal computer, senza usare la rete.">
+                    <Button Style="{StaticResource GitToolButton}" Click="Refresh_Click" AutomationProperties.Name="Aggiorna"
+                            IsEnabled="{x:Bind Model.CanRefresh, Mode=OneWay}">
+                        <ImageIcon controls:Ionicons.Name="refresh-outline" Width="16" Height="16" />
+                    </Button>
+                </Border>
+                <Border Background="Transparent" ToolTipService.ToolTip="Altre azioni: unisci, sincronizza, annulla l'ultimo commit, usa la versione del server.">
+                    <Button Style="{StaticResource GitToolButton}" AutomationProperties.Name="Altre azioni Git">
+                        <ImageIcon controls:Ionicons.Name="ellipsis-horizontal-outline" Width="16" Height="16" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="TopEdgeAlignedRight" Opening="MoreMenu_Opening">
+                                <MenuFlyoutItem x:Name="MergeItem" Text="Unisci (merge)" Click="Merge_Click"
+                                                ToolTipService.ToolTip="Unisce al tuo lavoro i commit degli altri già scaricati. Con conflitti si ferma senza cambiare nulla." />
+                                <MenuFlyoutItem x:Name="SyncItem" Text="Sincronizza" Click="Sync_Click"
+                                                ToolTipService.ToolTip="Scarica, unisce se serve e invia: tutto in un passaggio." />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem x:Name="UndoItem" Text="Annulla ultimo commit…" Click="UndoCommit_Click"
+                                                ToolTipService.ToolTip="Toglie l'ultimo commit non ancora inviato. I file e le tue modifiche restano." />
+                                <MenuFlyoutItem x:Name="ResetItem" Text="Usa la versione del server…" Click="RemoteReset_Click"
+                                                ToolTipService.ToolTip="Scarta i tuoi commit non inviati e usa la versione del server. Prima crea una copia di sicurezza." />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <ListView x:Name="GraphList" Grid.Row="3" SelectionMode="Single" ItemsSource="{x:Bind Model.Graph, Mode=OneWay}"
+                  ItemContainerStyle="{StaticResource GitGraphContainer}">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="git:GitGraphRow">
+                    <Grid Background="Transparent" ColumnSpacing="8" ToolTipService.ToolTip="{x:Bind Help}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <controls:GitGraphCell Row="{x:Bind}" />
+                        <Grid Grid.Column="1" ColumnSpacing="8" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock MaxWidth="520" Text="{x:Bind Message}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="1" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       Text="{x:Bind Author}" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                        <Border Grid.Column="2" VerticalAlignment="Center" Padding="8,1" CornerRadius="9"
+                                Background="{ThemeResource AccentFillColorDefaultBrush}" Visibility="{x:Bind HasRefs}">
+                            <TextBlock FontSize="11" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" Text="{x:Bind RefsLabel}" />
+                        </Border>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </Grid>
+</UserControl>
