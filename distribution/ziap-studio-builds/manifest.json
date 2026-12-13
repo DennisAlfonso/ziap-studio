@@ -3,20 +3,20 @@
   "schemaVersion": 1,
   "appId": "ziap-studio",
   "channel": "stable",
-  "version": "0.4.1",
-  "build": 9,
-  "publishedAt": "2026-12-12T13:09:19Z",
-  "releaseNotes": "# ZIAP Studio 0.4.1 · build 9\n\nRevisione UX/UI con Ionicons, preparata localmente il 12 dicembre 2026.\n\n- Raccolta SVG organizzata in Assets/Icons/Ionicons, con licenza inclusa.\n- Icone coerenti per shell, Explorer, barra dei documenti e comandi Git.\n- Barre compatte, overflow nativo, tooltip e nomi accessibili.\n- Collisioni e Illuminazione condividono comandi, focus e pannelli richiudibili.\n- Palette diretta di disegno e gestione delle finestre strette.\n- SVG nativi che seguono il colore e il tema; icone web locali senza CDN.\n\nVerificati 55 test ViewModels, 68 Services pertinenti, flussi WinUI/WebView2,\ntemi chiaro/scuro e layout browser da 600/900 px. Conservati editing,\nsalvataggio, recupero e pubblicazione delle collisioni, e le funzioni delle luci.\n\nGuida e valutazione: [IconUx.md](../IconUx.md).\nIl pacchetto completo include le funzioni e il bridge Fusion 1.1.0 della 0.4.0.\nLa preparazione locale non pubblica la release nello Storage cloud.\n",
+  "version": "0.5.0",
+  "build": 10,
+  "publishedAt": "2026-12-13T00:20:02Z",
+  "releaseNotes": "# ZIAP Studio 0.5.0 · build 10\n\nDisegno mappe, tileset e una nuova scheda Git, preparata il 13 dicembre 2026.\n\n## Git ha la sua scheda\n\n- Voce «Git» nella sidebar, per il progetto Fusion: Hexella Dive. Sostituisce il pulsante nel menu account.\n- File modificati con le lettere M, U e D; per ognuno Apri, Annulla modifiche e Stage.\n- Con Stage scegli cosa entra nel commit. Se non prepari nulla, Commit include tutto dopo conferma.\n- Menu del tasto destro: differenze prima/dopo (testo, JSON e immagini), versione salvata, .gitignore, Esplora file.\n- Commit, Amend, Commit & Push e Commit & Sync; grafo della cronologia, fetch, pull e push.\n- Ogni comando ha un suggerimento in parole semplici.\n\n## Mappe e tileset\n\n- Nuovo workspace Disegno: più tileset per mappa, matita, gomma, forme, riempimento, autotile, annulla/ripeti e anteprima MZ.\n- Finestra di disegno sganciabile, con modifiche e cronologia condivise.\n- Nuovo editor Tileset: proprietà native MZ e collisioni Pixel-Free.\n- Flussi delle collisioni semplificati.\n- Corretto: bozze mappa salvate ora vengono pubblicate davvero, senza falsi «riuscito»; i flag tileset mancanti si comportano come in MZ.\n\n## Da sapere\n\n- Il bridge delle mappe è la versione 0.1.2 e quello delle collisioni la 1.2.0: aggiornali nel progetto dall'app se li usi.\n- Installazione manuale: estrarre il pacchetto Windows x64 completo in una cartella nuova.\n",
   "minimumWindowsBuild": 19041,
   "minimumUpdaterVersion": "1.0.0",
   "packages": [
     {
       "rid": "win-x64",
       "format": "zip",
-      "fileName": "ZIAP-Studio-0.4.1-win-x64.zip",
-      "size": 93810615,
-      "sha256": "aef917beec9a20d181ab2cb2e79cb7ae55ad2fc5b72afb98feb27d8aeef36c3f",
-      "archiveRoot": "ZIAP-Studio-0.4.1-win-x64"
+      "fileName": "ZIAP-Studio-0.5.0-win-x64.zip",
+      "size": 91417881,
+      "sha256": "454e77094f43399d1acef2628a9ba36d323f482b38b023931e848f3d4e54e84a",
+      "archiveRoot": "ZIAP-Studio-0.5.0-win-x64"
     }
   ]
 }

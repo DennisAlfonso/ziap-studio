@@ -1,11 +1,10 @@
 # Manifest delle build di ZIAP Studio
 
 Il manifest v1 descrive la release disponibile di ZIAP Studio e i pacchetti da
-scaricare dopo l'autorizzazione myZenkai. La nuova release preparata è la `0.4.1`,
-build `9`, per Windows x64: aggiunge Ionicons e barre compatte alla shell e agli
-editor mappe, con accessibilità e layout adattivi. Include il workspace Collisioni
-e il bridge Fusion 1.1.0. Dettagli e verifiche in
-[releases/0.4.1.md](releases/0.4.1.md). Le release precedenti restano archiviate.
+scaricare dopo l'autorizzazione myZenkai. La nuova release preparata è la `0.5.0`,
+build `10`, per Windows x64: aggiunge la scheda Git, il disegno delle mappe e
+l'editor Tileset. Include i bridge mappe 0.1.2 e collisioni 1.2.0. Novità in
+[releases/0.5.0.md](releases/0.5.0.md). Le release precedenti restano archiviate.
 I pacchetti delle build precedenti rimangono immutati. La preparazione locale non
 pubblica il manifest nello Storage di produzione.
 
