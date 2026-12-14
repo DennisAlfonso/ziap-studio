@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://studio.ziap data:; object-src 'none'; base-uri 'none'">
+<title>Aspetto personaggio · ZIAP Studio</title>
+<link rel="stylesheet" href="appearance.css">
+</head>
+<body>
+<header class="toolbar">
+  <div class="brand"><span class="brand-mark">Z</span><strong>Aspetto</strong></div>
+  <div class="mode-switch" role="tablist" aria-label="Cosa mostrare">
+    <button data-mode="layers" role="tab">Livelli</button>
+    <button data-mode="game" role="tab">Nel gioco oggi</button>
+    <button data-mode="coverage" role="tab">Armi</button>
+    <button data-mode="attacks" role="tab">Attacchi</button>
+  </div>
+  <div class="spacer"></div>
+  <span id="profile" class="muted"></span>
+  <button id="save" data-icon="save-outline">Salva</button>
+  <button id="export" class="primary" data-icon="rocket-outline">Esporta nel gioco</button>
+</header>
+
+<div class="contextbar" id="contextbar" role="toolbar" aria-label="Equipaggiamento di prova">
+  <span class="bar-title">Prova con</span>
+  <label>Arma I<select id="first"></select></label>
+  <label>Arma II<select id="second"></select></label>
+  <label>Scudo<select id="shield"></select></label>
+  <div class="segmented" role="group" aria-label="Arma selezionata">
+    <button data-slot="1">Impugna I</button>
+    <button data-slot="2">Impugna II</button>
+  </div>
+  <button id="holster" class="toggle" aria-pressed="false" data-icon="archive-outline">Arma riposta</button>
+</div>
+
+<div id="notice" role="status" hidden></div>
+
+<main>
+  <aside class="navigator">
+    <div class="section-title"><h2 id="list-title">Livelli</h2><span id="pending" class="badge warn" hidden></span></div>
+    <div id="layers" role="listbox" aria-label="Livelli"></div>
+    <section class="files" id="files-panel">
+      <div class="section-title">
+        <h2>File Aseprite</h2>
+        <span class="spacer"></span>
+        <button id="reload" data-icon="refresh-outline" title="Rileggi i file" aria-label="Rileggi i file"></button>
+        <button id="add-file" data-icon="add-outline" title="Aggiungi un file Aseprite" aria-label="Aggiungi un file Aseprite"></button>
+      </div>
+      <div id="files"></div>
+    </section>
+  </aside>
+
+  <section class="editor">
+    <div class="editor-heading">
+      <div><strong id="stage-title"></strong><span id="stage-subtitle" class="muted"></span></div>
+      <div class="spacer"></div>
+      <button id="walking" class="toggle" aria-pressed="true" hidden>In cammino</button>
+      <button id="solo" class="toggle" aria-pressed="false" title="Mostra solo il corpo e il livello selezionato">Solo il selezionato</button>
+      <button id="play" data-icon="pause-outline" title="Pausa" aria-label="Pausa"></button>
+      <button id="step" data-icon="play-skip-forward-outline" title="Fotogramma successivo" aria-label="Fotogramma successivo"></button>
+      <button id="zoom-out" data-icon="remove-outline" title="Riduci" aria-label="Riduci"></button>
+      <span id="zoom-label"></span>
+      <button id="zoom-in" data-icon="add-outline" title="Ingrandisci" aria-label="Ingrandisci"></button>
+    </div>
+    <div id="viewport">
+      <div id="canvas-wrap">
+        <div id="stage-box">
+          <canvas id="stage" aria-label="Personaggio nelle quattro direzioni"></canvas>
+          <div id="directions" aria-hidden="true"><span>Fronte</span><span>Sinistra</span><span>Destra</span><span>Schiena</span></div>
+        </div>
+      </div>
+    </div>
+    <div id="table" hidden></div>
+    <div id="notes" class="notes"></div>
+  </section>
+
+  <aside class="inspector" id="inspector"></aside>
+</main>
+
+<footer><span id="status"></span><span class="spacer"></span><span class="muted">Ctrl+S: salva · Rotella: zoom · ↑ ↓: cambia livello</span></footer>
+<script src="appearance.js"></script>
+</body>
+</html>

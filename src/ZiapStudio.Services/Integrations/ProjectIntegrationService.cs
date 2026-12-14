@@ -128,7 +128,17 @@ public sealed class ProjectIntegrationService
             { Name = d.DisplayName, Kind = ProjectExplorerNodeKind.Integration, Path = d.SourcePath ?? project.Path, Document = d }));
             result[dropDatabase] = database with { Children = children };
         }
-        var pluginDocuments = documents.Except(storyDocuments).Except(skillDocuments).Except(lightingDocuments).Except(prismaticDocuments).Except(dropDocuments).ToArray();
+        var appearanceDocuments = documents.Where(d => d.ResourceId.Scheme == "appearance").ToArray();
+        var appearanceDatabase = result.FindIndex(n => n.Name.Equals("Database", StringComparison.OrdinalIgnoreCase));
+        if (appearanceDatabase >= 0 && appearanceDocuments.Length > 0)
+        {
+            var database = result[appearanceDatabase]; var children = database.Children.ToList();
+            var index = children.FindIndex(n => n.Document?.ResourceId.AbsoluteUri == "rpgmaker://database/weapons");
+            children.InsertRange(index < 0 ? children.Count : index + 1, appearanceDocuments.Select(d => new ProjectExplorerNode
+            { Name = d.DisplayName, Kind = ProjectExplorerNodeKind.Integration, Path = d.SourcePath ?? project.Path, Document = d }));
+            result[appearanceDatabase] = database with { Children = children };
+        }
+        var pluginDocuments = documents.Except(storyDocuments).Except(skillDocuments).Except(lightingDocuments).Except(prismaticDocuments).Except(dropDocuments).Except(appearanceDocuments).ToArray();
         if (pluginDocuments.Length == 0)
         {
             return result;

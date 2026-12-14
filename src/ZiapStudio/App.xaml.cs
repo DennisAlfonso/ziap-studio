@@ -126,6 +126,7 @@ public partial class App : Application
             new MapDrawingIntegrationProvider(fileSystem),
             new MapLinksIntegrationProvider(fileSystem),
             new PrismaticConverterIntegrationProvider(fileSystem),
+            new CharacterAppearanceIntegrationProvider(fileSystem),
             new DropTablesIntegrationProvider(fileSystem),
         ]);
         var fusionAudioCatalogService = new FusionAudioCatalogService(
@@ -173,6 +174,7 @@ public partial class App : Application
             new MapDrawingDocumentProvider(new ZiapStudio.Services.Maps.MapDrawingWorkspaceService(fileSystem,atomicJsonWriter,projectWriteCoordinator)),
             new MapLinksDocumentProvider(new ZiapStudio.Services.Maps.MapLinksService(fileSystem, projectWriteCoordinator)),
             new PrismaticConverterDocumentProvider(prismaticService),
+            new CharacterAppearanceDocumentProvider(new ZiapStudio.Services.Fusion.Appearance.CharacterAppearanceService(fileSystem)),
             new DropTablesDocumentProvider(dropTablesService),
         ]);
         var assetPreviewService = new AssetPreviewService(

@@ -1809,6 +1809,11 @@
                         Grid.Row="2"
                         DataContext="{x:Bind ViewModel.ActiveDropTablesDocument, Mode=OneWay}"
                         x:Load="{x:Bind ViewModel.IsDropTablesDocumentSelected, Mode=OneWay}" />
+                    <views:CharacterAppearanceView
+                        x:Name="AppearanceDocument"
+                        Grid.Row="2"
+                        DataContext="{x:Bind ViewModel.ActiveAppearanceDocument, Mode=OneWay}"
+                        x:Load="{x:Bind ViewModel.IsAppearanceDocumentSelected, Mode=OneWay}" />
                     <views:PrismaticConverterView
                         x:Name="PrismaticDocument"
                         Grid.Row="2"

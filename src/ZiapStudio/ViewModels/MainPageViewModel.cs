@@ -296,6 +296,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(ActiveMapDrawingDocument));
                 OnPropertyChanged(nameof(ActiveCollisionDocument));
                 OnPropertyChanged(nameof(IsPrismaticDocumentSelected));
+                OnPropertyChanged(nameof(IsAppearanceDocumentSelected));
+                OnPropertyChanged(nameof(ActiveAppearanceDocument));
                 OnPropertyChanged(nameof(IsDropTablesDocumentSelected));
                 OnPropertyChanged(nameof(ActiveDropTablesDocument));
                 OnPropertyChanged(nameof(ActivePrismaticDocument));
@@ -350,6 +352,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
     public MapDrawingDocumentViewModel? ActiveMapDrawingDocument=>SelectedDocument?.MapDrawing;
     public CollisionDocumentViewModel? ActiveCollisionDocument => SelectedDocument?.Collisions;
     public bool IsPrismaticDocumentSelected => SelectedDocument?.IsPrismatic == true;
+    public bool IsAppearanceDocumentSelected => SelectedDocument?.IsAppearance == true;
+    public CharacterAppearanceViewModel? ActiveAppearanceDocument => SelectedDocument?.Appearance;
     public bool IsDropTablesDocumentSelected => SelectedDocument?.IsDropTables == true;
     public DropTablesViewModel? ActiveDropTablesDocument => SelectedDocument?.DropTables;
     public PrismaticConverterViewModel? ActivePrismaticDocument => SelectedDocument?.Prismatic;
@@ -370,7 +374,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         IsFusionAudioDocumentSelected ||
         IsFusionPuzzleDocumentSelected ||
         IsFusionBossDocumentSelected ||
-        IsFusionWorldDocumentSelected || IsMapLinksDocumentSelected || IsLightingDocumentSelected || IsCollisionDocumentSelected || IsMapDrawingDocumentSelected || IsTilesetDocumentSelected || IsPrismaticDocumentSelected || IsDropTablesDocumentSelected ||
+        IsFusionWorldDocumentSelected || IsMapLinksDocumentSelected || IsLightingDocumentSelected || IsCollisionDocumentSelected || IsMapDrawingDocumentSelected || IsTilesetDocumentSelected || IsPrismaticDocumentSelected || IsDropTablesDocumentSelected || IsAppearanceDocumentSelected ||
         IsFusionStoryDocumentSelected ||
         IsFusionSkillDocumentSelected ||
         IsFusionEnemyDocumentSelected;
@@ -396,11 +400,11 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         SelectedDocument?.FusionSkill;
 
     public bool CanSaveDocument => CanInteract && SelectedDocument?.IsDirty == true &&
-        !((SelectedDocument.EditSession is not null || SelectedDocument.Lighting is not null || SelectedDocument.FusionEnemy is not null || SelectedDocument.Prismatic is not null || SelectedDocument.DropTables is not null) &&
+        !((SelectedDocument.EditSession is not null || SelectedDocument.Lighting is not null || SelectedDocument.FusionEnemy is not null || SelectedDocument.Prismatic is not null || SelectedDocument.DropTables is not null || SelectedDocument.Appearance is not null) &&
           _projectWriteCoordinator?.SafetyState is ProjectSafetyState.ProtectedCoexistence or ProjectSafetyState.RevalidationRequired);
 
     public bool CanSaveAll => CanInteract && OpenDocuments.Any(document => document.IsDirty) &&
-        !OpenDocuments.Any(document => (document.EditSession?.IsDirty == true || document.Lighting?.IsDirty == true || document.FusionEnemy?.IsDirty == true || document.Prismatic?.IsDirty == true || document.DropTables?.IsDirty == true) &&
+        !OpenDocuments.Any(document => (document.EditSession?.IsDirty == true || document.Lighting?.IsDirty == true || document.FusionEnemy?.IsDirty == true || document.Prismatic?.IsDirty == true || document.DropTables?.IsDirty == true || document.Appearance?.IsDirty == true) &&
             _projectWriteCoordinator?.SafetyState is ProjectSafetyState.ProtectedCoexistence or ProjectSafetyState.RevalidationRequired);
 
     public string ProjectSafetyLabel => _projectWriteCoordinator?.SafetyState switch
@@ -1389,6 +1393,17 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 tab = DocumentTabViewModel.CreateDropTables(dropDocument, model);
                 _projectWriteCoordinator?.TrackSnapshot(dropDocument.Snapshot);
             }
+            else if (document is CharacterAppearanceDocument appearanceDocument)
+            {
+                var files = new FileSystemService();
+                var appearance = new CharacterAppearanceViewModel(appearanceDocument, CurrentProject!.Path,
+                    new ZiapStudio.Services.Fusion.Appearance.CharacterLayerStore(files,
+                        new AtomicJsonFileWriter(files, _projectWriteCoordinator), _projectWriteCoordinator));
+                appearance.Written = snapshot => _projectWriteCoordinator?.TrackSnapshot(snapshot);
+                await appearance.LoadAsync();
+                if (appearance.Snapshot is { } appearanceSnapshot) _projectWriteCoordinator?.TrackSnapshot(appearanceSnapshot);
+                tab = DocumentTabViewModel.CreateAppearance(appearanceDocument, appearance);
+            }
             else if (document is PrismaticConverterDocument prismaticDocument)
             {
                 var fileSystem = new ZiapStudio.Services.FileSystemService();
@@ -1592,6 +1607,11 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
             {
                 result = await prismatic.SaveAsync();
                 if (result.Status == DocumentSaveStatus.Saved) _projectWriteCoordinator?.TrackSnapshot(prismatic.Document.Snapshot);
+            }
+            else if (document.Appearance is { } appearance)
+            {
+                result = await appearance.SaveAsync();
+                if (result.Status == DocumentSaveStatus.Saved && appearance.Snapshot is { } saved) _projectWriteCoordinator?.TrackSnapshot(saved);
             }
             else if(document.Tilesets is{} tilesets){result=await tilesets.SaveAsync();}
             else if(document.MapDrawing is{} drawing){result=await drawing.SaveAsync();}

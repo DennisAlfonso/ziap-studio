@@ -27,6 +27,7 @@ public sealed class ProjectProviderService
             new FusionWorldIntegrationProvider(fileSystem),
             new FusionStoryIntegrationProvider(fileSystem),
             new FusionSkillIntegrationProvider(fileSystem),
+            new CharacterAppearanceIntegrationProvider(fileSystem),
             new LightingIntegrationProvider(pluginRegistry),
             new CollisionIntegrationProvider(fileSystem),
             new MapDrawingIntegrationProvider(fileSystem),
