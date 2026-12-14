@@ -1,15 +1,16 @@
 # Manifest delle build di ZIAP Studio
 
 Il manifest v1 descrive la release disponibile di ZIAP Studio e i pacchetti da
-scaricare dopo l'autorizzazione myZenkai. La release Stabile online è la `0.7.0`,
-build `12`, per Windows x64, pubblicata il 14 dicembre 2026: Aspetto personaggio e
-Attacchi per FHD, contesto mappa condiviso e nuovi strumenti per le mappe. Novità in
-[releases/0.7.0.md](releases/0.7.0.md). Pacchetto di 125019963 byte, SHA-256
-`2ac7ac6e77f3275fc3832a1519b810be43a7e13400290d5425e5898696b226ac`. Verificati i byte online di
-manifest, firma e ZIP, e la comparsa della versione nella pagina Aggiornamenti di uno
-Studio 0.6.0. La `0.6.0` (build `11`), che ha introdotto l'installazione firmata, e la
-`0.5.0` (build `10`) restano nel catalogo come release archiviate. I pacchetti delle build
-precedenti rimangono immutati. La sola preparazione locale non pubblica il manifest online.
+scaricare dopo l'autorizzazione myZenkai. La release Stabile online è la `0.7.1`,
+build `13`, per Windows x64, pubblicata il 14 dicembre 2026: correzioni al disegno
+delle mappe bloccato da modifiche esterne, al personaggio trasparente in «Prova da
+qui» e alla vista delle armi di Aspetto personaggio. Novità in
+[releases/0.7.1.md](releases/0.7.1.md). Pacchetto di 125029159 byte, SHA-256
+`6f4060a97d4bb3302f730d149538b235277a29f4294ead24d4a2781e3260a48b`. Verificati i byte online di
+manifest, firma e ZIP. La `0.7.0` (build `12`), la `0.6.0` (build `11`), che ha
+introdotto l'installazione firmata, e la `0.5.0` (build `10`) restano nel catalogo come
+release archiviate. I pacchetti delle build precedenti rimangono immutati. La sola
+preparazione locale non pubblica il manifest online.
 
 Rimane archiviata l'**Anteprima diagnostica 0.3.3, build 6**, descritta in
 [CrashReports.md](CrashReports.md). Il suo puntatore è `channels/preview.json`:

@@ -3,20 +3,20 @@
   "schemaVersion": 1,
   "appId": "ziap-studio",
   "channel": "stable",
-  "version": "0.7.0",
-  "build": 12,
-  "publishedAt": "2026-12-14T20:51:20Z",
-  "releaseNotes": "# ZIAP Studio 0.7.0 · build 12\n\n- Nuovo documento **Aspetto personaggio** (progetti FHD): legge i file Aseprite, lascia\n  decidere quando si vede ogni livello, mostra l'anteprima ed esporta nel gioco.\n- Vista **Attacchi**: mosse per tipo di arma con abilità e tempi, assegnazione delle\n  animazioni e anteprima con le gambe che camminano. Abilità e tempi sono in sola lettura.\n- Contesto mappa condiviso fra Disegno, Illuminazione, Collisioni e Story & Events.\n- Pannello **Misure e punti** con righello e segnalibri.\n- **Palette Regioni** condivisa e registro delle regioni del progetto.\n- In Disegno, **Confronta** mostra le versioni della mappa mantenendo vista e selezione.\n\nDalla 0.6.0 l'aggiornamento si installa da Impostazioni → Aggiornamenti, con **Installa e riavvia**.\n",
+  "version": "0.7.1",
+  "build": 13,
+  "publishedAt": "2026-12-14T22:33:38Z",
+  "releaseNotes": "# ZIAP Studio 0.7.1 · build 13\n\n- **Disegno:** quando una mappa o un tileset cambiano fuori da Studio, la barra dice cosa è\n  cambiato e permette di **riallineare** il disegno alle sorgenti attuali o di **scartarlo**,\n  con una copia di sicurezza. Prima la mappa restava bloccata anche dopo il riavvio.\n- **Applica nel gioco:** un tileset modificato e usato da più mappe non blocca più la pubblicazione.\n- **Prova da qui:** il personaggio parte visibile anche nei giochi che iniziano trasparenti.\n- **Aspetto personaggio → Armi:** ora mostra cosa manca da disegnare, con filtri, ricerca e prova\n  al clic. I livelli marcati come accessorio non contano e i bonus dei set non sono più scudi.\n",
   "minimumWindowsBuild": 19041,
   "minimumUpdaterVersion": "1.0.0",
   "packages": [
     {
       "rid": "win-x64",
       "format": "zip",
-      "fileName": "ZIAP-Studio-0.7.0-win-x64.zip",
-      "size": 125019963,
-      "sha256": "2ac7ac6e77f3275fc3832a1519b810be43a7e13400290d5425e5898696b226ac",
-      "archiveRoot": "ZIAP-Studio-0.7.0-win-x64"
+      "fileName": "ZIAP-Studio-0.7.1-win-x64.zip",
+      "size": 125029159,
+      "sha256": "6f4060a97d4bb3302f730d149538b235277a29f4294ead24d4a2781e3260a48b",
+      "archiveRoot": "ZIAP-Studio-0.7.1-win-x64"
     }
   ]
 }
