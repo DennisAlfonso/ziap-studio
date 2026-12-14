@@ -41,6 +41,7 @@ public sealed class MapDrawingWorkspaceService(FileSystemService files,AtomicJso
             foreach(var cell in list)if(cell is not JsonArray{Count:5} array||array.Any(v=>v is not JsonValue value||!value.TryGetValue<int>(out _)))throw new JsonException("Cella non valida nella bozza.");
         }
         var session=new MapDrawingSession(root,bytes is null?null:Hash(bytes),published is null?null:Hash(published),Safety);
+        session.CaptureApplied(published);
         await AssertCatalog(workspace);
         session.SourceSystem=SystemIdentity(JsonNode.Parse(await files.ReadAllTextAsync(Path.Combine(workspace.ProjectPath,"data/System.json")))!.AsObject());
         foreach(var relative in EngineFiles)session.SafetyFiles[relative]=await FileHash(workspace.ProjectPath,relative);
@@ -53,7 +54,7 @@ public sealed class MapDrawingWorkspaceService(FileSystemService files,AtomicJso
         var map=JsonNode.Parse(await files.ReadAllTextAsync(Path.Combine(w.ProjectPath,$"data/Map{id:000}.json")))!.AsObject();
         session.Safety.AssertEditable();
         session.Open(id,map,w.Tilesets,w.TileSize);
-        return new(id,session.Native(id),session.Entry(id),session.Revision,session.Error(id));
+        return new(id,session.Native(id),session.Entry(id),session.Revision,session.Error(id),session.Comparison(id,w.Tilesets,w.TileSize));
     }
     public async Task<DocumentSaveResult> SaveAsync(MapDrawingWorkspaceDocument w,MapDrawingSession session)
     {
@@ -96,7 +97,7 @@ public sealed class MapDrawingWorkspaceService(FileSystemService files,AtomicJso
             foreach(var (id,node) in session.Working["maps"]!.AsObject())
             {
                 await runtime.PublishAsync(w.ProjectPath,int.Parse(id),MapDrawingSession.ReadCells(node!.AsObject()),plugin,session.RuntimeHash,true,node.AsObject());
-                session.RuntimeHash=Hash(await files.ReadAllBytesAsync(path));
+                var applied=await files.ReadAllBytesAsync(path);session.RuntimeHash=Hash(applied);session.CaptureApplied(applied);
             }
             session.SafetyFiles["js/plugins.js"]=await FileHash(w.ProjectPath,"js/plugins.js");
             return new(){Status=DocumentSaveStatus.Saved,Message="Disegno applicato. Riavvia il playtest per vedere le modifiche."};

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ZiapStudio.Services.Updates;
 
@@ -22,7 +23,7 @@ public sealed class StudioUpdateSettingsStore(string path, string defaultDownloa
         try
         {
             if (!File.Exists(path)) return Defaults;
-            var value = JsonSerializer.Deserialize(await File.ReadAllTextAsync(path), StudioUpdateJsonContext.Default.StudioUpdateSettings);
+            var value = JsonSerializer.Deserialize(await File.ReadAllTextAsync(path), StudioUpdateSettingsJsonContext.Default.StudioUpdateSettings);
             if (value is null || value.SchemaVersion != 1) return Defaults;
             return value with
             {
@@ -42,7 +43,7 @@ public sealed class StudioUpdateSettingsStore(string path, string defaultDownloa
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-            await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(settings, StudioUpdateJsonContext.Default.StudioUpdateSettings));
+            await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(settings, StudioUpdateSettingsJsonContext.Default.StudioUpdateSettings));
             File.Move(temporary, path, overwrite: true);
         }
         finally
@@ -52,3 +53,7 @@ public sealed class StudioUpdateSettingsStore(string path, string defaultDownloa
         }
     }
 }
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]
+[JsonSerializable(typeof(StudioUpdateSettings))]
+internal sealed partial class StudioUpdateSettingsJsonContext : JsonSerializerContext;

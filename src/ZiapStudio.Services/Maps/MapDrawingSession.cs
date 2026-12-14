@@ -14,6 +14,35 @@ public sealed class MapDrawingSession(JsonObject root,string? draftHash,string? 
     public JsonObject Working {get;}=root;
     public string? DraftHash {get;private set;}=draftHash;
     public string? RuntimeHash {get;set;}=runtimeHash;
+    private JsonObject _appliedMaps = new();
+    private string? _appliedError;
+    public void CaptureApplied(byte[]? bytes)
+    {
+        _appliedMaps=new();_appliedError=null;
+        if(bytes is null)return;
+        try
+        {
+            var data=JsonNode.Parse(bytes)!.AsObject();
+            if(data["schema"]?.GetValue<string>()!=FusionMapRuntimeService.Schema||data["maps"] is not JsonObject maps)throw new System.Text.Json.JsonException("Formato non valido.");
+            if(maps.Any(p=>!int.TryParse(p.Key,out var id)||id is <1 or >9999||p.Value is not JsonObject))throw new System.Text.Json.JsonException("Indice delle mappe applicate non valido.");
+            _appliedMaps=maps.DeepClone().AsObject();
+        }
+        catch(Exception e)when(e is System.Text.Json.JsonException or InvalidOperationException)
+        {_appliedError="Confronto Applicato non disponibile: "+e.Message;}
+    }
+    public MapDrawingComparison Comparison(int id,JsonArray tilesets,int tileSize)
+    {
+        if(_appliedError is not null)return new(null,false,_appliedError);
+        if(_appliedMaps[id.ToString()] is not{} stored)return new(null,false);
+        try
+        {
+            var entry=stored.AsObject();var compiled=FusionMapRuntimeService.Compile(Native(id),tilesets,tileSize,ReadCells(entry));
+            if(new[]{"width","height","tileSize","baseTilesetId","geometryHash","sourceHashes"}.Any(key=>!JsonNode.DeepEquals(entry[key],compiled[key])))throw new InvalidOperationException("Mappa o tileset diversi dalle sorgenti applicate.");
+            return new(entry.DeepClone().AsObject(),true);
+        }
+        catch(Exception e)when(e is System.Text.Json.JsonException or InvalidOperationException or NullReferenceException or ArgumentException or FormatException)
+        {return new(null,true,"Confronto Applicato non disponibile: "+e.Message);}
+    }
     public int Revision {get;private set;}
     public bool Saving {get;set;}
     public bool IsDirty=>_maps.Values.Any(m=>m.CurrentJson!=m.Saved);
@@ -64,6 +93,16 @@ public sealed class MapDrawingSession(JsonObject root,string? draftHash,string? 
         UpdateWorking(id,m);Revision++;
     }
     public bool Undo(int id,JsonArray tilesets,int tileSize)=>Move(id,false,tilesets,tileSize);
+    public void RestoreOriginal(int id,int x,int y,int width,int height,IReadOnlyList<int> layers,JsonArray tilesets,int tileSize,int revision)
+    {
+        Safety.AssertEditable();var map=Native(id);var mw=map["width"]!.GetValue<int>();var mh=map["height"]!.GetValue<int>();
+        if(x<0||y<0||width<1||height<1||(long)x+width>mw||(long)y+height>mh||layers.Count is <1 or >4||layers.Any(z=>z is <0 or >3)||layers.Distinct().Count()!=layers.Count)
+            throw new InvalidOperationException("Seleziona un’area interna alla mappa e almeno un livello valido.");
+        var source=map["tilesetId"]!.GetValue<int>();var cells=new List<FusionMapCell>();
+        foreach(var z in layers)for(var dy=0;dy<height;dy++)for(var dx=0;dx<width;dx++)
+            cells.Add(new(x+dx,y+dy,z,source,map["data"]![(z*mh+y+dy)*mw+x+dx]!.GetValue<int>()));
+        Apply(id,cells,tilesets,tileSize,revision);
+    }
     public bool Redo(int id,JsonArray tilesets,int tileSize)=>Move(id,true,tilesets,tileSize);
     private bool Move(int id,bool redo,JsonArray tilesets,int tileSize)
     {

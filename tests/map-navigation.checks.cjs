@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),g=require('../src/ZiapStudio/Assets/EditorUi/map-navigation-geometry.js');
+const map={width:159,height:200,tw:48,th:48,loopX:false,loopY:false},screen={width:1920,height:1080};
+assert.deepEqual(g.frame(map,{x:80,y:100},screen),{x:60.5,y:89.25,width:40,height:22.5});
+assert.deepEqual(g.frame(map,{x:158,y:199},screen),{x:119,y:177.5,width:40,height:22.5});
+assert.deepEqual(g.frame(map,{x:0,y:0},screen),{x:0,y:0,width:40,height:22.5});
+assert.deepEqual(g.frame({...map,width:12,height:8},{x:0,y:0},screen),{x:-14,y:-7.25,width:40,height:22.5});
+const loop={...map,loopX:true,loopY:true},frame=g.frame(loop,{x:0,y:0},screen);assert.equal(frame.x,-19.5);assert.equal(frame.y,-10.75);
+assert.equal(g.copies(frame,loop,{x:0,y:0,width:159,height:200}).length,4);
+const distance=g.measure({x:2,y:5},{x:5,y:9});assert.equal(distance.distance,5);assert.equal(distance.pixels,240);assert.equal(distance.steps,7);assert.equal(distance.diagonalSteps,4);assert.deepEqual([distance.width,distance.height],[4,5]);
+const wrapped=g.measure({x:158,y:0},{x:0,y:199},48,48,loop,true);assert.equal(wrapped.dx,1);assert.equal(wrapped.dy,-1);assert.equal(wrapped.steps,2);assert.equal(g.measure({x:1,y:1},{x:1,y:1}).width,1);
+assert(g.copies({x:0,y:0,width:40,height:22.5},{...loop,width:1,height:1},{x:-500,y:-500,width:1000,height:1000}).length<=49,'Tiny cyclic maps remain bounded');
+console.log('Map navigation: logical game frame, native edge clamping, small/looping maps, corridor extents and geometric distances passed.');

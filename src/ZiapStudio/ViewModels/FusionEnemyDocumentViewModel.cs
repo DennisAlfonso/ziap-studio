@@ -608,6 +608,8 @@ public sealed class FusionEnemyDocumentViewModel : INotifyPropertyChanged
     // ---- Sincronizzazione con la sessione ---------------------------------------------------------
 
     /// <summary>Registra nella sessione ciò che è stato scritto nelle caselle e non ancora confermato.</summary>
+    public bool HasPendingEdits => AllFields().Any(field => field.HasPendingChanges) || Rewards?.HasPendingEdits == true || RuleRewards?.HasPendingEdits == true;
+
     public bool CommitPendingEdits()
     {
         if (_refreshing)

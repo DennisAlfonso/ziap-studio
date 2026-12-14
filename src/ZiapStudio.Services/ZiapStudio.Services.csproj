@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ZiapStudio.Core\ZiapStudio.Core.csproj" />
+    <ProjectReference Include="..\ZiapStudio.UpdateEngine\ZiapStudio.UpdateEngine.csproj" />
   </ItemGroup>
 
   <ItemGroup>

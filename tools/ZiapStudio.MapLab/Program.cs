@@ -11,12 +11,13 @@ using ZiapStudio.Services.ProjectSafety;
 Console.InputEncoding = new System.Text.UTF8Encoding(false);
 Console.OutputEncoding = new System.Text.UTF8Encoding(false);
 
-if (!(args.Length==4&&args[0] is "publish" or "prepare-playtest" || args.Length==2&&args[0] is "copy-runtime" or "drawing-host" or "links-host"))
+if (!(args.Length==4&&args[0] is "publish" or "prepare-playtest" || args.Length==2&&args[0] is "copy-runtime" or "drawing-host" or "links-host" or "context-host"))
     throw new ArgumentException("publish <project> <mapId> <cells.json>, copy-runtime <project> oppure drawing-host <project>");
 var root=Path.GetFullPath(args[1]);
 var files=new FileSystemService();var coordinator=new ProjectWriteCoordinator(files);coordinator.OpenProject(root);
 var studio=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../"));
 var plugin=await File.ReadAllBytesAsync(Path.Combine(studio,"src/ZiapStudio/Assets/MapRuntime/ZDP_FusionMaps.js"));
+if(args[0]=="context-host") { await ContextLab.RunAsync(root,files);return; }
 if(args[0]=="links-host")
 {
     var maker=new LabMaker(); coordinator=new(files,processMonitor:new RpgMakerProcessMonitor(maker));coordinator.OpenProject(root);
@@ -97,6 +98,12 @@ if(args[0]=="drawing-host")
                 }
                 catch(Exception e){response=new{type="mapPlaytest",error=e.Message};}
             }
+            if(type=="mapNavigation")
+            {
+                var navigation=new MapNavigationService(files,coordinator);var action=m["action"]?.GetValue<string>();
+                try{response=new{type,action,requestId=m["requestId"]?.GetValue<int>(),catalog=action=="load"?await navigation.LoadAsync(root):await navigation.SaveAsync(root,m,action=="delete")};}
+                catch(Exception e){response=new{type,action,requestId=m["requestId"]?.GetValue<int>(),error=e.Message};}
+            }
             if(type=="libraryReload")response=new{type="library",library=await Library(true)};
             if(type=="libraryEdit")
             {
@@ -107,8 +114,9 @@ if(args[0]=="drawing-host")
             if(type=="revalidate"){await service.RevalidateAsync(workspace,session);response=new{type="revalidated",state=State()};}
             if(type=="loadMap"){var id=m["mapId"]!.GetValue<int>();var data=await service.LoadMapAsync(workspace,session,id);selected=id;response=new{type="map",requestId=m["requestId"]?.GetValue<int>(),data,state=State()};}
             if(type=="edit"){var edits=m["cells"]!.AsArray().Select(c=>new FusionMapCell(c![0]!.GetValue<int>(),c[1]!.GetValue<int>(),c[2]!.GetValue<int>(),c[3]!.GetValue<int>(),c[4]!.GetValue<int>())).ToArray();session.Apply(selected,edits,workspace.Tilesets,workspace.TileSize,m["revision"]!.GetValue<int>());response=new{type="ack",requestId=m["requestId"]?.GetValue<int>(),state=State()};}
+            if(type=="restoreOriginal"){var a=m["area"]!;session.RestoreOriginal(selected,a["x"]!.GetValue<int>(),a["y"]!.GetValue<int>(),a["width"]!.GetValue<int>(),a["height"]!.GetValue<int>(),m["layers"]!.AsArray().Select(n=>n!.GetValue<int>()).ToArray(),workspace.Tilesets,workspace.TileSize,m["revision"]!.GetValue<int>());response=new{type="ack",requestId=m["requestId"]?.GetValue<int>(),state=State()};}
             if(type is "undo" or "redo"){if(type=="undo")session.Undo(selected,workspace.Tilesets,workspace.TileSize);else session.Redo(selected,workspace.Tilesets,workspace.TileSize);response=new{type="editing",state=State()};}
-            if(type is "save" or "publish"){var saved=await service.SaveAsync(workspace,session);var result=type=="publish"&&saved.Status is DocumentSaveStatus.Saved or DocumentSaveStatus.NoChanges?await service.PublishAsync(workspace,session,plugin):saved;response=new{type="result",message=result.Message??"Bozza salvata.",status=result.Status.ToString(),state=State()};}
+            if(type is "save" or "publish"){var saved=await service.SaveAsync(workspace,session);var result=type=="publish"&&saved.Status is DocumentSaveStatus.Saved or DocumentSaveStatus.NoChanges?await service.PublishAsync(workspace,session,plugin):saved;response=new{type="result",message=result.Message??"Bozza salvata.",status=result.Status.ToString(),state=State(),comparison=selected>0?session.Comparison(selected,workspace.Tilesets,workspace.TileSize):null};}
         }
         catch(Exception e){response=new{type="hostError",requestId=m?["requestId"]?.GetValue<int>(),message=e.Message,state=State()};}
         Console.WriteLine(JsonSerializer.Serialize(response,options));

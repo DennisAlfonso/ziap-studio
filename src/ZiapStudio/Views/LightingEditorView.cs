@@ -34,7 +34,7 @@ public sealed class LightingEditorView : UserControl
     {
         if (_released) return;
         _released = true;
-        if (_model is not null) _model.PropertyChanged -= OnModelChanged;
+        if (_model is not null) { _model.PropertyChanged -= OnModelChanged; _model.MapContext.Received -= ContextReceived; }
         _model = null;
         // x:Load removes this view when switching documents. Release Chromium resources too.
         if (_web.CoreWebView2 is { } core) core.WebMessageReceived -= OnMessage;
@@ -64,8 +64,8 @@ public sealed class LightingEditorView : UserControl
         if (_released || DataContext is not LightingDocumentViewModel model) return;
         if (!ReferenceEquals(model, _model))
         {
-            if (_model is not null) _model.PropertyChanged -= OnModelChanged;
-            _model = model; _model.PropertyChanged += OnModelChanged;
+            if (_model is not null) { _model.PropertyChanged -= OnModelChanged; _model.MapContext.Received -= ContextReceived; }
+            _model = model; _model.PropertyChanged += OnModelChanged; _model.MapContext.Received += ContextReceived;
             if (_ready) SendBootstrap();
         }
         if (_initialized) return;
@@ -132,12 +132,15 @@ public sealed class LightingEditorView : UserControl
             else Post(new {type="ack",dirty=_model.IsDirty,canUndo=_model.CanUndo,canRedo=_model.CanRedo});
         }
     }
-    private void SendBootstrap() => Post(new { type = "bootstrap", workspace = _model!.Document, viewState = _model.ViewState, detached = _model.IsDetached });
+    private void ContextReceived(object? sender, EventArgs e) { if (_ready && _model is { } model) Post(new { type = "mapContext", payload = model.MapContext.Envelope }); }
+    private void SendBootstrap() => Post(new { type = "bootstrap", workspace = _model!.Document, viewState = _model.ViewState, sharedContext = _model.MapContext.Envelope, localContext = _model.MapContext.Current, contextTools = _model.MapContext.AvailableTools, detached = _model.IsDetached });
     private void SendMap(string? selectedSourceKey = null, bool clearSelection = false, string? selectedTileKey = null)
     {
         if (_model?.SelectedMap is not { } map) return;
         _sentRevision = _model.Revision;
-        Post(new { type = "map", mapId = map.MapId, map = map.WorkingState, sources = map.GetSources().Select(s => new { s.Key, s.EventId, s.EventName, s.PageIndex, s.Tag, when = map.GetWhen(s.Key), actions = map.GetSourceActions(s.Key) }), commands = map.GetCommands(), tileRules = map.GetTileRules(), selectedSourceKey, selectedTileKey, clearSelection, dirty = _model.IsDirty, canUndo = _model.CanUndo, canRedo = _model.CanRedo });
+        Post(new { type = "map", mapId = map.MapId, map = map.WorkingState,
+            hasMapDrawingData = File.Exists(Path.Combine(_model.Document.ProjectPath, ZiapStudio.Services.Maps.FusionMapRuntimeService.DataPath)),
+            sources = map.GetSources().Select(s => new { s.Key, s.EventId, s.EventName, s.PageIndex, s.Tag, when = map.GetWhen(s.Key), actions = map.GetSourceActions(s.Key) }), commands = map.GetCommands(), tileRules = map.GetTileRules(), selectedSourceKey, selectedTileKey, clearSelection, dirty = _model.IsDirty, canUndo = _model.CanUndo, canRedo = _model.CanRedo });
     }
     private void Post(object message)
     {
@@ -152,6 +155,10 @@ public sealed class LightingEditorView : UserControl
             if (_model is null || _released) return;
             if (!Uri.TryCreate(args.Source, UriKind.Absolute, out var origin) || origin.Host != "lighting.ziap") return;
             var message = JsonNode.Parse(args.WebMessageAsJson)!.AsObject();
+            if (message["type"]?.GetValue<string>() == "mapContextNavigate" && message["viewState"] is JsonObject contextView) _model.ViewState = contextView.DeepClone().AsObject();
+            if (MapNavigationHost.Handles(message)) { var navigationResponse=await MapNavigationHost.HandleAsync(_model.Document.ProjectPath, message); Post(navigationResponse); return; }
+            if (RegionRegistryHost.Handles(message)) { Post(await RegionRegistryHost.HandleAsync(_model.Document.ProjectPath, message)); return; }
+            if (await MapContextHost.HandleAsync(_model.MapContext, message)) return;
             if (MapPlaytestHost.Handles(message))
             {
                 var response = await MapPlaytestHost.HandleAsync(_model.Document.ProjectPath, message, async id =>
@@ -169,7 +176,7 @@ public sealed class LightingEditorView : UserControl
             }
             var type = message["type"]?.GetValue<string>();
             if (type == "ready") { _ready = true; SendBootstrap(); return; }
-            if (type == "viewState") { _model.ViewState = message["state"]?.DeepClone() as JsonObject; return; }
+            if (type == "viewState") { _model.ViewState = message["state"]?.DeepClone() as JsonObject; MapContextHost.Remember(_model.MapContext,_model.ViewState); return; }
             if (type == "toggleDetach")
             {
                 if(message["viewState"] is JsonObject state)_model.ViewState=(JsonObject)state.DeepClone();

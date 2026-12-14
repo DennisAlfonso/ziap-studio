@@ -65,3 +65,10 @@ assert.throws(()=>sourceMap.copyArea({x:7,y:7,width:2,height:2}));assert.throws(
 assert.deepEqual(api.area({x:6,y:6},{x:2,y:3},8,8),{x:2,y:3,width:5,height:4});
 assert.deepEqual(api.area({x:6,y:6},{x:12,y:12},8,8),{x:6,y:6,width:2,height:2});assert.equal(api.area({x:9,y:9},{x:12,y:12},8,8),null);
 console.log('Map areas: four-layer snapshots, source identity, exact autotiles, empty/transparent paste, layer masks, clipping and atomic validation passed.');
+
+const review=require('../src/ZiapStudio/Assets/MapDrawing/map-review.js'),original=model(),draft=original.fork();
+original.set(1,1,0,[1,2816]);original.set(2,1,0,[1,1]);draft.cells=new Map(original.cells);draft.set(1,1,0,[2,2816]);draft.set(2,1,0,[1,0]);draft.set(3,1,3,[2,1]);draft.set(1,1,2,[2,2]);
+const delta=review.analyze(draft,original);assert.equal(delta.cells.size,3);assert.equal(delta.tiles.length,4);assert.equal(delta.cells.get(1*8+1).kind,'replaced');assert.equal(delta.cells.get(1*8+2).kind,'removed');assert.equal(delta.cells.get(1*8+3).kind,'added');
+assert.deepEqual(delta.layers,[2,0,1,1]);assert.equal(review.analyze(draft,original,[false,true,false,true]).tiles.length,1);assert.equal(review.inArea(delta.tiles,{x:1,y:1,width:1,height:1},[0]).length,1);
+const beforeReview=JSON.stringify([...draft.cells]);review.analyze(draft,original);assert.equal(JSON.stringify([...draft.cells]),beforeReview,'Review never changes tile references');
+console.log('Map review: source identity, empty removals, additions, multilayer aggregation and hidden layers passed.');

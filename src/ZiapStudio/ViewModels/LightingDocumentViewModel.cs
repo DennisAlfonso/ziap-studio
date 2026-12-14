@@ -13,6 +13,7 @@ public sealed class LightingDocumentViewModel(LightingWorkspaceDocument document
     public event PropertyChangedEventHandler? PropertyChanged;
     public LightingWorkspaceDocument Document { get; } = document;
     public LightingMapSession? SelectedMap { get; private set; }
+    public MapContextEndpoint MapContext { get; } = new("lighting");
     public JsonObject? ViewState { get; set; }
     internal LightingLightCopy? LightClipboard { get; set; }
     internal string? LightClipboardToken { get; set; }
@@ -46,6 +47,8 @@ public sealed class LightingDocumentViewModel(LightingWorkspaceDocument document
         IsDetached=detached;
         PropertyChanged?.Invoke(this,new PropertyChangedEventArgs(nameof(IsDetached)));
     }
+    public void ReturnExternalSurfaces() => ExternalSurfacesCloseRequested?.Invoke(this, EventArgs.Empty);
+
     public void CloseExternalSurfaces()
     {
         if(IsClosing)return;

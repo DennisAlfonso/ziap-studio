@@ -15,6 +15,7 @@ public sealed class CollisionDocumentViewModel(CollisionWorkspaceDocument docume
     private CollisionRevalidationPlan? _review;
     public event PropertyChangedEventHandler? PropertyChanged;
     public CollisionWorkspaceDocument Document { get; private set; } = document;
+    public MapContextEndpoint MapContext { get; } = new("collisions");
     public JsonObject? ViewState { get; set; }
     public JsonObject? RuntimeSnapshot { get; set; }
     public bool IsDirty => _draft?.IsDirty == true;

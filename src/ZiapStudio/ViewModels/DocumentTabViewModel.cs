@@ -49,6 +49,11 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         FusionBoss = fusionBoss;
         FusionWorld = fusionWorld;
         FusionStory = fusionStory;
+        if (FusionStory is not null)
+        {
+            FusionStory.PropertyChanged += StoryChanged;
+            FusionStory.Composer.PropertyChanged += StoryChanged;
+        }
         FusionSkill = fusionSkill;
         EditSession = editSession;
         FusionBossEditSession = fusionBossEditSession;
@@ -159,7 +164,9 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
 
     public FusionBossEditSession? FusionBossEditSession { get; private set; }
 
-    public bool IsDirty => EditSession?.IsDirty == true ||
+    public bool HasPendingEdits => FusionBoss?.HasPendingEdits == true || FusionEnemy?.HasPendingEdits == true || FusionStory?.Composer.HasUnsavedDraft == true;
+
+    public bool IsDirty => HasPendingEdits || FusionStory?.IsDirty == true || EditSession?.IsDirty == true ||
         FusionAudio?.IsDirty == true || Tilesets?.IsDirty==true || MapDrawing?.IsDirty==true || Lighting?.IsDirty == true || Collisions?.IsDirty == true || Prismatic?.IsDirty == true || DropTables?.IsDirty == true || Appearance?.IsDirty == true ||
         FusionBossEditSession?.IsDirty == true;
 
@@ -330,6 +337,11 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
 
     public void Dispose()
     {
+        if (FusionStory is not null)
+        {
+            FusionStory.PropertyChanged -= StoryChanged;
+            FusionStory.Composer.PropertyChanged -= StoryChanged;
+        }
         if(Tilesets is not null)Tilesets.PropertyChanged-=Lighting_PropertyChanged;
         if (DropTables is not null) DropTables.PropertyChanged -= DropTablesChanged;
         if (Prismatic is not null) Prismatic.PropertyChanged -= PrismaticChanged;
@@ -355,6 +367,12 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         FusionStory?.Dispose();
         FusionSkill?.Dispose();
         FusionEnemy?.Dispose();
+    }
+
+    private void StoryChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        OnPropertyChanged(nameof(IsDirty));
+        OnPropertyChanged(nameof(Header));
     }
 
     private void EditSession_PropertyChanged(object? sender, PropertyChangedEventArgs args)

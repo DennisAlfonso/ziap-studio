@@ -37,6 +37,7 @@ namespace ZiapStudio;
 public partial class App : Application
 {
     private Window? _window;
+    private FileStream? _installationLease;
 
     public App()
     {
@@ -63,6 +64,10 @@ public partial class App : Application
     {
         StudioDiagnostics.Record("App.OnLaunched");
 #if ZIAP_UI_SMOKE_TEST
+        if(Environment.GetCommandLineArgs().Contains("--lighting-context-smoke",StringComparer.Ordinal))
+        {
+            _window=Diagnostics.LightingContextUiSmoke.CreateWindow();_window.Activate();return;
+        }
         if(Environment.GetCommandLineArgs().Contains("--tileset-smoke",StringComparer.Ordinal))
         {
             _window=Diagnostics.TilesetUiSmoke.CreateWindow();_window.Activate();return;
@@ -86,6 +91,24 @@ public partial class App : Application
             return;
         }
 #endif
+        var startupAssembly = typeof(App).Assembly;
+        var startupVersion = (startupAssembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0").Split('+')[0];
+        var startupBuildText = startupAssembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "StudioBuild")?.Value;
+        StudioUpdateStartup? updateStartup;
+        try
+        {
+            _installationLease = StudioUpdateFiles.OpenApplicationLease(AppContext.BaseDirectory);
+            updateStartup = StudioUpdateStartup.Read(Environment.GetCommandLineArgs(), AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar),
+                startupVersion, int.TryParse(startupBuildText, out var startupBuild) ? startupBuild : 1);
+            if (updateStartup is null && StudioUpdateStartup.StartRecoveryIfNeeded(AppContext.BaseDirectory)) { Exit(); return; }
+            if (updateStartup is null) StudioUpdateCleanup.Collect(AppContext.BaseDirectory);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or StudioUpdateException)
+        {
+            StudioDiagnostics.WriteException(exception, "Update.StartupGuard");
+            NativeUpdateMessage(exception.Message);
+            Exit(); return;
+        }
         var fileSystem = new FileSystemService();
         var settingsDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -335,11 +358,16 @@ public partial class App : Application
             fusionSkillWorkspaceService,
             bossBarPresets,
             gitPanelFactory,
-            updates);
+            updates,
+            updateStartup);
         StudioDiagnostics.Record("App.MainWindow.Created");
         _window.Activate();
         StudioDiagnostics.Record("App.MainWindow.Activated");
     }
+
+    [DllImport("user32.dll", EntryPoint = "MessageBoxW", CharSet = CharSet.Unicode)]
+    private static extern int UpdateMessageBox(nint window, string text, string caption, uint type);
+    private static void NativeUpdateMessage(string message) => UpdateMessageBox(0, message, "ZIAP Studio", 0x40);
 
     private static string GetGitDefaultRepository()
     {

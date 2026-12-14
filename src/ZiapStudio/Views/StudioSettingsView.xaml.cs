@@ -27,6 +27,7 @@ public sealed partial class StudioSettingsView : UserControl
     private void SignIn_Click(object sender, RoutedEventArgs e) => SignInRequested?.Invoke(this, EventArgs.Empty);
     private async void Check_Click(object sender, RoutedEventArgs e) => await Model.CheckAsync();
     private async void Download_Click(object sender, RoutedEventArgs e) => await Model.DownloadSelectedAsync();
+    private async void Install_Click(object sender, RoutedEventArgs e) => await Model.InstallSelectedAsync();
     private void Cancel_Click(object sender, RoutedEventArgs e) => Model.Cancel();
     private async void Ignore_Click(object sender, RoutedEventArgs e) => await Model.ToggleIgnoredAsync();
     private async void ChooseDirectory_Click(object sender, RoutedEventArgs e) { if (PickDirectory is not null && await PickDirectory() is { } path) await Model.SetDownloadDirectoryAsync(path); }

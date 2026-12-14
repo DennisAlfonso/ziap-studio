@@ -39,7 +39,7 @@
                             <TextBlock Text="Come vuoi aggiornare Studio?" FontSize="18" FontWeight="SemiBold"/>
                             <ToggleSwitch IsOn="{Binding CheckAutomatically, Mode=TwoWay}" OnContent="Attivo" OffContent="Solo controllo manuale"><ToggleSwitch.Header><TextBlock Text="Controlla automaticamente dopo l'accesso e mentre Studio è aperto" TextWrapping="Wrap"/></ToggleSwitch.Header></ToggleSwitch>
                             <ToggleSwitch IsOn="{Binding DownloadAutomatically, Mode=TwoWay}" OnContent="Download automatico" OffContent="Scelgo io cosa scaricare"><ToggleSwitch.Header><TextBlock Text="Scarica automaticamente le nuove versioni compatibili" TextWrapping="Wrap"/></ToggleSwitch.Header></ToggleSwitch>
-                            <TextBlock Text="Puoi scaricare anche versioni precedenti e ignorare singole release. L'installazione è manuale: Studio non viene chiuso o sostituito automaticamente." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <TextBlock Text="Puoi scaricare anche versioni precedenti e ignorare singole release. L'installazione e il riavvio richiedono sempre la tua conferma; le modifiche non salvate vengono controllate prima della chiusura." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                             <ComboBox Header="Canale delle versioni" x:Name="ChannelPicker" SelectionChanged="Channel_SelectionChanged" IsEnabled="{Binding CanChangeSelection}" HorizontalAlignment="Stretch">
                                 <ComboBoxItem Content="Stabile" Tag="stable"/><ComboBoxItem Content="Anteprima" Tag="preview"/>
                             </ComboBox>
@@ -62,7 +62,9 @@
                                 <TextBlock Text="{Binding SelectedReleaseNotes}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Button Content="Scarica versione selezionata" Click="Download_Click" IsEnabled="{Binding CanDownload}" Style="{StaticResource AccentButtonStyle}"/>
+                                    <Button Content="Installa e riavvia" Click="Install_Click" IsEnabled="{Binding CanInstall}"/>
                                 </StackPanel>
+                                <TextBlock Text="{Binding InstallationMessage}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 <StackPanel Visibility="{Binding IsDownloading, Converter={StaticResource BooleanToVisibilityConverter}}" Spacing="6"><ProgressBar Value="{Binding DownloadProgress}" Maximum="100"/><TextBlock Text="{Binding ProgressLabel}"/></StackPanel>
                                 <Button Content="{Binding IgnoreButtonLabel}" Click="Ignore_Click" IsEnabled="{Binding CanManageSelected}"/>
                                 <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{Binding HasSelectedDownload, Converter={StaticResource BooleanToVisibilityConverter}}"><Button Content="Apri download" Click="OpenDownload_Click"/><Button Content="Rimuovi download" Click="RemoveDownload_Click" IsEnabled="{Binding CanRemoveDownload}"/></StackPanel>

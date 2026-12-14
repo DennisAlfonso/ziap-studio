@@ -36,6 +36,7 @@ public sealed partial class MainPage : Page
     private readonly GitPanelFactory _gitPanelFactory;
     private readonly DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromHours(6) };
     public StudioUpdatesViewModel Updates { get; }
+    public event EventHandler? SessionReady;
     public string ApplicationVersion => Updates.InstalledVersion;
     public string ApplicationVersionLabel => "ZIAP Studio " + ApplicationVersion;
 
@@ -67,6 +68,7 @@ public sealed partial class MainPage : Page
     private async void Page_Loaded(object sender, RoutedEventArgs e)
     {
         await ViewModel.InitializeAsync();
+        SessionReady?.Invoke(this, EventArgs.Empty);
         _projectSafetyTimer.Start();
         await Updates.InitializeAsync();
         _updateTimer.Start();
@@ -776,6 +778,7 @@ public sealed partial class MainPage : Page
 
     public async Task<bool> ConfirmCloseDirtyDocumentsAsync()
     {
+        ViewModel.CommitPendingDocumentEdits();
         var dirtyDocuments = ViewModel.DirtyDocuments;
         if (dirtyDocuments.Count == 0)
         {

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Disegno mappe · ZIAP Studio</title><link rel="stylesheet" href="drawing.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/map-playtest.css"></head>
+<title>Disegno mappe · ZIAP Studio</title><link rel="stylesheet" href="drawing.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/map-playtest.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/map-context.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/region-palette.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/map-navigation.css"></head>
 <body>
 <header class="toolbar" aria-label="Strumenti di disegno">
  <div class="brand"><span class="brand-mark">Z</span><strong>Disegno</strong></div>
@@ -27,12 +27,20 @@
  <div class="layer-control"><button data-layer="1" aria-pressed="false" title="Disegna sul livello 2 (tasto 2)">2 · Terreno</button><input data-visible="1" type="checkbox" checked aria-label="Mostra livello 2" title="Mostra livello 2"></div>
  <div class="layer-control"><button data-layer="2" aria-pressed="false" title="Disegna sul livello 3 (tasto 3)">3 · Oggetti</button><input data-visible="2" type="checkbox" checked aria-label="Mostra livello 3" title="Mostra livello 3"></div>
  <div class="layer-control"><button data-layer="3" aria-pressed="false" title="Disegna sul livello 4 (tasto 4)">4 · Dettagli</button><input data-visible="3" type="checkbox" checked aria-label="Mostra livello 4" title="Mostra livello 4"></div>
+ <button id="review-toggle" type="button" title="Confronta originale, bozza e versione applicata" aria-expanded="false">Confronta</button>
  <div class="view-options"><label><input id="grid" type="checkbox" checked>Griglia</label><label><input id="events" type="checkbox" checked>Eventi</label><label title="Anima acqua e cascate"><input id="animations" type="checkbox" checked>Animazioni</label></div>
 </nav>
+<section id="review-panel" class="review-panel" aria-label="Controllo visivo delle modifiche" hidden>
+ <div class="review-views" role="group" aria-label="Versione visualizzata"><span>Vista</span><button data-review-view="original" type="button">Originale</button><button data-review-view="draft" type="button" class="active">Bozza</button><button data-review-view="applied" type="button">Applicato</button></div>
+ <label><input id="review-highlight" type="checkbox" checked> Celle cambiate della bozza</label><label>Rispetto a <select id="review-baseline"><option value="applied">Applicato</option><option value="original">Originale</option></select></label>
+ <span class="review-legend"><i class="added"></i>Aggiunte <i class="removed"></i>Rimosse <i class="replaced"></i>Sostituite</span><button id="review-next" type="button">Prossima modifica</button>
+ <p id="review-summary" role="status"></p><p id="review-hint"></p>
+</section>
 <div id="selectionbar" class="selectionbar" aria-label="Selezione e appunti della mappa" hidden>
  <strong id="area-info" role="status">Trascina sulla mappa per selezionare un’area.</strong>
  <fieldset><legend>Livelli</legend><label><input data-copy-layer="0" type="checkbox" checked>1</label><label><input data-copy-layer="1" type="checkbox" checked>2</label><label><input data-copy-layer="2" type="checkbox" checked>3</label><label><input data-copy-layer="3" type="checkbox" checked>4</label></fieldset>
  <label title="I tile vuoti degli appunti lasciano intatta la destinazione"><input id="paste-ignore-empty" type="checkbox">Ignora tile vuoti</label><span id="area-hint">Livelli nascosti protetti · solo tile, senza eventi, ombre o Regioni.</span>
+ <button id="restore-original" type="button" title="Ripristina i livelli selezionati e visibili, inclusi i tile vuoti; un solo Annulla" disabled>Ripristina dall’originale</button>
  <button id="save-stamp" data-icon="bookmark-outline" title="Salva questa selezione nella biblioteca" disabled>Salva stampo</button>
  <button id="clear-area" data-icon="close-outline" title="Annulla posizionamento o deseleziona (Esc)" aria-label="Annulla posizionamento o deseleziona"></button>
 </div>
@@ -55,7 +63,7 @@
  </aside>
  <div id="sidebar-splitter" role="separator" aria-label="Larghezza della palette" aria-orientation="vertical" tabindex="0"></div>
  <section id="viewport" aria-label="Area di disegno della mappa" tabindex="0">
-  <canvas id="stage"></canvas><div id="loading">Caricamento dell’editor…</div>
+  <canvas id="stage"></canvas><div id="review-badge" class="review-badge" hidden></div><div id="loading">Caricamento dell’editor…</div>
   <div id="safety-block" role="alert" hidden><div><strong>Disegno sospeso</strong><p id="safety-message"></p><button id="revalidate" class="primary">Rivalida e riprendi</button></div></div>
   <div id="map-title"><strong id="map-name">Nessuna mappa selezionata</strong><span id="map-dimensions"></span><span id="draft-state" class="badge">Bozza</span></div>
   <div id="brush-card"><canvas id="brush-preview" width="48" height="48"></canvas><div><strong id="brush-name">Scegli un materiale</strong><span id="brush-hint">Maiusc: conserva il raccordo esatto</span></div></div>
@@ -68,5 +76,5 @@
  <p id="library-delete-question" hidden></p><p id="library-dialog-error" class="library-warning" role="status" hidden></p>
  <div class="library-dialog-actions"><button id="library-dialog-save" type="submit" class="primary">Salva nella biblioteca</button><button id="library-dialog-cancel" type="button">Annulla</button></div>
 </form></dialog>
-<script src="https://studio.ziap/MapRuntime/ZDP_FusionMaps.js"></script><script src="map-authoring.js"></script><script src="material-library.js"></script><script src="https://studio.ziap/EditorUi/map-playtest.js"></script><script src="drawing-editor.js"></script>
+<script src="https://studio.ziap/MapRuntime/ZDP_FusionMaps.js"></script><script src="map-authoring.js"></script><script src="map-review.js"></script><script src="material-library.js"></script><script src="https://studio.ziap/EditorUi/map-playtest.js"></script><script src="https://studio.ziap/EditorUi/map-context.js"></script><script src="https://studio.ziap/EditorUi/region-palette.js"></script><script src="https://studio.ziap/EditorUi/map-navigation-geometry.js"></script><script src="https://studio.ziap/EditorUi/map-navigation.js"></script><script src="drawing-editor.js"></script>
 </body></html>

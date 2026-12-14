@@ -25,6 +25,8 @@ public sealed class FusionWorldDocumentViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    public System.Text.Json.Nodes.JsonObject? RegionPaletteState { get; set; }
+
     public FusionWorldWorkspaceDocument Document { get; }
 
     public IReadOnlyList<FusionWorldTileset> Tilesets => Document.Tilesets;

@@ -1,0 +1,6 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="region-palette.css"><style>html,body{margin:0;height:100%;overflow:hidden;background:#18212d}</style></head><body><main id="registry"></main><script src="region-palette.js"></script><script>
+const post=m=>window.ZIAP_TEST_HOST?window.ZIAP_TEST_HOST(m):window.chrome?.webview?.postMessage(m);
+const palette=ZiapRegionPalette.create({post,mount:document.getElementById('registry'),embedded:true,onState:state=>post({type:'regionRegistryViewState',state})});
+const receive=m=>m.type==='regionRegistryRestore'?palette.restore(m.state):palette.receive(m);
+window.ZiapRegionRegistry={receive,palette};window.chrome?.webview?.addEventListener('message',e=>receive(e.data));post({type:'regionRegistryReady'});palette.load();
+</script></body></html>

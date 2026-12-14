@@ -1,0 +1,60 @@
+// Drives three production renderers and the real C# context coordinator across document recreation.
+import assert from 'node:assert/strict';import fs from 'node:fs/promises';import path from 'node:path';import os from 'node:os';import http from 'node:http';import readline from 'node:readline';
+import {spawn} from 'node:child_process';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';
+const studio=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),project=path.resolve(process.argv[2]),output=path.dirname(project),folders={drawing:'MapDrawing',lighting:'LightingPreview',collisions:'CollisionPreview'};
+assert(project.startsWith(path.join(studio,'.codex-temp')+path.sep),'Isolated project required');
+const tracked=['data/Map022.json','data/Map060.json','data/Tilesets.json','data/Actors.json','data/System.json','js/plugins.js'],hash=async p=>createHash('sha256').update(await fs.readFile(path.join(project,p))).digest('hex');
+const before=await Promise.all(tracked.map(hash)),requests=[],errors=[];
+const host=spawn('dotnet',[path.join(studio,'tools/ZiapStudio.MapLab/bin/Debug/net8.0/ZiapStudio.MapLab.dll'),'context-host',project],{stdio:['pipe','pipe','pipe'],windowsHide:true});let waiter,queue=Promise.resolve(),hostLog='';
+const reader=readline.createInterface({input:host.stdout});reader.on('line',line=>{const wait=waiter;waiter=null;if(wait){try{wait.resolve(JSON.parse(line));}catch(e){wait.reject(Error(line));}}});host.stderr.on('data',b=>hostLog+=b);
+function ask(m){const task=queue.then(()=>new Promise((resolve,reject)=>{waiter={resolve,reject};host.stdin.write(JSON.stringify(m)+'\n');}));queue=task.catch(()=>{});return task;}
+const server=http.createServer(async(req,res)=>{try{
+    const url=new URL(req.url,'http://localhost'),parts=url.pathname.split('/').filter(Boolean);
+    if(parts[0]==='host'){let body='';for await(const b of req)body+=b;const m={...JSON.parse(body),editor:parts[1]};requests.push(m);const reply=await ask(m);res.setHeader('Content-Type','application/json');res.end(JSON.stringify(reply));return;}
+    const game=parts[0]==='project',shared=parts[0]==='ui',tool=folders[parts[0]]?parts[0]:'drawing';const base=game?project:shared?path.join(studio,'src/ZiapStudio/Assets'):path.join(studio,'src/ZiapStudio/Assets',folders[tool]);
+    const relative=decodeURIComponent(game||shared?parts.slice(1).join('/'):parts.slice(1).join('/')||'index.html'),file=path.resolve(base,relative);if(!file.startsWith(base+path.sep))throw Error('Rejected path');let bytes=await fs.readFile(file);
+    if(file.endsWith('index.html'))bytes=Buffer.from(bytes.toString().replaceAll('https://studio.ziap/','/ui/').replace('<head>',`<head><script>window.ZIAP_PROJECT_ROOT=location.origin+'/project/';window.ZIAP_TEST_HOST=async m=>{const r=await fetch('/host/${tool}',{method:'POST',body:JSON.stringify(m)}),reply=await r.json();if(reply?.type==='contextNavigated'){location.assign('/'+reply.target+'/');return;}const editor=${JSON.stringify(tool)}==='drawing'?window.ZiapMapDrawingEditor:${JSON.stringify(tool)}==='lighting'?window.ZiapLightingEditor:window.ZiapCollisionEditor;if(reply&&editor)await editor.receive(reply);};</script>`));
+    if(file.endsWith('drawing-editor.js'))bytes=Buffer.from(bytes.toString().replaceAll('https://studio.ziap/',`http://127.0.0.1:${server.address().port}/ui/`));
+    res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'})[path.extname(file)]||'application/octet-stream');res.end(bytes);
+}catch(e){res.writeHead(404);res.end(String(e));}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const profile=await fs.mkdtemp(path.join(os.tmpdir(),'ziap-map-context-'));
+const browser=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--no-sandbox','--no-first-run','--enable-unsafe-swiftshader','--use-angle=swiftshader','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:'ignore',windowsHide:true});let socket;const delay=ms=>new Promise(r=>setTimeout(r,ms));
+try{
+    let port;for(let i=0;i<200;i++){try{port=+(await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];break;}catch{}await delay(50);}assert(port);
+    const targets=await(await fetch(`http://127.0.0.1:${port}/json/list`)).json();socket=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);await new Promise(r=>socket.onopen=r);
+    let serial=0;const pending=new Map();socket.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);};
+    const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params}));});
+    const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
+    async function until(expression,label){for(let i=0;i<1000;i++){if(await evaluate(expression))return;if(errors.length)throw Error(errors.join('\n'));await delay(30);}throw Error(label+': '+await evaluate('document.body.innerText.slice(0,2000)'));}
+    const click=selector=>evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`),editor=t=>({drawing:'ZiapMapDrawingEditor',lighting:'ZiapLightingEditor',collisions:'ZiapCollisionEditor'})[t];
+    const ready=tool=>until(`location.pathname==='/${tool}/'&&!!window.${editor(tool)}?.sharedContext.capture()&&!${editor(tool)}.sharedContext.pending&&!document.getElementById('map-context').disabled`,'Ready '+tool);
+    async function switchTo(tool){await until(`!!document.getElementById('map-context')&&!document.getElementById('map-context').disabled`,'Context switch enabled');await click('#map-context');await until(`document.getElementById('map-context-dialog').open`,'Context menu');await click(`[data-context-tool="${tool}"]`);await ready(tool);}
+    const context=tool=>evaluate(`${editor(tool)}.sharedContext.capture()`),close=(a,b)=>assert(Math.abs(a-b)<.00001,`${a} != ${b}`);
+    function checkCamera(c){assert.equal(c.mapId,22);close(c.centerX,12.3);close(c.centerY,11.7);close(c.zoom,1.35);assert.deepEqual(c.selection.area,{x:10,y:9,width:3,height:2});}
+    await send('Runtime.enable');await send('Page.enable');await send('Emulation.setDeviceMetricsOverride',{width:1640,height:1040,deviceScaleFactor:1,mobile:false});await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/drawing/`});await ready('drawing');
+    const point=await evaluate(`(()=>{const s=ZiapMapDrawingEditor.state,r=document.getElementById('stage').getBoundingClientRect();return{x:r.x+(8.5*48-s.camera.x)*s.camera.zoom,y:r.y+(8.5*48-s.camera.y)*s.camera.zoom};})()`);
+    await send('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1});await send('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',clickCount:1});await until(`!ZiapMapDrawingEditor.state.pending&&ZiapMapDrawingEditor.state.dirty`,'Accepted unsaved drawing');
+    const revision=await evaluate('ZiapMapDrawingEditor.state.revision'),cells=await evaluate('JSON.stringify([...ZiapMapDrawingEditor.state.model.cells])');
+    await evaluate(`ZiapMapDrawingEditor.state.area={x:10,y:9,width:3,height:2};ZiapMapDrawingEditor.setTool('select')`);await delay(150);
+    await evaluate(`(()=>{const s=ZiapMapDrawingEditor.state,stage=document.getElementById('stage');s.camera={x:12.3*48-stage.width/(2*1.35),y:11.7*48-stage.height/(2*1.35),zoom:1.35};return ZiapMapDrawingEditor.rebuild();})()`);checkCamera(await context('drawing'));
+    await switchTo('lighting');checkCamera(await context('lighting'));
+    await evaluate(`(()=>{document.getElementById('switches').value='{"1":false}';document.getElementById('variables').value='{"2":0}';document.getElementById('self-switches').value='{"2,A":true}';document.getElementById('hour').value='18.5';document.getElementById('apply-state').click();})()`);
+    await until(`!!ZiapLightingEditor.sharedContext.capture()?.scenario.selfSwitches?.['2,A']`,'Lighting scenario applied');
+    const scenarioHour=(await context('lighting')).scenario.hour;assert(Math.abs(scenarioHour-18.5)<.001);
+    await evaluate(`document.getElementById('switches').value='{"42":true}';document.getElementById('switches').dispatchEvent(new Event('input'))`);
+    await switchTo('collisions');let c=await context('collisions');checkCamera(c);assert.equal(c.scenario.switches[1],false);assert.equal(c.scenario.variables[2],0);assert.equal(c.scenario.selfSwitches['2,A'],true);assert.equal(c.scenario.hour,scenarioHour);
+    assert.equal(await evaluate(`$gameSelfSwitches.value([22,2,'A'])`),true);await evaluate(`document.getElementById('actor').value='2';document.getElementById('actor').dispatchEvent(new Event('change'))`);await until(`!!ZiapCollisionEditor.sharedContext.capture()&&ZiapCollisionEditor.state.scenario.actorId===2`,'Actor selection');
+    await switchTo('lighting');c=await context('lighting');checkCamera(c);assert.equal(c.scenario.actorId,2);assert.equal(c.scenario.selfSwitches['2,A'],true);assert.equal(await evaluate('$gameParty.leader().actorId()'),2);
+    assert.equal(await evaluate(`document.getElementById('switches').value`),'{"42":true}','Unapplied scenario draft survives a different editor');
+    assert.equal(c.scenario.switches[1],false,'The applied shared scenario remains separate from the form draft');
+    await evaluate(`document.getElementById('switches').value='{"1":false}';document.getElementById('switches').dispatchEvent(new Event('input'));document.getElementById('apply-state').click()`);
+    await until(`!!ZiapLightingEditor.sharedContext.capture()&&$gameParty.leader().actorId()===2`,'Applying state keeps the shared actor');
+    await switchTo('drawing');c=await context('drawing');checkCamera(c);assert.equal(c.scenario.actorId,2);assert.equal(c.scenario.hour,scenarioHour);assert.equal(c.scenario.switches[1],false);assert.equal(c.scenario.variables[2],0);
+    assert.equal(await evaluate('ZiapMapDrawingEditor.state.revision'),revision);assert.equal(await evaluate('JSON.stringify([...ZiapMapDrawingEditor.state.model.cells])'),cells);assert.equal(await evaluate('ZiapMapDrawingEditor.state.dirty'),true);
+    {const shot=await send('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(output,'map-context-roundtrip.png'),Buffer.from(shot.data,'base64'));}
+    const stale={...c,mapId:60,centerX:75,centerY:30,focusX:75,focusY:30};await evaluate(`ZiapMapDrawingEditor.receive({type:'mapContext',payload:{revision:100,context:${JSON.stringify(stale)}}});ZiapMapDrawingEditor.receive({type:'mapContext',payload:{revision:101,context:${JSON.stringify(c)}}})`);await ready('drawing');checkCamera(await context('drawing'));
+    await send('Page.reload');await ready('drawing');checkCamera(await context('drawing'));assert.equal(await evaluate('ZiapMapDrawingEditor.state.dirty'),true);
+    assert.deepEqual(await Promise.all(tracked.map(hash)),before);assert.deepEqual(errors,[]);
+    console.log(JSON.stringify({passed:true,realCSharpCoordinator:true,roundtrip:['drawing','lighting','collisions','lighting','drawing'],map:22,fractionalCenter:true,zoom:true,area:true,scenarioFalseZero:true,selfSwitchFormats:true,actor:true,unappliedScenarioDraftsPreserved:true,unsavedDrawingPreserved:true,latestContextWins:true,recreation:true,nativeFilesPreserved:true,errors},null,2));
+}catch(e){await fs.writeFile(path.join(output,'map-context-failure.log'),hostLog+'\n'+e.stack);throw e;}
+finally{socket?.close();browser.kill();host.stdin.end();reader.close();host.kill();await new Promise(r=>server.close(r));}

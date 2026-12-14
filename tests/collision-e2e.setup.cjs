@@ -17,10 +17,17 @@ if(scripts)fs.cpSync(path.join(original,'js'),path.join(target,'js'),{recursive:
 if(webview) {
     // WebView2 virtual hosts intentionally reject files escaping through junctions.
     const tilesets=JSON.parse(fs.readFileSync(path.join(original,'data/Tilesets.json'),'utf8')),images=new Set(['img/charactersAA/Yato/Move.png']);
-    for(const id of [22,30]) {
+    for(const id of process.argv.includes('--lighting-context')?[42]:[22,30]) {
         const map=JSON.parse(fs.readFileSync(path.join(original,`data/Map${String(id).padStart(3,'0')}.json`),'utf8'));
         for(const name of tilesets[map.tilesetId].tilesetNames)if(name)images.add(`img/tilesets/${name}.png`);
         for(const event of map.events.filter(Boolean))for(const page of event.pages)if(page.image.characterName)images.add(`img/characters/${page.image.characterName}.png`);
+        if(map.parallaxName)images.add(`img/parallaxes/${map.parallaxName}.png`);
+    }
+    if(process.argv.includes('--lighting-context')){
+        for(const actor of JSON.parse(fs.readFileSync(path.join(original,'data/Actors.json'),'utf8')).filter(Boolean))if(actor.characterName)images.add(`img/characters/${actor.characterName}.png`);
+        const system=JSON.parse(fs.readFileSync(path.join(original,'data/System.json'),'utf8'));
+        for(const vehicle of [system.boat,system.ship,system.airship])if(vehicle?.characterName)images.add(`img/characters/${vehicle.characterName}.png`);
+        for(const entry of fs.readdirSync(path.join(original,'img/system'),{withFileTypes:true}))if(entry.isFile())images.add('img/system/'+entry.name.replace(/_$/,''));
     }
     for(const relative of images)for(const suffix of ['', '_']) {const from=path.join(original,relative+suffix);if(fs.existsSync(from)){const to=path.join(target,relative+suffix);fs.mkdirSync(path.dirname(to),{recursive:true});fs.copyFileSync(from,to);}}
 }

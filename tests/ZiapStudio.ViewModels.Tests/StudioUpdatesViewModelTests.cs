@@ -85,17 +85,44 @@ public sealed class StudioUpdatesViewModelTests : IDisposable
         Assert.Equal(Path.Combine(_root, "chosen"), restarted.DownloadDirectory); Assert.Equal(0, client.Checks);
     }
 
+    [Fact]
+    public async Task UnsignedReleasesCanBeDownloadedButNeverAutomaticallyInstalled()
+    {
+        var client = new FakeClient(); var model = Model(client); var installs = 0;
+        model.InstallRequested = (_, _, _) => { installs++; return Task.FromResult(true); };
+        await model.InitializeAsync(); await model.DownloadSelectedAsync(); await model.InstallSelectedAsync();
+        Assert.False(model.CanInstall); Assert.Equal(0, installs); Assert.True(model.HasSelectedDownload);
+    }
+
+    [Fact]
+    public async Task AutomaticDownloadNeverInstallsAndExplicitInstallationMayBeCancelledOrRetried()
+    {
+        var store = Store; await store.SaveAsync(store.Defaults with { DownloadAutomatically = true });
+        var client = new FakeClient { Signed = new("not-used-by-fake-installer", new(1, "RSA-PSS-SHA256", "test", "hash", "signature")) };
+        var model = Model(client); var installs = 0;
+        model.InstallRequested = (release, path, token) =>
+        {
+            installs++; Assert.True(model.IsInstalling); Assert.False(model.CanInstall); Assert.True(File.Exists(path));
+            Assert.Equal(2, release.Manifest.Build); return Task.FromResult(false);
+        };
+        await model.InitializeAsync(); Assert.Equal(0, installs); Assert.True(model.CanInstall);
+        await model.InstallSelectedAsync(); Assert.Equal(1, installs); Assert.True(model.CanInstall); Assert.False(model.IsBusy);
+        model.InstallRequested = (_, _, _) => throw new StudioUpdateException("Preparazione fallita");
+        await model.InstallSelectedAsync(); Assert.Equal("Preparazione fallita", model.Message); Assert.True(model.CanInstall);
+    }
+
     public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
     private sealed class Handler : HttpMessageHandler
     { protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Contents) }); }
     private sealed class FakeClient : IStudioBuildClient
     {
+        public StudioSignedManifest? Signed;
         public int Checks, Downloads, LastDownloadedBuild;
         public TaskCompletionSource<StudioBuildCatalog>? Pending;
         public Task<StudioBuildCatalog> GetCatalogAsync(string channel, CancellationToken cancellationToken)
         {
             Checks++;
-            return Pending is not null ? Pending.Task.WaitAsync(cancellationToken) : Task.FromResult(new StudioBuildCatalog([new(Manifest(2), true), new(Manifest(1), false)]));
+            return Pending is not null ? Pending.Task.WaitAsync(cancellationToken) : Task.FromResult(new StudioBuildCatalog([new(Manifest(2), true, Signed), new(Manifest(1), false, Signed)]));
         }
         public Task<StudioDownloadGrant> GetDownloadAsync(StudioBuildManifest release, StudioBuildPackage package, CancellationToken cancellationToken)
         {

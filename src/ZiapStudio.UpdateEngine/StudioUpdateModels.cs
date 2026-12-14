@@ -54,7 +54,9 @@ public sealed record StudioBuildManifest
     }
 }
 
-public sealed record StudioBuildRelease(StudioBuildManifest Manifest, bool IsCurrent);
+public sealed record StudioManifestSignature(int SchemaVersion, string Algorithm, string KeyId, string ManifestSha256, string Signature);
+public sealed record StudioSignedManifest(string ManifestBase64, StudioManifestSignature Signature);
+public sealed record StudioBuildRelease(StudioBuildManifest Manifest, bool IsCurrent, StudioSignedManifest? SignedManifest = null);
 public sealed record StudioBuildCatalog(StudioBuildRelease[] Releases);
 public sealed record StudioDownloadRequest(int Build, string Channel, string Rid);
 public sealed record StudioDownloadGrant(int Build, string Rid, string FileName, long Size, string Sha256, string Url, DateTimeOffset ExpiresAt);
@@ -70,5 +72,8 @@ public sealed class StudioUpdateException(string message, Exception? inner = nul
 [JsonSerializable(typeof(StudioBuildManifest))]
 [JsonSerializable(typeof(StudioDownloadGrant))]
 [JsonSerializable(typeof(StudioDownloadRequest))]
-[JsonSerializable(typeof(StudioUpdateSettings))]
-internal sealed partial class StudioUpdateJsonContext : JsonSerializerContext;
+[JsonSerializable(typeof(StudioSignedManifest))]
+[JsonSerializable(typeof(StudioUpdateJob))]
+[JsonSerializable(typeof(StudioUpdateJournal))]
+[JsonSerializable(typeof(StudioInstalledFiles))]
+public sealed partial class StudioUpdateJsonContext : JsonSerializerContext;

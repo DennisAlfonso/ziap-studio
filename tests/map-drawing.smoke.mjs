@@ -32,7 +32,13 @@ try{
     const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params}));});
     const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
     async function until(expression,label){for(let i=0;i<400;i++){if(await evaluate(expression))return;if(errors.length)throw Error(errors.join('\n'));await delay(30);}throw Error(label+': '+await evaluate(`document.body.innerText.slice(0,2000)`));}
-    const idle=()=>until(`!!window.ZiapMapDrawingEditor?.state.model&&!ZiapMapDrawingEditor.state.loading&&!ZiapMapDrawingEditor.state.pending&&!ZiapMapDrawingEditor.state.paletteLoading&&!!ZiapMapDrawingEditor.state.brush`,'Editor idle');
+    const idle=()=>until(`!!window.ZiapMapDrawingEditor?.state.model&&!ZiapMapDrawingEditor.state.loading&&!ZiapMapDrawingEditor.state.pending&&!ZiapMapDrawingEditor.state.paletteLoading&&!ZiapMapDrawingEditor.sharedContext.pending&&!!ZiapMapDrawingEditor.state.brush`,'Editor idle');
+    async function sameView(expected){
+        const actual=await evaluate('ZiapMapDrawingEditor.exportViewState()'),saved=structuredClone(expected);
+        for(const key of ['centerX','centerY','zoom','focusX','focusY']){assert(Math.abs(actual.sharedContext[key]-saved.sharedContext[key])<.000001,key+' survives renderer recreation');delete actual.sharedContext[key];delete saved.sharedContext[key];}
+        // Camera pixels adapt to the viewport; the world center is the durable reference.
+        delete actual.cameras[String(actual.mapId)];delete saved.cameras[String(saved.mapId)];assert.deepEqual(actual,saved);
+    }
     const click=selector=>evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
     const state=()=>evaluate(`({revision:ZiapMapDrawingEditor.state.revision,dirty:ZiapMapDrawingEditor.state.dirty,error:ZiapMapDrawingEditor.state.error})`);
     const cell=(x,y,z)=>evaluate(`ZiapMapDrawingEditor.state.model.get(${x},${y},${z})`);
@@ -144,7 +150,7 @@ try{
     await click('#paste-area');await send('Input.dispatchMouseEvent',{type:'mouseMoved',...await point(9,8)});await delay(60);
     const pasteView=await evaluate('ZiapMapDrawingEditor.exportViewState()'),beforePreviewReload=await cells();
     await click('#detach');await until('ZiapMapDrawingEditor.state.detached===true','Detach paste preview');await send('Page.reload',{ignoreCache:true});await idle();
-    assert.deepEqual(await evaluate('ZiapMapDrawingEditor.state.clipboard'),copied);assert.deepEqual(await evaluate('ZiapMapDrawingEditor.exportViewState()'),pasteView);assert.equal(await cells(),beforePreviewReload);
+    assert.deepEqual(await evaluate('ZiapMapDrawingEditor.state.clipboard'),copied);await sameView(pasteView);assert.equal(await cells(),beforePreviewReload);
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await click('#detach');await until('ZiapMapDrawingEditor.state.detached===false','Reattach clipboard');
     // Copy/paste across maps keeps the source IDs and uses the target's native empty ID.
     await evaluate('ZiapMapDrawingEditor.loadMap(73)');await until('ZiapMapDrawingEditor.state.mapId===73&&!ZiapMapDrawingEditor.state.loading','Clipboard target map');await idle();
@@ -186,11 +192,11 @@ try{
     const transfer=await evaluate('ZiapMapDrawingEditor.exportViewState()'),beforeTransfer=await cells();
     await click('#detach');await until('ZiapMapDrawingEditor.state.detached===true','Detached command');
     assert.equal(await evaluate(`document.getElementById('detach').getAttribute('aria-label')`),'Riaggancia a ZIAP Studio');
-    await send('Page.reload',{ignoreCache:true});await idle();assert.deepEqual(await evaluate('ZiapMapDrawingEditor.exportViewState()'),transfer);assert.equal(await cells(),beforeTransfer);assert.equal((await state()).dirty,true);
+    await send('Page.reload',{ignoreCache:true});await idle();await sameView(transfer);assert.equal(await cells(),beforeTransfer);assert.equal((await state()).dirty,true);
     assert.deepEqual(await evaluate('ZiapMapDrawingEditor.state.clipboard'),copied);
     await history('undo',(await state()).revision);await history('redo',(await state()).revision);assert.equal(await cells(),beforeTransfer);
     await click('#detach');await until('ZiapMapDrawingEditor.state.detached===false','Reattach command');await send('Page.reload',{ignoreCache:true});await idle();
-    assert.deepEqual(await evaluate('ZiapMapDrawingEditor.exportViewState()'),transfer);assert.equal(await cells(),beforeTransfer);
+    await sameView(transfer);assert.equal(await cells(),beforeTransfer);
     const expected=await cells();await click('#save');await idle();assert.equal((await state()).dirty,false);
     const draft=JSON.parse(await fs.readFile(path.join(project,'.ziap/maps.draft.json'),'utf8'));assert(draft.maps[22].cells.length>41);
     await click('#publish');await idle();assert(!await evaluate(`document.getElementById('notice').textContent.includes('cambiat')`));

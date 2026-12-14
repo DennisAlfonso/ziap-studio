@@ -297,6 +297,11 @@ public sealed class StoryNavigatorViewModel : INotifyPropertyChanged, IDisposabl
         @event.IsSelected = true;
         @event.IsExpanded = true;
     }
+    public void ClearEventSelection()
+    {
+        if (SelectedEvent is not null) SelectedEvent.IsSelected = false;
+        SelectedEvent = null; SelectedPage = null; SelectedCommonEvent = null;
+    }
 
     public void SelectPage(StoryPageNavigatorItemViewModel page)
     {

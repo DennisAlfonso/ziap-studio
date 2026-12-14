@@ -166,6 +166,9 @@ public sealed class FusionBossBarViewModel : INotifyPropertyChanged
     }
 
     /// <summary>Registra i colori scritti a mano nelle due caselle, se sono cambiati.</summary>
+    public bool HasPendingChanges => !string.Equals(_color1Text.Trim(), _color1, StringComparison.OrdinalIgnoreCase) ||
+        !string.Equals(_color2Text.Trim(), _color2, StringComparison.OrdinalIgnoreCase);
+
     public bool CommitTexts()
     {
         if (string.Equals(_color1Text.Trim(), _color1, StringComparison.OrdinalIgnoreCase) &&

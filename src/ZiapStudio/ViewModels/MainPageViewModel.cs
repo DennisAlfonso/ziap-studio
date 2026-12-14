@@ -65,6 +65,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
     private string _statusMessage = "Scegli una cartella per iniziare.";
     private bool _isBusy;
     private bool _isInitialized;
+    private readonly ZiapStudio.Services.Maps.MapContextCoordinator _mapContexts = new();
+    private System.Text.Json.Nodes.JsonObject? _pendingMapContext;
     private DocumentTabViewModel? _selectedDocument;
     private bool _isRemoteLocalizationChecking;
     private string _remoteLocalizationMessage = "Apri un progetto ZIAP per verificare la localizzazione.";
@@ -274,6 +276,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         get => _selectedDocument;
         set
         {
+            if (!ReferenceEquals(_selectedDocument, value)) TransferMapContext(_selectedDocument, value);
             if (SetProperty(ref _selectedDocument, value))
             {
                 OnPropertyChanged(nameof(IsProjectOverviewSelected));
@@ -318,6 +321,52 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 NotifyEditingPropertiesChanged();
             }
         }
+    }
+
+    private static MapContextEndpoint? MapEndpoint(DocumentTabViewModel? tab) =>
+        tab?.MapDrawing?.MapContext ?? tab?.Lighting?.MapContext ?? tab?.Collisions?.MapContext ?? tab?.FusionStory?.MapContext;
+
+    private void ConfigureMapContext(DocumentTabViewModel tab)
+    {
+        if (MapEndpoint(tab) is not { } endpoint || CurrentProject is not { } project) return;
+        var root = project.Path;
+        endpoint.AvailableTools = ZiapStudio.Services.Maps.MapContextCoordinator.Resources.Where(p => FindExplorerItem(ProjectExplorerNodes, new Uri(p.Value)) is not null).Select(p => p.Key).ToArray();
+        endpoint.GetMapContext = id => _mapContexts.ForMap(root, id);
+        endpoint.CanAccept = id => File.Exists(Path.Combine(root, $"data/Map{id:000}.json")) && (
+            tab.MapDrawing?.Document.Maps.Any(m => m.Id == id && m.Exists) == true ||
+            tab.Lighting?.Document.Maps.Any(m => m.Id == id) == true ||
+            tab.Collisions?.Document.Maps.Any(m => m.Id == id && m.Exists) == true ||
+            tab.FusionStory?.Document.Workspace.Maps.Any(m => m.Id == id) == true);
+        endpoint.Navigate = (tool, context) => SwitchMapToolAsync(root, tool, context);
+    }
+    private void TransferMapContext(DocumentTabViewModel? previous, DocumentTabViewModel? next)
+    {
+        if (CurrentProject is not { } project) return;
+        if (_pendingMapContext is null && MapEndpoint(previous)?.Current is { } source) _mapContexts.Publish(project.Path, source);
+        var context = _pendingMapContext ?? _mapContexts.Latest(project.Path);
+        if (context is null || MapEndpoint(next) is not { } target) return;
+        if (target.CanAccept?.Invoke(context["mapId"]!.GetValue<int>()) == false)
+        { ErrorMessage = "La mappa condivisa non è disponibile in questo strumento."; return; }
+        target.Receive(context);
+    }
+    private async Task SwitchMapToolAsync(string root, string tool, System.Text.Json.Nodes.JsonObject context)
+    {
+        if (CurrentProject?.Path != root) throw new InvalidOperationException("Il progetto è cambiato.");
+        if (!ZiapStudio.Services.Maps.MapContextCoordinator.Resources.TryGetValue(tool, out var resource)) throw new InvalidOperationException("Strumento non disponibile.");
+        var item = FindExplorerItem(ProjectExplorerNodes, new Uri(resource)) ?? throw new InvalidOperationException("Questo strumento non è disponibile nel progetto.");
+        var transfer = _mapContexts.Publish(root, context);
+        _pendingMapContext = transfer;
+        try
+        {
+            await OpenDocumentAsync(item);
+            var target = MapEndpoint(SelectedDocument);
+            if (target?.Tool != tool) throw new InvalidOperationException("Lo strumento non è stato aperto.");
+            if (target.CanAccept?.Invoke(transfer["mapId"]!.GetValue<int>()) == false) throw new InvalidOperationException("La mappa non è disponibile nello strumento di destinazione.");
+            if (!System.Text.Json.Nodes.JsonNode.DeepEquals(target.Incoming, transfer)) target.Receive(transfer);
+            if (SelectedDocument?.MapDrawing is { IsDetached: true } drawing) ZiapStudio.Views.MapDrawingWindowCoordinator.Show(drawing);
+            if (SelectedDocument?.Lighting is { IsDetached: true } lighting) ZiapStudio.Views.LightingWindowCoordinator.Show(lighting);
+        }
+        finally { _pendingMapContext = null; }
     }
 
     public bool IsProjectOverviewSelected => SelectedDocument?.IsProjectOverview == true;
@@ -454,6 +503,27 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<DocumentTabViewModel> DirtyDocuments =>
         OpenDocuments.Where(document => document.IsDirty).ToArray();
+
+    public bool HasShutdownBlockingOperations => IsBusy || IsAuthenticationBusy || IsRemoteLocalizationChecking || IsPreflightScanning ||
+        OpenDocuments.Any(document => document.Git?.IsBusy == true || document.FusionStory?.IsAuthoringBusy == true || document.FusionStory?.Composer.IsBusy == true);
+
+    public void CommitPendingDocumentEdits()
+    {
+        foreach (var document in OpenDocuments.ToArray())
+        {
+            document.FusionBoss?.CommitPendingEdits();
+            document.FusionEnemy?.CommitPendingEdits();
+        }
+    }
+
+    public void ReturnExternalEditors()
+    {
+        foreach (var document in OpenDocuments)
+        {
+            document.MapDrawing?.ReturnExternalSurfaces();
+            document.Lighting?.ReturnExternalSurfaces();
+        }
+    }
 
     public string StatusMessage
     {
@@ -1490,6 +1560,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 throw new DocumentLoadException(
                     $"Il documento '{item.Document.DisplayName}' non ha una vista disponibile.");
             }
+            ConfigureMapContext(tab);
             tab.PropertyChanged += DocumentTab_PropertyChanged;
             if (tab.EditSession is { } editSession)
             {
@@ -1580,6 +1651,13 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         // Il testo digitato nei campi di Boss Battle va registrato prima del controllo dirty.
         document.FusionBoss?.CommitPendingEdits();
         document.FusionEnemy?.CommitPendingEdits();
+        if (document.HasPendingEdits)
+        {
+            var invalid = new DocumentSaveResult { Status = DocumentSaveStatus.ValidationFailed,
+                Message = "Completa le modifiche in attesa o correggi i campi non validi prima di salvare, oppure scegli esplicitamente di non salvare." };
+            ApplySaveResult(document, invalid);
+            return invalid;
+        }
         if (IsBusy || !document.IsDirty)
         {
             return null;
@@ -1590,7 +1668,18 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         try
         {
             DocumentSaveResult result;
-            if (document.FusionAudio is { } fusionAudio && CurrentProject is { } project)
+            if (document.FusionStory is { } story)
+            {
+                if (!story.CanSaveToStaging) result = new DocumentSaveResult { Status = DocumentSaveStatus.ValidationFailed,
+                    Message = "La localizzazione Story richiede un intervento prima del salvataggio nello staging." };
+                else
+                {
+                    await story.SaveToStagingAsync();
+                    result = new DocumentSaveResult { Status = story.IsDirty ? DocumentSaveStatus.Failed : DocumentSaveStatus.Saved,
+                        Message = story.IsDirty ? story.AuthoringMessage : null };
+                }
+            }
+            else if (document.FusionAudio is { } fusionAudio && CurrentProject is { } project)
             {
                 result = await SaveFusionAudioAsync(project, fusionAudio);
             }
@@ -1722,6 +1811,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
             return false;
         }
 
+        CommitPendingDocumentEdits();
         var dirtyDocuments = DirtyDocuments;
         foreach (var document in dirtyDocuments)
         {

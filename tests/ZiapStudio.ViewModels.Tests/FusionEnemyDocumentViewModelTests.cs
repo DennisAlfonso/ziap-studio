@@ -40,9 +40,11 @@ public sealed class FusionEnemyDocumentViewModelTests : IDisposable
 
         name.Text = "Vermiglio Furioso";
         Assert.False(viewModel.Session.IsDirty);
+        Assert.True(viewModel.HasPendingEdits);
         Assert.True(viewModel.CommitPendingEdits());
 
         Assert.True(viewModel.Session.IsDirty);
+        Assert.False(viewModel.HasPendingEdits);
         Assert.True(name.IsModified);
         Assert.Equal("Vermiglio Furioso", viewModel.Title);
         Assert.True(viewModel.SelectedRow!.IsModified);
@@ -51,6 +53,20 @@ public sealed class FusionEnemyDocumentViewModelTests : IDisposable
         Assert.True(viewModel.Session.Undo());
         Assert.Equal("Vermiglio", name.Text);
         Assert.False(viewModel.SelectedRow!.IsModified);
+    }
+
+    [Fact]
+    public async Task InvalidPendingInputRemainsVisibleToTheShutdownGuard()
+    {
+        var viewModel = await CreateAsync();
+        var tab = DocumentTabViewModel.CreateFusionEnemy(viewModel.Document, viewModel);
+        var field = viewModel.StatFields.First();
+        field.Text = "not a number";
+        viewModel.CommitPendingEdits();
+        Assert.True(field.HasError);
+        Assert.True(viewModel.HasPendingEdits);
+        Assert.True(tab.HasPendingEdits);
+        Assert.True(tab.IsDirty);
     }
 
     [Fact]

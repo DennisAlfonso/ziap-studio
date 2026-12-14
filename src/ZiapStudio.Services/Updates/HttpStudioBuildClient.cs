@@ -26,6 +26,7 @@ public sealed class HttpStudioBuildClient(HttpClient http, Uri catalogEndpoint, 
         {
             if (release?.Manifest is null) throw new StudioUpdateException("Versione priva di manifest.");
             release.Manifest.Validate();
+            if (release.SignedManifest is not null) StudioReleaseTrust.Default.Verify(release.SignedManifest, release.Manifest);
             if (release.Manifest.Channel != channel) throw new StudioUpdateException("Il catalogo contiene una versione di un altro canale.");
         }
         if (catalog.Releases.Select(r => r.Manifest.Build).Distinct().Count() != catalog.Releases.Length || catalog.Releases.Count(r => r.IsCurrent) > 1)
@@ -72,7 +73,7 @@ public sealed class HttpStudioBuildClient(HttpClient http, Uri catalogEndpoint, 
 
     private static async Task<byte[]> ReadSmallResponseAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        const int limit = 8 * 1024 * 1024; // Current release + 50 archived manifests, each bounded by the server.
+        const int limit = 20 * 1024 * 1024; // 51 manifests plus their exact signed bytes (base64).
         if (response.Content.Headers.ContentLength > limit) throw new StudioUpdateException("Risposta del servizio aggiornamenti troppo grande.");
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var memory = new MemoryStream();

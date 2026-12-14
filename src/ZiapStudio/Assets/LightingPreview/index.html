@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Illuminazione · ZIAP Studio</title>
 <link rel="stylesheet" href="lighting.css">
-<link rel="stylesheet" href="https://studio.ziap/EditorUi/editor-ui.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/map-playtest.css"></head>
+<link rel="stylesheet" href="https://studio.ziap/EditorUi/editor-ui.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/map-playtest.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/map-context.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/region-palette.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/map-navigation.css"></head>
 <body data-editor="lighting">
 <header><div><span class="eyebrow">MAPS</span><h1>Illuminazione</h1></div><div id="identity" class="muted">Caricamento del progetto…</div><span class="grow"></span><button id="detach" disabled>Sgancia da ZIAP Studio</button><button id="undo" title="Annulla (Ctrl+Z)" disabled>↶</button><button id="redo" title="Ripeti (Ctrl+Y)" disabled>↷</button><button id="discard" disabled>Ripristina mappa</button><button id="save" class="primary" disabled>Salva</button></header>
 <main>
@@ -85,6 +85,7 @@
   <label>Direzione giocatore<select id="player-direction"><option value="2">Basso</option><option value="4">Sinistra</option><option value="6">Destra</option><option value="8">Alto</option></select></label>
   <label class="check"><input id="lighting-enabled" type="checkbox" checked> Effetti luce attivi nelle opzioni</label>
   <details open><summary>Switch, variabili e luci condizionali</summary><label>Switch (ID → booleano)<textarea id="switches" rows="2" spellcheck="false">{}</textarea></label><label>Variabili (ID → valore)<textarea id="variables" rows="2" spellcheck="false">{}</textarea></label><label>Self Switch (“evento,lettera” → booleano)<textarea id="self-switches" rows="2" spellcheck="false">{}</textarea></label><label>ID luci accese/spente<textarea id="light-states" rows="2" spellcheck="false">{}</textarea></label></details>
+  <p id="scenario-draft-status" class="muted small" role="status" hidden>Campi non applicati conservati. Applica stato per usarli nell’anteprima.</p>
   <button id="apply-state" class="primary">Applica stato</button><button id="save-scenario">Salva scenario</button><button id="reset-state">Stato iniziale</button>
   <label>Importa stato da playtest<textarea id="runtime-state" rows="3" placeholder="Incolla qui il JSON esportato dal playtest" spellcheck="false"></textarea></label><button id="import-state">Importa stato</button>
   <h3>Risoluzione degli eventi</h3><div id="diagnostics" class="muted small"></div>
@@ -108,5 +109,5 @@
  <div class="two"><label>Colore<input id="tile-new-color" type="color" value="#ffe599"></label><label>Raggio in pixel<input id="tile-new-radius" type="number" min="0" max="999999" step="1" value="96"></label></div>
  <p id="tile-new-hint" class="muted small"></p><div><button id="tile-new-cancel">Annulla</button><button id="tile-new-confirm" class="primary">Crea regola</button></div>
 </dialog>
-<script src="https://studio.ziap/EditorUi/editor-icons.js"></script><script src="https://studio.ziap/MapRuntime/ZDP_FusionMaps.js"></script><script src="lighting-navigation.js"></script><script src="lighting-tile-runtime.js"></script><script src="lighting-runtime.js"></script><script src="lighting-tiles.js"></script><script src="https://studio.ziap/EditorUi/map-playtest.js"></script><script src="lighting-editor.js"></script>
+<script src="https://studio.ziap/EditorUi/editor-icons.js"></script><script src="https://studio.ziap/MapRuntime/ZDP_FusionMaps.js"></script><script src="lighting-navigation.js"></script><script src="lighting-tile-runtime.js"></script><script src="lighting-runtime.js"></script><script src="lighting-tiles.js"></script><script src="https://studio.ziap/EditorUi/map-playtest.js"></script><script src="https://studio.ziap/EditorUi/map-context.js"></script><script src="https://studio.ziap/EditorUi/region-palette.js"></script><script src="https://studio.ziap/EditorUi/map-navigation-geometry.js"></script><script src="https://studio.ziap/EditorUi/map-navigation.js"></script><script src="lighting-editor.js"></script>
 </body></html>

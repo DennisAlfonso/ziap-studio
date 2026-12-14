@@ -25,7 +25,7 @@ public sealed class MapDrawingEditorView : UserControl
     internal void ReleaseRenderer()
     {
         if(_closed)return;_safetyTimer.Stop();_generation++;
-        if(_model is not null)_model.PropertyChanged-=Changed;
+        if(_model is not null){_model.PropertyChanged-=Changed;_model.MapContext.Received-=ContextReceived;}
         if(_web.CoreWebView2 is{} core)core.WebMessageReceived-=Message;
         _ready=false;_closed=true;_web.Close();
     }
@@ -44,9 +44,9 @@ public sealed class MapDrawingEditorView : UserControl
     {
         if(DataContext is not MapDrawingDocumentViewModel model||ReferenceEquals(model,_model)&&!_closed)return;
         var generation=++_generation;
-        if(_model is not null)_model.PropertyChanged-=Changed;
+        if(_model is not null){_model.PropertyChanged-=Changed;_model.MapContext.Received-=ContextReceived;}
         if(_closed||_model is not null){if(!_closed)_web.Close();_web=new(){DefaultBackgroundColor=Windows.UI.Color.FromArgb(255,24,28,34)};Content=_web;}
-        _closed=false;_ready=false;_model=model;model.PropertyChanged+=Changed;
+        _closed=false;_ready=false;_model=model;model.PropertyChanged+=Changed;model.MapContext.Received+=ContextReceived;
         model.RefreshSafety();_safetyTimer.Start();
         try
         {
@@ -75,6 +75,7 @@ public sealed class MapDrawingEditorView : UserControl
             p.StartsWith("/data/",StringComparison.Ordinal)&&p.EndsWith(".json",StringComparison.OrdinalIgnoreCase)||
             p.StartsWith("/img/",StringComparison.Ordinal)&&(p.EndsWith(".png",StringComparison.OrdinalIgnoreCase)||p.EndsWith(".png_",StringComparison.OrdinalIgnoreCase));
     }
+    private void ContextReceived(object? sender,EventArgs e){if(_ready&&_model is{} model)Post(new{type="mapContext",payload=model.MapContext.Envelope});}
     private void Post(object message){if(!_closed)_web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(message,JsonOptions));}
     private void Changed(object? sender,PropertyChangedEventArgs e)
     {
@@ -89,10 +90,14 @@ public sealed class MapDrawingEditorView : UserControl
         {
             if(args.WebMessageAsJson.Length>32*1024*1024)throw new InvalidOperationException("Messaggio troppo grande.");
             var m=JsonNode.Parse(args.WebMessageAsJson)!.AsObject();request=m["requestId"]?.GetValue<int>();
+            if(m["type"]?.GetValue<string>()=="mapContextNavigate"&&m["viewState"] is JsonObject contextView)_model.ViewState=contextView.DeepClone().AsObject();
+            if (MapNavigationHost.Handles(m)) { var navigationResponse=await MapNavigationHost.HandleAsync(_model.Document.ProjectPath, m); if(generation==_generation)Post(navigationResponse); return; }
+            if (RegionRegistryHost.Handles(m)) { var regionResponse=await RegionRegistryHost.HandleAsync(_model.Document.ProjectPath, m); if(generation==_generation)Post(regionResponse); return; }
+            if(await MapContextHost.HandleAsync(_model.MapContext,m))return;
             if (MapPlaytestHost.Handles(m)) { var response = await MapPlaytestHost.HandleAsync(_model.Document.ProjectPath, m, _model.PlaytestSceneAsync); if (generation == _generation) Post(response); return; }
             switch(m["type"]?.GetValue<string>())
             {
-                case "ready":_ready=true;var library=await _model.LoadLibraryAsync();if(generation==_generation)Post(new{type="bootstrap",workspace=_model.Document,viewState=_model.ViewState,clipboard=_model.Clipboard,library,safety=_model.RefreshSafety(),detached=_model.IsDetached});break;
+                case "ready":_ready=true;var library=await _model.LoadLibraryAsync();if(generation==_generation)Post(new{type="bootstrap",workspace=_model.Document,viewState=_model.ViewState,clipboard=_model.Clipboard,library,sharedContext=_model.MapContext.Envelope,localContext=_model.MapContext.Current,contextTools=_model.MapContext.AvailableTools,safety=_model.RefreshSafety(),detached=_model.IsDetached});break;
                 case "libraryReload":case "libraryEdit":
                     try
                     {
@@ -106,16 +111,20 @@ public sealed class MapDrawingEditorView : UserControl
                     var cells=m["cells"]!.AsArray().Select(c=>new FusionMapCell(c![0]!.GetValue<int>(),c[1]!.GetValue<int>(),c[2]!.GetValue<int>(),c[3]!.GetValue<int>(),c[4]!.GetValue<int>())).ToArray();
                     _model.Apply(m["mapId"]!.GetValue<int>(),cells,m["revision"]!.GetValue<int>());Post(new{type="ack",requestId=request,state=_model.EditingState()});break;
                 case "undo":if(!_model.Undo())Post(new{type="editing",state=_model.EditingState()});break;
+                case "restoreOriginal":
+                    var area=m["area"]!.AsObject();
+                    _model.RestoreOriginal(m["mapId"]!.GetValue<int>(),area["x"]!.GetValue<int>(),area["y"]!.GetValue<int>(),area["width"]!.GetValue<int>(),area["height"]!.GetValue<int>(),m["layers"]!.AsArray().Select(n=>n!.GetValue<int>()).ToArray(),m["revision"]!.GetValue<int>());
+                    Post(new{type="ack",requestId=request,state=_model.EditingState()});break;
                 case "redo":if(!_model.Redo())Post(new{type="editing",state=_model.EditingState()});break;
                 case "save":var saved=await _model.SaveFromUiAsync();if(generation==_generation)Post(new{type="result",message=saved?.Message??"Bozza salvata.",state=_model.EditingState()});break;
-                case "publish":var result=await _model.PublishAsync();if(generation==_generation)Post(new{type="result",message=result.Message??"Pubblicazione non completata.",status=result.Status.ToString(),state=_model.EditingState()});break;
+                case "publish":var result=await _model.PublishAsync();if(generation==_generation)Post(new{type="result",message=result.Message??"Pubblicazione non completata.",status=result.Status.ToString(),state=_model.EditingState(),comparison=_model.ComparisonState()});break;
                 case "revalidate":await _model.RevalidateAsync();if(generation==_generation)Post(new{type="revalidated",state=_model.EditingState()});break;
                 case "toggleDetach":
                     _model.ViewState=m["viewState"]?.DeepClone() as JsonObject;
                     if(_model.IsDetached)await MapDrawingWindowCoordinator.AttachAsync(_model,captureState:false);
                     else MapDrawingWindowCoordinator.Detach(_model);
                     break;
-                case "viewState":_model.ViewState=m["state"]?.DeepClone() as JsonObject;break;
+                case "viewState":_model.ViewState=m["state"]?.DeepClone() as JsonObject;MapContextHost.Remember(_model.MapContext,_model.ViewState);break;
                 case "clipboard":_model.Clipboard=m["clipboard"]?.DeepClone() as JsonObject;break;
             }
         }

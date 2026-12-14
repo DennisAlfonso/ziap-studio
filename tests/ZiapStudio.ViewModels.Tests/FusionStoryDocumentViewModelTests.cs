@@ -15,6 +15,29 @@ namespace ZiapStudio.ViewModels.Tests;
 public sealed class FusionStoryDocumentViewModelTests
 {
     [Fact]
+    public void EmptyInitialMapStillProvidesAContextForTheGraphicalEditors()
+    {
+        using var fixture=new StoryEditorFixture();using var model=fixture.CreateViewModel(workspace:new(){Maps=[new(){Id=1,Name="Vuota",SourcePath="data/Map001.json",Width=10,Height=6}]});
+        Assert.True(model.HasMapContext);Assert.Equal(5,ZiapStudio.Services.Maps.MapContextCoordinator.Number(model.MapContext.Current!,"centerX"));Assert.Equal(3,ZiapStudio.Services.Maps.MapContextCoordinator.Number(model.MapContext.Current!,"centerY"));
+        model.MapContext.AvailableTools=["drawing","story"];Assert.True(model.CanOpenContextDrawing);Assert.False(model.CanOpenContextLighting);Assert.False(model.CanOpenContextCollisions);
+    }
+    [Fact]
+    public void SharedBridgeContextSelectsNearbyEventWithoutMovingCameraOrDiscardingArea()
+    {
+        using var fixture=new StoryEditorFixture();
+        var workspace=new StoryWorkspace { Maps=[new() { Id=1,Name="Ponte",SourcePath="data/Map001.json",Width=60,Height=30,Events=[
+            new() { Id=1,Name="Ponte",X=12,Y=9,Pages=[new() { Number=1,Trigger=0 },new() { Number=2,Trigger=0 }] },
+            new() { Id=2,Name="Lontano",X=50,Y=20,Pages=[new() { Number=1,Trigger=0 }] }] }] };
+        using var model=fixture.CreateViewModel(workspace:workspace);
+        var context=System.Text.Json.Nodes.JsonNode.Parse("""{"schema":"ziap.map-context/v1","mapId":1,"centerX":14.25,"centerY":10.75,"zoom":1.6,"focusX":13.5,"focusY":9.5,"selection":{"area":{"x":12,"y":8,"width":3,"height":3}},"scenario":{"switches":{"1":false},"variables":{"2":0}}}""")!.AsObject();
+        model.MapContext.Receive(context);Assert.Equal(1,model.Navigator.SelectedEvent!.Event.Id);Assert.Single(model.MapContextEvents);
+        Assert.Equal(14.25,ZiapStudio.Services.Maps.MapContextCoordinator.Number(model.MapContext.Current!,"centerX"));Assert.Equal(1.6,ZiapStudio.Services.Maps.MapContextCoordinator.Number(model.MapContext.Current!,"zoom"));
+        model.Navigator.SelectPage(model.Navigator.SelectedEvent.Pages[1]);
+        Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(context["selection"]!["area"],model.MapContext.Current!["selection"]!["area"]));Assert.False(model.MapContext.Current["scenario"]!["switches"]!["1"]!.GetValue<bool>());
+        context["selection"]!["area"]!["x"]=30;context["selection"]!["area"]!["y"]=15;context["focusX"]=30.5;context["focusY"]=15.5;
+        model.MapContext.Receive(context);Assert.Empty(model.MapContextEvents);Assert.Null(model.Navigator.SelectedEvent);Assert.Empty(model.Blocks);Assert.Contains("nessun evento",model.MapContextSummary);
+    }
+    [Fact]
     public async Task MapLinkDeepLinkReloadsNativeEventsAndSelectsTheCorrectCommand()
     {
         using var fixture = new StoryEditorFixture(); var reloads = 0;
@@ -33,6 +56,7 @@ public sealed class FusionStoryDocumentViewModelTests
     {
         using var fixture = new StoryEditorFixture();
         using var viewModel = fixture.CreateViewModel();
+        var tab = DocumentTabViewModel.CreateFusionStory(viewModel.Document, viewModel);
         await viewModel.BeginEditingAsync();
 
         var fields = viewModel.LocalizationFields;
@@ -47,6 +71,8 @@ public sealed class FusionStoryDocumentViewModelTests
         Assert.Same(blocks, viewModel.Blocks);
         Assert.Same(selectedBlock, viewModel.SelectedBlock);
         Assert.True(viewModel.CanSaveToStaging);
+        Assert.True(viewModel.IsDirty);
+        Assert.True(tab.IsDirty);
         Assert.True(viewModel.CanUndoLocalization);
 
         viewModel.UndoLocalization();
@@ -59,6 +85,8 @@ public sealed class FusionStoryDocumentViewModelTests
         await viewModel.SaveToStagingAsync();
         Assert.Equal("Canonical saved", Assert.Single(viewModel.LocalizationFields).Value);
         Assert.False(viewModel.CanSaveToStaging);
+        Assert.False(viewModel.IsDirty);
+        Assert.False(tab.IsDirty);
 
         viewModel.LocalizationFields[0].Value = "Temporary";
         viewModel.DiscardLocalization();
@@ -97,7 +125,7 @@ public sealed class FusionStoryDocumentViewModelTests
             File.WriteAllText(Path.Combine(_root, "locales", "it", "dialogue", "mdv.json"), Content);
         }
 
-        public FusionStoryDocumentViewModel CreateViewModel(Func<FusionStoryWorkspaceDocument>? reload = null)
+        public FusionStoryDocumentViewModel CreateViewModel(Func<FusionStoryWorkspaceDocument>? reload = null, StoryWorkspace? workspace = null)
         {
             var fileSystem = new FileSystemService();
             var snapshots = new DocumentSnapshotService(fileSystem);
@@ -123,7 +151,7 @@ public sealed class FusionStoryDocumentViewModelTests
                 new FusionStoryWorkspaceDocument
                 {
                     ProjectPath = _root,
-                    Workspace = new StoryWorkspace
+                    Workspace = workspace ?? new StoryWorkspace
                     {
                         Maps =
                         [

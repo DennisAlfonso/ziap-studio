@@ -171,6 +171,43 @@ public sealed class MapDrawingTests
         Assert.Equal(ProjectWriteFailure.RevalidationRequired,Assert.Throws<ProjectWriteException>(()=>guard.CompleteValidation(generation)).Failure);
         Assert.True(guard.Refresh().Blocked);
     }
+    [Fact]
+    public async Task AppliedComparisonIsIndependentOfDraftAndUpdatesOnlyAfterPublication()
+    {
+        using var w=new TestWorkspace();var(service,p)=Setup(w);var initial=FusionMapRuntimeService.Compile(Map(),Sources(),48,[new(1,1,0,2,2816)]);
+        w.WriteFile(FusionMapRuntimeService.DataPath,new JsonObject{["schema"]=FusionMapRuntimeService.Schema,["maps"]=new JsonObject{["1"]=initial}}.ToJsonString());
+        var doc=await Open(service,p);var session=await service.LoadDraftAsync(doc);var loaded=await service.LoadMapAsync(doc,session,1);
+        Assert.True(loaded.Comparison!.HasAppliedMap);Assert.Null(loaded.Comparison.Error);var applied=loaded.Comparison.AppliedEntry!.ToJsonString();
+        session.Apply(1,[new(2,2,3,2,1)],doc.Tilesets,48,session.Revision);Assert.NotEqual(applied,session.Entry(1).ToJsonString());
+        Assert.Equal(DocumentSaveStatus.Saved,(await service.SaveAsync(doc,session)).Status);Assert.Equal(applied,session.Comparison(1,doc.Tilesets,48).AppliedEntry!.ToJsonString());
+        var plugin=File.ReadAllBytes(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../src/ZiapStudio/Assets/MapRuntime/ZDP_FusionMaps.js")));
+        var published=await service.PublishAsync(doc,session,plugin);Assert.Equal(DocumentSaveStatus.Saved,published.Status);
+        Assert.Equal(session.Entry(1).ToJsonString(),session.Comparison(1,doc.Tilesets,48).AppliedEntry!.ToJsonString());
+        loaded.Comparison.AppliedEntry["cells"]=new JsonArray();Assert.NotEmpty(session.Comparison(1,doc.Tilesets,48).AppliedEntry!["cells"]!.AsArray());
+        Assert.Equal(Map().ToJsonString(),File.ReadAllText(Path.Combine(w.RootPath,"data/Map001.json")));
+    }
+    [Fact]
+    public async Task RestoreOriginalPreservesExcludedLayersAndOutsideTilesAsOneUndo()
+    {
+        using var w=new TestWorkspace();var(service,p)=Setup(w);var map=Map();map["data"]![7]=2816+34;map["data"]![4*36+7]=5;map["data"]![5*36+7]=232;w.WriteFile("data/Map001.json",map.ToJsonString());
+        var doc=await Open(service,p);var session=await service.LoadDraftAsync(doc);await service.LoadMapAsync(doc,session,1);
+        session.Apply(1,[new(1,1,0,2,2816),new(1,1,1,2,1),new(1,1,2,2,2),new(1,1,3,2,3),new(2,1,0,2,2817)],doc.Tilesets,48,session.Revision);
+        var before=session.Entry(1).ToJsonString();var revision=session.Revision;session.RestoreOriginal(1,1,1,1,1,[0,3],doc.Tilesets,48,revision);
+        var restored=session.Entry(1).ToJsonString();Assert.NotEqual(before,restored);Assert.Equal(revision+1,session.Revision);
+        var remaining=MapDrawingSession.ReadCells(session.Entry(1));Assert.DoesNotContain(remaining,c=>c.X==1&&c.Y==1&&c.Layer is 0 or 3);Assert.Contains(remaining,c=>c.X==2&&c.Y==1&&c.TileId==2817);Assert.Contains(remaining,c=>c.X==1&&c.Y==1&&c.Layer==1);Assert.Contains(remaining,c=>c.Layer==2);
+        Assert.Equal(map.ToJsonString(),session.Native(1).ToJsonString());Assert.Equal(map.ToJsonString(),File.ReadAllText(Path.Combine(w.RootPath,"data/Map001.json")));
+        Assert.True(session.Undo(1,doc.Tilesets,48));Assert.Equal(before,session.Entry(1).ToJsonString());Assert.True(session.Redo(1,doc.Tilesets,48));Assert.Equal(restored,session.Entry(1).ToJsonString());
+        var current=session.Revision;Assert.Throws<InvalidOperationException>(()=>session.RestoreOriginal(1,5,5,int.MaxValue,1,[0],doc.Tilesets,48,current));Assert.Throws<InvalidOperationException>(()=>session.RestoreOriginal(1,0,0,1,1,[0,0],doc.Tilesets,48,current));Assert.Throws<InvalidOperationException>(()=>session.RestoreOriginal(1,0,0,1,1,[0],doc.Tilesets,48,current-1));Assert.Equal(restored,session.Entry(1).ToJsonString());
+    }
+    [Fact]
+    public async Task CorruptOrStaleAppliedComparisonIsReportedWithoutReplacingTheDraft()
+    {
+        using var w=new TestWorkspace();var(service,p)=Setup(w);var doc=await Open(service,p);var session=await service.LoadDraftAsync(doc);await service.LoadMapAsync(doc,session,1);var before=session.Entry(1).ToJsonString();
+        session.CaptureApplied(System.Text.Encoding.UTF8.GetBytes("{broken"));Assert.NotNull(session.Comparison(1,doc.Tilesets,48).Error);Assert.Equal(before,session.Entry(1).ToJsonString());
+        var entry=FusionMapRuntimeService.Compile(Map(),Sources(),48,[new(1,1,0,2,2816)]);entry["geometryHash"]="changed";
+        session.CaptureApplied(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new JsonObject{["schema"]=FusionMapRuntimeService.Schema,["maps"]=new JsonObject{["1"]=entry}}));Assert.NotNull(session.Comparison(1,doc.Tilesets,48).Error);
+        session.CaptureApplied(null);Assert.False(session.Comparison(1,doc.Tilesets,48).HasAppliedMap);Assert.Null(session.Comparison(1,doc.Tilesets,48).Error);
+    }
     private sealed class FakeMaker : IRpgMakerProcessProvider
     {
         public bool Running,Failure;

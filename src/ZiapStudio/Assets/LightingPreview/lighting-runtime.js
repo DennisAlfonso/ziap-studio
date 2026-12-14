@@ -3,7 +3,7 @@
     "use strict";
     const root = window.ZIAP_PROJECT_ROOT || "https://project.ziap/";
     const state = { workspace: null, app: null, sprites: null, overlay: null, mapId: 0, selected: null,
-        playing: true, frame: 0, clock: 1700000000000, seed: 39123, zoom: 1, fit: true, pins: new Map(), diagnostics: [], scenario: {}, comparison: null };
+        playing: true, frame: 0, clock: 1700000000000, seed: 39123, zoom: 1, fit: true, pins: new Map(), diagnostics: [], scenario: {}, comparison: null, hasMapDrawingData: true };
     const NativeDate = Date;
     const canvas = document.getElementById("stage");
     const viewport = document.getElementById("viewport");
@@ -80,6 +80,7 @@
         for (const [key, value] of Object.entries(scenario.selfSwitches || {})) {
             const [event, letter] = key.split(","); $gameSelfSwitches.setValue([state.mapId, +event, letter], !!value);
         }
+        window.ZiapMapContext?.applyActor(scenario.actorId);
         ConfigManager.cLighting = scenario.enabled !== false;
         $gamePlayer.locate(scenario.playerX || 0, scenario.playerY || 0); $gamePlayer.setDirection(scenario.direction || 2);
     }
@@ -89,10 +90,13 @@
         Community.Lighting.saveTime(Math.floor(hour), Math.floor((hour % 1) * 60));
     }
     async function loadMap(mapId, map, scenario = {}, camera = null, options = {}) {
+        if(options.hasMapDrawingData!==undefined)state.hasMapDrawingData=options.hasMapDrawingData;
         clearSprites(); state.mapId = mapId; state.frame = 0; state.clock = Math.max(state.clock, NativeDate.now()); state.renderOnly = true;
         state.diagnostics = []; state.pins.clear();state.managedEvents=[];
         $dataMap = structuredClone(map); DataManager.onLoad($dataMap);
-        await FHD.FusionMaps.loadProject(mapId,$dataMap,$dataTilesets,$dataSystem.tileSize||48,root);
+        // The native host checks optional files: WebView2 rejects missing virtual-host files before returning an HTTP 404.
+        // Keep this policy for scenario reloads too, while preserving validation errors for an existing database.
+        if(state.hasMapDrawingData)await FHD.FusionMaps.loadProject(mapId,$dataMap,$dataTilesets,$dataSystem.tileSize||48,root);
         DataManager.createGameObjects(); $gameParty.setupStartingMembers(); $gamePlayer.refresh();
         applyScenario(scenario);
         $gameMap.setup(mapId);

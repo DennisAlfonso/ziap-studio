@@ -1,12 +1,12 @@
 # Manifest delle build di ZIAP Studio
 
 Il manifest v1 descrive la release disponibile di ZIAP Studio e i pacchetti da
-scaricare dopo l'autorizzazione myZenkai. La nuova release preparata è la `0.5.0`,
-build `10`, per Windows x64: aggiunge la scheda Git, il disegno delle mappe e
-l'editor Tileset. Include i bridge mappe 0.1.2 e collisioni 1.2.0. Novità in
-[releases/0.5.0.md](releases/0.5.0.md). Le release precedenti restano archiviate.
-I pacchetti delle build precedenti rimangono immutati. La preparazione locale non
-pubblica il manifest nello Storage di produzione.
+scaricare dopo l'autorizzazione myZenkai. La release Stabile online è la `0.6.0`,
+build `11`, per Windows x64, pubblicata il 13 dicembre 2026: introduce installazione
+degli aggiornamenti firmati, chiusura protetta, riavvio e ripristino. Novità in
+[releases/0.6.0.md](releases/0.6.0.md). La precedente `0.5.0`, build `10`, resta
+disponibile nel catalogo come release archiviata. I pacchetti delle build precedenti
+rimangono immutati. La sola preparazione locale non pubblica il manifest online.
 
 Rimane archiviata l'**Anteprima diagnostica 0.3.3, build 6**, descritta in
 [CrashReports.md](CrashReports.md). Il suo puntatore è `channels/preview.json`:
@@ -17,9 +17,12 @@ pacchetto Stabile; i normali report di errore e sessione rimangono disponibili.
 La pagina **Impostazioni → Aggiornamenti** è disponibile anche senza un progetto
 aperto, dal pulsante con l'ingranaggio nel pannello Progetti o nel rail compatto.
 Il client e le API autenticate sono implementati; le due Cloud Functions sono
-attive su `myzenkai-c58ee` nella regione `europe-west1`. L'installazione rimane
-manuale. Il futuro installer automatico dovrà accettare soltanto manifest firmati
-con una chiave pubblica già attendibile nell'applicazione.
+attive su `myzenkai-c58ee` nella regione `europe-west1`. Dalla 0.6.0 l'installazione
+nella stessa cartella, con conferma, chiusura protetta e riavvio, è implementata
+per le release firmate. Architettura, recupero e preparazione dei pacchetti sono
+descritti in [StudioUpdater.md](StudioUpdater.md). Le vecchie release restano
+installabili manualmente. Il backend del catalogo aggiornato e le firme della
+build 11 sono attivi online.
 
 ## Preferenze e gestione delle versioni
 
@@ -34,7 +37,8 @@ con una chiave pubblica già attendibile nell'applicazione.
 - Le versioni ignorate non attivano i download automatici e restano scaricabili
   manualmente; l'esclusione può essere rimossa dalla stessa pagina.
 - Cartella dei download personalizzabile, annullamento, apertura cartella e
-  rimozione del solo ZIP selezionato. Nessun eseguibile viene avviato dal catalogo.
+  rimozione del solo ZIP selezionato. L'updater viene avviato soltanto tramite
+  il comando esplicito **Installa e riavvia**, dopo conferma.
 
 Le preferenze sono salvate in
 `%LOCALAPPDATA%/Zenkaiverse/ZIAP Studio/updates.json`, separatamente dal layout.
@@ -183,7 +187,7 @@ build nello Storage rimane responsabilità del processo di pubblicazione.
 Caricare prima il pacchetto, il manifest archiviato e lo schema sotto `releases/`,
 poi lo schema principale e infine il manifest corrente e la firma.
 Conservare i byte originali del manifest, senza riformattarlo dopo la firma.
-Il futuro client deve rifiutare una coppia manifest/firma incompleta o incoerente
+Il client deve rifiutare una coppia manifest/firma incompleta o incoerente
 e riprovare al controllo successivo.
 
 ## Firma della release
@@ -214,7 +218,8 @@ Nel repository `D:/Zenkaiverse/Firebase`, `functions/src/ziapStudioBuilds.ts`
 implementa le due nuove API HTTP nella regione `europe-west1`:
 
 - `GET getZiapStudioBuildCatalog?channel=stable` restituisce `{ releases: [{ manifest,
-  isCurrent }] }`, usando il manifest corrente e gli archivi.
+  isCurrent, signedManifest? }] }`, usando il manifest corrente e gli archivi.
+  `signedManifest` conserva i byte originali in Base64 e la firma separata.
 - `POST createZiapStudioBuildDownload` accetta soltanto `{ build, channel, rid }`
   e restituisce nome file, hash, dimensione, URL temporaneo ed expiry.
 
@@ -229,10 +234,22 @@ Il service account delle Functions deve poter leggere gli oggetti e firmare URL
 con IAM `signBlob`. Le regole client di `ziap_main_storage` rimangono riservate agli
 amministratori; non occorre renderne pubblici i file.
 
-Il deploy delle sole due Functions è stato completato il 6 dicembre 2026. Sono
-stati verificati il caricamento del catalogo dalla sessione myZenkai di Studio e
-il rifiuto HTTP 401 delle richieste anonime o con token non valido. Il trasferimento
-completo dello ZIP rimane da verificare in produzione.
+Il deploy iniziale delle due Functions è stato completato il 6 dicembre 2026.
+Il 13 dicembre è stato aggiornato il solo `getZiapStudioBuildCatalog`, con supporto
+ai manifest firmati, e pubblicata la release Stabile 0.6.0 build 11 nel bucket
+`myzenkai-c58ee.firebasestorage.app`, sotto `ziap_main_storage/ziap-studio-builds/`.
+La funzione risulta `ACTIVE`, revisione `getziapstudiobuildcatalog-00002-jiq`.
+
+Sono stati verificati il catalogo dalla sessione myZenkai reale di Studio, la firma
+RSA-PSS e l'identità dei byte del manifest. Il client ha scaricato integralmente
+lo ZIP tramite il broker autenticato: `124765761` byte, SHA-256
+`635bb3c17c7c66082afe620ea6c4088d3714d33ac5df42bf370ff712fcf407e3`.
+Le richieste anonime al catalogo ricevono HTTP 401. Anche il pacchetto della
+precedente build 10 è stato verificato e il suo manifest conservato nell'archivio.
+
+Le ricevute locali del deploy, del caricamento e della verifica end-to-end sono in
+`artifacts/updater-validated/publication/`. Per passare dalla 0.5.0 alla prima
+versione con updater occorre ancora installare manualmente il pacchetto completo.
 
 Il comando per aggiornare questi due endpoint dal repository Firebase è:
 
@@ -243,13 +260,13 @@ firebase deploy --only functions:getZiapStudioBuildCatalog,functions:createZiapS
 Per endpoint HTTPS alternativi il client supporta
 `ZIAP_STUDIO_BUILD_CATALOG_URL` e `ZIAP_STUDIO_BUILD_DOWNLOAD_URL`.
 
-## Installazione automatica successiva
+## Installazione nella stessa cartella
 
-Il download corrente usa metadati ricevuti dall'API HTTPS autenticata e verifica
-dimensione e SHA-256, senza eseguire o estrarre il pacchetto. Il futuro installer
-automatico dovrà verificare la firma del manifest e tutti i percorsi durante
-l'estrazione. Un updater separato gestirà chiusura protetta, aggiornamento al
-riavvio e ripristino; i progetti non sono parte del pacchetto applicativo.
+Il download usa l'API HTTPS autenticata e verifica dimensione e SHA-256. Il comando
+di installazione richiede inoltre un manifest firmato da una chiave incorporata
+nell'app. L'updater separato verifica i percorsi, attende la chiusura protetta,
+applica il pacchetto con backup e riavvia Studio. In caso di errore tenta il
+ripristino della versione precedente. [Dettagli e limiti del recupero](StudioUpdater.md).
 
 ## Verifica
 

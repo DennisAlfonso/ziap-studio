@@ -1,0 +1,2 @@
+# Release manifests are signed as exact bytes. Preserve their original line endings.
+distribution/ziap-studio-builds/** -text

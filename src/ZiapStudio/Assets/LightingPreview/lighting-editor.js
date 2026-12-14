@@ -3,19 +3,54 @@
     const $ = id => document.getElementById(id), runtime = window.ZiapLightingRuntime;
     function commandLabel(button,label,icon){if(window.ZiapEditorUi)window.ZiapEditorUi.setButtonLabel(button,label,icon);else button.textContent=label;}
     const state = { workspace: null, mapId: 0, map: null, sources: [], commands: [], selected: null, ambient: null, command: null,
-        dirty: false, scenario: {}, loading: false, newLight: false, activeTab: "light", detached: false, restoredView: null, copying: false, copyRequest: null, pendingCopy: null };
+        dirty: false, scenario: {}, loading: false, newLight: false, activeTab: "light", detached: false, restoredView: null, copying: false, copyRequest: null, pendingCopy: null, scenarioDrafts: {} };
     let queue = Promise.resolve();
     const tileUi=window.ZiapLightingTiles.create({state,runtime,post,notice,tab,remember,cancelPlacement});
     const mapPlaytest=window.ZiapMapPlaytest.create({post,notice,viewport:$('viewport'),point:e=>{const p=runtime.navigation.pointer(e);if(p.x<0||p.y<0||p.x>=Graphics.width||p.y>=Graphics.height)return null;return {x:$gameMap.roundX(Math.floor($gameMap.displayX()+p.x/$gameMap.tileWidth())),y:$gameMap.roundY(Math.floor($gameMap.displayY()+p.y/$gameMap.tileHeight()))};},context:()=>state.map?{...state.scenario,mapId:state.mapId,width:state.map.width,height:state.map.height,x:$gamePlayer.x,y:$gamePlayer.y,direction:$gamePlayer.direction(),snapshot:()=>({...runtime.snapshot(),previewScenario:state.scenario}),busy:state.loading||state.copying}:null});
+    const sharedContext=window.ZiapMapContext.create({tool:'lighting',post,notice,viewport:$('viewport'),adapter:{
+        ready:()=>!!state.map&&!state.loading&&!state.copying&&!state.pendingCopy&&!!runtime.state.sprites,
+        exportState:exportViewState,
+        mapId:()=>state.mapId,canLoad:id=>!!state.workspace?.maps.some(m=>m.id===id),
+        load(id){cancelPlacement(false);state.loading=true;fillSourceActions();post({type:'loadMap',mapId:id});},
+        capture(base){
+            const center=runtime.navigation.center(),source=state.selected,selection=base?.mapId===state.mapId?structuredClone(base.selection||{}):{};
+            let focusX=base?.mapId===state.mapId?base.focusX:center.x/$gameMap.tileWidth(),focusY=base?.mapId===state.mapId?base.focusY:center.y/$gameMap.tileHeight();
+            if(source&&source.eventId!==selection.eventId){const event=state.map.events[source.eventId];if(event){focusX=event.x+.5;focusY=event.y+.5;delete selection.area;selection.eventId=event.id;selection.page=(source.pageIndex??0)+1;}}
+            return{mapId:state.mapId,centerX:center.x/$gameMap.tileWidth(),centerY:center.y/$gameMap.tileHeight(),zoom:runtime.navigation.scale(),focusX,focusY,selection,
+                scenario:{...(base?.mapId===state.mapId?base.scenario:{}),...state.scenario,actorId:state.scenario.actorId??$gameParty.leader()?.actorId(),playerX:state.scenario.playerX??$gamePlayer.x,playerY:state.scenario.playerY??$gamePlayer.y,direction:state.scenario.direction??$gamePlayer.direction(),hour:state.scenario.hour??Community.Lighting.hours()+Community.Lighting.minutes()/60,enabled:state.scenario.enabled??ConfigManager.cLighting!==false,switches:state.scenario.switches||{},variables:state.scenario.variables||{},selfSwitches:state.scenario.selfSwitches||{},lights:state.scenario.lights||{}}};
+        },
+        async apply(ctx){
+            captureScenarioDrafts();runtime.state.playing=false;state.scenario=ZiapMapContext.scenarioFor('lighting',ctx.scenario||{});state.loading=true;
+            try{await runtime.loadMap(state.mapId,currentMap(),state.scenario);state.selected=state.sources.find(s=>s.eventId===ctx.selection?.eventId&&(s.pageIndex===null||s.pageIndex+1===(ctx.selection?.page||1)))||null;
+                fillState();restoreScenarioDrafts();buildSources();runtime.select(state.selected,false);tileUi.sceneChanged();runtime.zoom(ctx.zoom);runtime.navigation.moveTo(ctx.centerX*$gameMap.tileWidth(),ctx.centerY*$gameMap.tileHeight());updateSceneStatus();
+            }finally{state.loading=false;}remember();
+        },
+        restore(ctx){const c=runtime.navigation.center();if(Math.abs(c.x/$gameMap.tileWidth()-ctx.centerX)>.00001||Math.abs(c.y/$gameMap.tileHeight()-ctx.centerY)>.00001||Math.abs(runtime.navigation.scale()-ctx.zoom)>.00001){runtime.zoom(ctx.zoom);runtime.navigation.moveTo(ctx.centerX*$gameMap.tileWidth(),ctx.centerY*$gameMap.tileHeight());}},
+        project(ctx){const c=$('stage').getBoundingClientRect(),v=$('viewport').getBoundingClientRect(),z=runtime.navigation.scale(),a=ctx.selection?.area||{x:ctx.focusX-.5,y:ctx.focusY-.5,width:1,height:1};return{x:c.left-v.left+(a.x-$gameMap.displayX())*$gameMap.tileWidth()*z,y:c.top-v.top+(a.y-$gameMap.displayY())*$gameMap.tileHeight()*z,width:a.width*$gameMap.tileWidth()*z,height:a.height*$gameMap.tileHeight()*z};}
+    }});
+    const regionPalette=ZiapRegionPalette.create({post,onState:()=>remember(),mount:document.querySelector('header .document-actions')||document.querySelector('header'),viewport:$('viewport'),adapter:{
+        map:()=>state.map&&!state.loading&&runtime.state.sprites?{id:state.mapId,source:state.map.data,loopX:[2,3].includes(state.map.scrollType),loopY:[1,3].includes(state.map.scrollType),width:state.map.width,height:state.map.height,region:(x,y)=>state.map.data?.[(5*state.map.height+y)*state.map.width+x]||0}:null,
+        clip:()=>{const c=$('stage').getBoundingClientRect(),v=$('viewport').getBoundingClientRect();return{x:c.left-v.left,y:c.top-v.top,width:c.width,height:c.height};},
+        project:(x,y)=>{if(!runtime.state.sprites)return null;const c=$('stage').getBoundingClientRect(),v=$('viewport').getBoundingClientRect(),z=runtime.navigation.scale();return{x:c.left-v.left+(x-$gameMap.displayX())*$gameMap.tileWidth()*z,y:c.top-v.top+(y-$gameMap.displayY())*$gameMap.tileHeight()*z};}
+    },onChange:()=>tileUi.refreshRegionLabels(),onUse:id=>{tab('tile');tileUi.useRegion(id);}});
+    state.regionLabel=id=>regionPalette.label(id)+(regionPalette.catalog?.regions[id]?.reserved?' · riservata':'');
+    state.regionAvailable=id=>{const r=regionPalette.catalog?.regions[id];return !r||!r.registered&&!r.reserved&&!r.maps.length&&!r.consumers.length;};
+    const mapNavigation=ZiapMapNavigation.create({post,mount:document.querySelector('header .document-actions')||document.querySelector('header'),viewport:$('viewport'),context:sharedContext,onState:()=>remember(),adapter:{
+        map:()=>state.map&&!state.loading&&runtime.state.sprites?{id:state.mapId,width:state.map.width,height:state.map.height,tw:$gameMap.tileWidth(),th:$gameMap.tileHeight(),loopX:[2,3].includes(state.map.scrollType),loopY:[1,3].includes(state.map.scrollType),wrapDisplay:true}:null,
+        clip:()=>{const c=$('stage').getBoundingClientRect(),v=$('viewport').getBoundingClientRect();return{x:c.left-v.left,y:c.top-v.top,width:c.width,height:c.height};},
+        project:(x,y)=>{if(!runtime.state.sprites)return null;const c=$('stage').getBoundingClientRect(),v=$('viewport').getBoundingClientRect(),z=runtime.navigation.scale();return{x:c.left-v.left+(x-$gameMap.displayX())*$gameMap.tileWidth()*z,y:c.top-v.top+(y-$gameMap.displayY())*$gameMap.tileHeight()*z};},
+        screen:()=>({width:window.$dataSystem?.advanced?.screenWidth||816,height:window.$dataSystem?.advanced?.screenHeight||624})
+    }});
     function post(message) { const m = {mapId:state.mapId,...message}; if(window.chrome?.webview)window.chrome.webview.postMessage(m); else window.ZIAP_TEST_HOST?.(m); }
     function notice(message, error = false) { $("notice").textContent = message || ""; $("notice").classList.toggle("error", error); }
     function escape(text) { const node=document.createElement("span"); node.textContent=String(text); return node.innerHTML.replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
     function tab(name) { state.activeTab=name; document.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==name);document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));tileUi.active(name==='tile'); }
     function updateHistory(message) { state.dirty=!!message.dirty;$("save").disabled=!state.dirty;$("discard").disabled=!state.map||!state.dirty;$("undo").disabled=!message.canUndo;$("redo").disabled=!message.canRedo;$("attach-event").disabled=!state.map||state.loading;$("detach").disabled=!state.map||state.loading;fillSourceActions(); }
     function memoryKey(){return `ziap-lighting:${state.workspace.projectPath}`;}
-    function remember(){ if(!state.map)return;const view={mapId:state.mapId,selectedKey:state.selected?.key,scenario:state.scenario,activeTab:state.activeTab,tiles:tileUi.export()};post({type:"viewState",state:view}); }
+    function remember(){ if(!state.map)return;const view={navigation:mapNavigation.exportState(),regions:regionPalette.exportState(),scenarioDrafts:state.scenarioDrafts,sharedContext:sharedContext.exportContext(),mapId:state.mapId,selectedKey:state.selected?.key,scenario:state.scenario,activeTab:state.activeTab,tiles:tileUi.export()};post({type:"viewState",state:view}); }
     function exportViewState(){
-        const view={mapId:state.mapId,selectedKey:state.selected?.key,scenario:structuredClone(state.scenario),activeTab:state.activeTab};
+        captureScenarioDrafts();
+        const view={navigation:mapNavigation.exportState(),regions:regionPalette.exportState(),scenarioDrafts:structuredClone(state.scenarioDrafts),sharedContext:sharedContext.exportContext(),mapId:state.mapId,selectedKey:state.selected?.key,scenario:structuredClone(state.scenario),activeTab:state.activeTab};
         if(!state.map||state.loading||!runtime.state.sprites)return view;
         view.transfer={scene:runtime.snapshot(),diagnostics:[...runtime.state.diagnostics],playing:runtime.state.playing,
             camera:runtime.navigation.camera(),zoom:runtime.state.zoom,fit:runtime.state.fit,
@@ -30,9 +65,12 @@
     }
     function updateWindowState(detached){state.detached=!!detached;commandLabel($("detach"),state.detached?"Riaggancia a ZIAP Studio":"Sgancia da ZIAP Studio",state.detached?"contract-outline":"open-outline");}
     async function receive(message) {
+        if(mapNavigation.receive(message))return;
+        if(regionPalette.receive(message))return;
+        if(sharedContext.receive(message))return;
         if(mapPlaytest.receive(message))return;
-        if(message.type==="bootstrap") {
-            state.workspace=message.workspace; state.scenario=message.viewState?.scenario||{};
+        if(message.type==="bootstrap") { mapNavigation.restore(message.viewState?.navigation);mapNavigation.load(); regionPalette.restore(message.viewState?.regions);regionPalette.load();
+            state.workspace=message.workspace; state.scenarioDrafts=message.viewState?.scenarioDrafts||{}; sharedContext.configure(message); state.scenario=message.viewState?.scenario||{};
             state.restoredView=message.viewState||null;updateWindowState(message.detached);
             state.restoredTiles=message.viewState?.tiles;
             $("identity").textContent=`Community Lighting ${state.workspace.pluginVersion} · rendering MZ originale`;
@@ -41,7 +79,7 @@
             $("hash").textContent=`SHA-256 plugin: ${state.workspace.pluginHash}`;
             $("visual-plugins").textContent=state.workspace.visualPlugins.join("\n")||"Nessun altro plugin visivo rilevato.";
             buildMaps(); await runtime.initialize(state.workspace);
-            const id=message.viewState?.mapId||state.workspace.maps[0]?.id;
+            const id=sharedContext.pending?.mapId||message.viewState?.mapId||state.workspace.maps[0]?.id;
             if(id){$("maps").value=String(id);post({type:"loadMap",mapId:id});}else $("loading").textContent="Il progetto non contiene mappe.";
             if(message.viewState?.activeTab)tab(message.viewState.activeTab);
             state.restoredSource=message.viewState?.selectedKey;
@@ -60,7 +98,7 @@
             $("maps").value=String(state.mapId);$("loading").hidden=false;$("loading").textContent="Caricamento della mappa…";$("light-fields").disabled=true;
             try {
                 if(transfer)runtime.state.playing=false;
-                await runtime.loadMap(state.mapId,state.map,transfer?{...state.scenario,runtime:transfer.scene}:state.scenario,camera,{refreshManaged,tileChanges});
+                await runtime.loadMap(state.mapId,state.map,transfer?{...state.scenario,runtime:transfer.scene}:state.scenario,camera,{refreshManaged,tileChanges,hasMapDrawingData:message.hasMapDrawingData??true});
                 $("loading").hidden=true;state.loading=false;
                 state.selected=message.clearSelection?null:state.newLight?state.sources.at(-1):state.sources.find(s=>s.key===key)||state.sources[0]||null;state.newLight=false;
                 buildSources();buildCommands();fillState();selectSource(state.selected,!!message.selectedSourceKey);
@@ -82,7 +120,7 @@
                     buildSources();document.querySelector('.inspector-scroll').scrollTop=transfer.inspectorScroll||0;$("sources").scrollTop=transfer.sourceScroll||0;
                     updateSceneStatus();
                 }
-                updateHistory(message);remember();
+                restoreScenarioDrafts();await sharedContext.tick();updateHistory(message);remember();
             } catch(error){state.loading=false;$("loading").textContent=String(error.stack||error);notice(error.message,true);}
         } else if(tileUi.receive(message)){if(message.dirty!==undefined)updateHistory(message);return;}
         else if(message.type==="windowState")updateWindowState(message.detached);
@@ -100,7 +138,7 @@
     }
     function handle(message){queue=queue.then(()=>receive(message)).catch(error=>{notice(error.message,true);$("loading").hidden=true;});return queue;}
     window.chrome?.webview?.addEventListener("message",event=>handle(event.data));
-    window.ZiapLightingEditor={receive:handle,state,exportViewState};
+    window.ZiapLightingEditor={mapNavigation,regionPalette,sharedContext,receive:handle,state,exportViewState};
 
     function buildMaps(){
         const search=$("map-search").value.toLowerCase(), maps=state.workspace.maps, children=new Map();
@@ -298,18 +336,36 @@
     }
     $("preview-command").onclick=()=>{if(state.command){runtime.command(state.command.command,state.command.arguments);runtime.refresh();notice(`${state.command.command} eseguito solo nell’anteprima.`);}};
 
+    const draftScenarioFields={switches:'switches',variables:'variables','self-switches':'selfSwitches','light-states':'lights','player-x':'playerX','player-y':'playerY','player-direction':'direction','lighting-enabled':'enabled'};
+    function captureScenarioDrafts(){
+        if(!state.map||state.loading||!runtime.state.sprites)return;
+        const s=state.scenario,drafts={};
+        for(const [id,key]of Object.entries(draftScenarioFields)){const input=$(id);let expected;
+            if(['switches','variables','selfSwitches','lights'].includes(key))expected=JSON.stringify(s[key]||{});
+            else if(key==='enabled')expected=s.enabled!==false;
+            else expected=String(s[key]??(key==='direction'?2:key==='playerX'?$gamePlayer.x:$gamePlayer.y));
+            const value=key==='enabled'?input.checked:input.value;if(value!==expected)drafts[id]=value;
+        }
+        if(Object.keys(drafts).length)state.scenarioDrafts[state.mapId]=drafts;else delete state.scenarioDrafts[state.mapId];
+    }
+    function restoreScenarioDrafts(){
+        const drafts=state.scenarioDrafts[state.mapId]||{};
+        for(const [id,value]of Object.entries(drafts))if(draftScenarioFields[id]){if(id==='lighting-enabled')$(id).checked=!!value;else $(id).value=value;}
+        $('scenario-draft-status').hidden=!Object.keys(drafts).length;
+    }
+    for(const id of Object.keys(draftScenarioFields))$(id).addEventListener('input',()=>{captureScenarioDrafts();restoreScenarioDrafts();remember();});
     function fillState(){const s=state.scenario;for(const [id,key]of Object.entries({switches:"switches",variables:"variables","self-switches":"selfSwitches","light-states":"lights"}))$(id).value=JSON.stringify(s[key]||{});
         $("player-x").value=s.playerX??$gamePlayer.x;$("player-y").value=s.playerY??$gamePlayer.y;$("player-direction").value=s.direction||2;$("lighting-enabled").checked=s.enabled!==false;$("hour").value=s.hour??Community.Lighting.hours()+Community.Lighting.minutes()/60;updateHourLabel();}
-    function readState(){const result={playerX:+$("player-x").value,playerY:+$("player-y").value,direction:+$("player-direction").value,hour:+$("hour").value,enabled:$("lighting-enabled").checked};
+    function readState(){const {runtime:captured,...retained}=state.scenario;const result={...retained,playerX:+$("player-x").value,playerY:+$("player-y").value,direction:+$("player-direction").value,hour:+$("hour").value,enabled:$("lighting-enabled").checked};
         for(const [id,key]of Object.entries({switches:"switches",variables:"variables","self-switches":"selfSwitches","light-states":"lights"})){const value=JSON.parse($(id).value);if(!value||typeof value!=="object"||Array.isArray(value))throw new Error("Lo stato deve contenere oggetti JSON.");result[key]=value;}
         if(result.playerX<0||result.playerY<0||result.playerX>=state.map.width||result.playerY>=state.map.height)throw new Error("La posizione del giocatore è fuori dalla mappa.");return result;}
-    async function applyState(){try{const camera=runtime.navigation.camera();state.scenario=readState();await runtime.loadMap(state.mapId,currentMap(),state.scenario,camera);runtime.select(state.selected,$("pin-page").checked);buildSources();tileUi.sceneChanged();remember();}catch(error){notice(error.message,true);}}
-    function currentMap(){return structuredClone($dataMap);}
+    async function applyState(){try{const camera=runtime.navigation.camera();state.scenario=readState();delete state.scenarioDrafts[state.mapId];await runtime.loadMap(state.mapId,currentMap(),state.scenario,camera);runtime.select(state.selected,$("pin-page").checked);buildSources();tileUi.sceneChanged();remember();}catch(error){notice(error.message,true);}}
+    function currentMap(){const map=structuredClone($dataMap);if(FHD.FusionMaps.planFor($dataMap)&&state.map?.data?.length===map.data.length)for(let i=0;i<map.width*map.height*4;i++)map.data[i]=state.map.data[i];return map;}
     $("apply-state").onclick=applyState;
     function updateHourLabel(){const value=+$("hour").value;$("hour-value").textContent=`${String(Math.floor(value)).padStart(2,"0")}:${String(Math.round(value%1*60)).padStart(2,"0")}`;}
     $("hour").oninput=()=>{updateHourLabel();if(!state.map)return;state.scenario.hour=+$("hour").value;runtime.setHour(state.scenario.hour);runtime.refresh();remember();};
     $("save-scenario").onclick=()=>{try{state.scenario=readState();localStorage.setItem(memoryKey()+":"+state.mapId,JSON.stringify(state.scenario));remember();notice("Scenario salvato nelle preferenze locali di Studio.");}catch(e){notice(e.message,true);}};
-    $("reset-state").onclick=async()=>{const camera=runtime.navigation.camera();state.scenario={};await runtime.loadMap(state.mapId,currentMap(),state.scenario,camera);fillState();buildSources();runtime.select(state.selected);tileUi.sceneChanged();remember();};
+    $("reset-state").onclick=async()=>{const camera=runtime.navigation.camera();delete state.scenarioDrafts[state.mapId];state.scenario={switches:{},variables:{},selfSwitches:{},lights:{},actorId:$dataSystem.partyMembers?.[0]||1,playerX:0,playerY:0,direction:2,hour:Number(state.workspace.parameters["Daynight Initial Hour"])||0,enabled:true,skillId:null,tilesetId:state.map.tilesetId};await runtime.loadMap(state.mapId,currentMap(),state.scenario,camera);fillState();buildSources();runtime.select(state.selected);tileUi.sceneChanged();remember();};
     $("import-state").onclick=async()=>{try{const snapshot=JSON.parse($("runtime-state").value);state.scenario={...state.scenario,runtime:snapshot};await runtime.loadMap(state.mapId,currentMap(),state.scenario);runtime.state.playing=false;commandLabel($("play"),"Riproduci","play-outline");fillState();runtime.select(state.selected);tileUi.sceneChanged();notice("Stato runtime importato. Anteprima in pausa.");remember();}catch(e){notice(e.message,true);}};
     runtime.setCallbacks({change:updateSceneStatus,select:eventId=>{const candidates=state.sources.filter(s=>s.eventId===eventId);selectSource(candidates.find(sourceActive)||candidates[0],false);},drag:(values,gesture)=>{
         if("placeX"in values){

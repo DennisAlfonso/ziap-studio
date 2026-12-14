@@ -3,20 +3,20 @@
   "schemaVersion": 1,
   "appId": "ziap-studio",
   "channel": "stable",
-  "version": "0.5.0",
-  "build": 10,
-  "publishedAt": "2026-12-13T00:20:02Z",
-  "releaseNotes": "# ZIAP Studio 0.5.0 · build 10\n\nDisegno mappe, tileset e una nuova scheda Git, preparata il 13 dicembre 2026.\n\n## Git ha la sua scheda\n\n- Voce «Git» nella sidebar, per il progetto Fusion: Hexella Dive. Sostituisce il pulsante nel menu account.\n- File modificati con le lettere M, U e D; per ognuno Apri, Annulla modifiche e Stage.\n- Con Stage scegli cosa entra nel commit. Se non prepari nulla, Commit include tutto dopo conferma.\n- Menu del tasto destro: differenze prima/dopo (testo, JSON e immagini), versione salvata, .gitignore, Esplora file.\n- Commit, Amend, Commit & Push e Commit & Sync; grafo della cronologia, fetch, pull e push.\n- Ogni comando ha un suggerimento in parole semplici.\n\n## Mappe e tileset\n\n- Nuovo workspace Disegno: più tileset per mappa, matita, gomma, forme, riempimento, autotile, annulla/ripeti e anteprima MZ.\n- Finestra di disegno sganciabile, con modifiche e cronologia condivise.\n- Nuovo editor Tileset: proprietà native MZ e collisioni Pixel-Free.\n- Flussi delle collisioni semplificati.\n- Corretto: bozze mappa salvate ora vengono pubblicate davvero, senza falsi «riuscito»; i flag tileset mancanti si comportano come in MZ.\n\n## Da sapere\n\n- Il bridge delle mappe è la versione 0.1.2 e quello delle collisioni la 1.2.0: aggiornali nel progetto dall'app se li usi.\n- Installazione manuale: estrarre il pacchetto Windows x64 completo in una cartella nuova.\n",
+  "version": "0.6.0",
+  "build": 11,
+  "publishedAt": "2026-12-13T11:41:24Z",
+  "releaseNotes": "# ZIAP Studio 0.6.0 · build 11\n\n- Installazione delle release firmate nella stessa cartella dell'applicazione.\n- Comando **Installa e riavvia**, con conferma della versione e della destinazione.\n- Controllo delle modifiche non salvate, comprese digitazioni pendenti e bozze Story.\n- Backup, riavvio automatico e ripristino in caso di errore di copia o avvio.\n- Verifica della firma RSA-PSS del manifest e controllo dei file prima dell'installazione.\n\nPer passare dalla 0.5.0 occorre estrarre manualmente questo primo pacchetto completo.\nIl download automatico non installa mai una release senza conferma.\n",
   "minimumWindowsBuild": 19041,
   "minimumUpdaterVersion": "1.0.0",
   "packages": [
     {
       "rid": "win-x64",
       "format": "zip",
-      "fileName": "ZIAP-Studio-0.5.0-win-x64.zip",
-      "size": 91417881,
-      "sha256": "454e77094f43399d1acef2628a9ba36d323f482b38b023931e848f3d4e54e84a",
-      "archiveRoot": "ZIAP-Studio-0.5.0-win-x64"
+      "fileName": "ZIAP-Studio-0.6.0-win-x64.zip",
+      "size": 124765761,
+      "sha256": "635bb3c17c7c66082afe620ea6c4088d3714d33ac5df42bf370ff712fcf407e3",
+      "archiveRoot": "ZIAP-Studio-0.6.0-win-x64"
     }
   ]
 }

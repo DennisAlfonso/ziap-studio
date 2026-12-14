@@ -13,6 +13,17 @@ public sealed partial class FusionStoryDocumentView : UserControl
         InitializeComponent();
     }
 
+    private async void SwitchMapTool_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not FusionStoryDocumentViewModel model || model.MapContext.Current is not { } context || sender is not Button { Tag: string target }) return;
+        try { ContextNavigationError.Text = ""; await model.MapContext.SwitchAsync(target, context); }
+        catch (Exception exception) { ContextNavigationError.Text = exception.Message; }
+    }
+    private void ContextEvent_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is FusionStoryDocumentViewModel model && sender is Button { Tag: int id }) model.SelectContextEvent(id);
+    }
+
     private async void EditMasterText_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is FusionStoryDocumentViewModel viewModel)

@@ -6,7 +6,7 @@ using ZiapStudio.Services.Updates;
 
 namespace ZiapStudio.ViewModels;
 
-public sealed record StudioReleaseOption(StudioBuildManifest Manifest, bool IsCurrent, int InstalledBuild, string InstalledVersion)
+public sealed record StudioReleaseOption(StudioBuildManifest Manifest, bool IsCurrent, int InstalledBuild, string InstalledVersion, StudioSignedManifest? SignedManifest = null)
 {
     public string Title => $"{Manifest.Version} · build {Manifest.Build}";
     public string Detail => $"{(Manifest.Channel == "stable" ? "Stabile" : "Anteprima")} · {Manifest.PublishedAt.ToLocalTime():dd/MM/yyyy}" +
@@ -26,6 +26,7 @@ public sealed class StudioUpdatesViewModel : INotifyPropertyChanged
     private bool _initialized;
     private bool _busy;
     private bool _downloading;
+    private bool _installing;
     private string _message = "Controlla le versioni quando vuoi. L'installazione rimane sempre una tua scelta.";
     private string _preferencesMessage = "";
     private DateTimeOffset? _lastChecked;
@@ -41,6 +42,13 @@ public sealed class StudioUpdatesViewModel : INotifyPropertyChanged
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    public Func<StudioReleaseOption, string, CancellationToken, Task<bool>>? InstallRequested { get; set; }
+    public bool IsInstalling => _installing;
+    public bool CanInstall => !IsBusy && HasSelectedDownload && SelectedRelease?.SignedManifest is not null &&
+        SelectedPackage is not null && SelectedRelease.Manifest.MinimumWindowsBuild <= _windowsBuild && InstallRequested is not null;
+    public string InstallationMessage => SelectedRelease?.SignedManifest is null
+        ? "Questa release supporta il download e l'installazione manuale. Per installarla qui serve una release firmata."
+        : "Dopo la conferma Studio controllerà le modifiche non salvate, installerà la versione in questa cartella e si riavvierà.";
     public ObservableCollection<StudioReleaseOption> Releases { get; } = [];
     public string InstalledVersion { get; }
     public int InstalledBuild { get; }
@@ -133,7 +141,7 @@ public sealed class StudioUpdatesViewModel : INotifyPropertyChanged
             cancellation.Token.ThrowIfCancellationRequested();
             Releases.Clear();
             foreach (var release in catalog.Releases.OrderByDescending(r => r.Manifest.Build))
-                Releases.Add(new(release.Manifest, release.IsCurrent, InstalledBuild, InstalledVersion));
+                Releases.Add(new(release.Manifest, release.IsCurrent, InstalledBuild, InstalledVersion, release.SignedManifest));
             SelectedRelease = Releases.FirstOrDefault(r => r.IsCurrent) ?? Releases.FirstOrDefault();
             _lastChecked = DateTimeOffset.Now;
             _message = Releases.Count == 0 ? "Nessuna versione disponibile in questo canale." : HasNewVersion
@@ -161,7 +169,9 @@ public sealed class StudioUpdatesViewModel : INotifyPropertyChanged
         {
             await _downloader.DownloadAsync(DownloadDirectory, selected.Manifest, package,
                 new Progress<StudioDownloadProgress>(p => { if (_operation != cancellation) return; _progress = p.Percent; Changed(nameof(DownloadProgress)); Changed(nameof(ProgressLabel)); }), cancellation.Token);
-            _message = "ZIP scaricato e verificato. Apri la cartella ed estrailo separatamente; chiudi Studio prima di avviare un'altra versione.";
+            _message = selected.SignedManifest is null
+                ? "ZIP scaricato e verificato. Questa release richiede l'estrazione manuale."
+                : "ZIP scaricato e verificato. Premi Installa e riavvia quando sei pronto.";
         }
         catch (OperationCanceledException) { _message = "Download annullato. Puoi riprovare quando vuoi."; }
         catch (Exception e) when (IsExpected(e)) { _message = FriendlyError(e); }
@@ -169,6 +179,22 @@ public sealed class StudioUpdatesViewModel : INotifyPropertyChanged
     }
 
     public void Cancel() => _operation?.Cancel();
+
+    public async Task InstallSelectedAsync()
+    {
+        if (!CanInstall || SelectedRelease is not { } selected || InstallRequested is not { } install) return;
+        _operation = new CancellationTokenSource(); var cancellation = _operation;
+        _busy = true; _installing = true; _message = "Preparazione dell'installazione…"; Refresh();
+        try
+        {
+            _message = await install(selected, SelectedPackagePath, cancellation.Token)
+                ? "Chiusura di Studio per completare l'aggiornamento…"
+                : "Installazione rimandata. Puoi continuare a lavorare e riprovare quando vuoi.";
+        }
+        catch (OperationCanceledException) { _message = "Installazione annullata. Studio rimane aperto."; }
+        catch (Exception e) when (IsExpected(e)) { _message = e is StudioUpdateException ? e.Message : "Installazione non riuscita: " + e.Message; }
+        finally { _busy = false; _installing = false; _operation = null; cancellation.Dispose(); Refresh(); }
+    }
 
     public async Task SetDownloadDirectoryAsync(string directory)
     {

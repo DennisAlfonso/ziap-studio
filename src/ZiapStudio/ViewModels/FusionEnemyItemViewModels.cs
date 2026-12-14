@@ -251,6 +251,9 @@ public sealed class FusionEnemyRewardBlockViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool HasPendingEdits => Amounts.Any(field => field.HasPendingChanges) || Drops.Any(row => row.HasError || !row.IsComplete) ||
+        Bonuses.Any(row => row.HasError) || HasError;
+
     public bool CommitPendingEdits()
     {
         var changed = false;

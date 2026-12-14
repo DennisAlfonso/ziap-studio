@@ -316,6 +316,9 @@ public sealed partial class FusionBossCombatViewModel : INotifyPropertyChanged
     /// Registra nella sessione il testo scritto ma non ancora confermato. Va chiamato prima di
     /// cambiare nemico o salvare, così nessun valore digitato va perso.
     /// </summary>
+    public bool HasPendingEdits => AllFields.Any(field => field.HasPendingChanges) || _bars.Any(bar => bar.HasPendingChanges) ||
+        _shieldBar?.HasPendingChanges == true || Drops.Any(row => row.HasError || !row.IsComplete) || Bonuses.Any(row => row.HasError) || HasBarsError;
+
     public bool CommitPending()
     {
         if (_editor is null)

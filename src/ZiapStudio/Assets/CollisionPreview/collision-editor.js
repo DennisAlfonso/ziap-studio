@@ -26,6 +26,42 @@
     const actorFrames = new WeakMap();
     const url = file => new URL(file.split('/').map(encodeURIComponent).join('/'), root).href;
     const mapPlaytest=window.ZiapMapPlaytest.create({post,notice,viewport:$('viewport'),point:e=>{const p=worldPoint(e);return {x:Math.floor(p.x/state.scene.tw),y:Math.floor(p.y/state.scene.th)};},context:()=>state.map?{...state.scenario,mapId:state.mapId,width:state.map.width,height:state.map.height,x:state.scenario.playerX,y:state.scenario.playerY,busy:state.loading||state.editPending||!!state.stroke||!!state.editing?.saving||!!state.editing?.error}:null});
+    const sharedContext=window.ZiapMapContext.create({tool:'collisions',post,notice,viewport:$('viewport'),adapter:{
+        ready:()=>!!state.scene&&!state.loading&&!state.editPending&&!state.stroke&&!state.editing?.saving,
+        exportState:exportViewState,
+        mapId:()=>state.mapId,canLoad:id=>!!state.workspace?.maps.some(m=>m.id===id&&m.exists),load:loadMap,
+        capture(base){
+            const rec=state.scene.records.find(r=>r.id===state.selectedId),selection=base?.mapId===state.mapId?structuredClone(base.selection||{}):{};
+            let focusX=base?.mapId===state.mapId?base.focusX:state.camera.x/state.scene.tw,focusY=base?.mapId===state.mapId?base.focusY:state.camera.y/state.scene.th;
+            if(rec?.owner?.eventId&&rec.owner.eventId!==selection.eventId){const evt=state.map.events.find(e=>e?.id===rec.owner.eventId);selection.eventId=rec.owner.eventId;selection.page=(rec.owner.pageIndex??0)+1;delete selection.area;focusX=(Number.isFinite(rec.owner.x)?rec.owner.x:evt?.x??focusX-.5)+.5;focusY=(Number.isFinite(rec.owner.y)?rec.owner.y:evt?.y??focusY-.5)+.5;}
+            else if(rec?.shape&&!rec.owner?.eventId){const s=rec.shape,circle=s.type==='circle',left=circle?s.x-s.radius:s.x,top=circle?s.y-s.radius:s.y,w=circle?s.radius*2:s.width,h=circle?s.radius*2:s.height;
+                focusX=(left+w/2)/state.scene.tw;focusY=(top+h/2)/state.scene.th;const x=Math.max(0,Math.min(state.map.width-1,Math.floor(left/state.scene.tw))),y=Math.max(0,Math.min(state.map.height-1,Math.floor(top/state.scene.th)));
+                selection.area={x,y,width:Math.max(1,Math.min(state.map.width-x,Math.ceil((left+w)/state.scene.tw)-x)),height:Math.max(1,Math.min(state.map.height-y,Math.ceil((top+h)/state.scene.th)-y))};delete selection.eventId;delete selection.page;
+            }
+            else if(state.selectedCell&&!rec){focusX=state.selectedCell.x+.5;focusY=state.selectedCell.y+.5;selection.area={x:state.selectedCell.x,y:state.selectedCell.y,width:1,height:1};delete selection.eventId;delete selection.page;}
+            return{mapId:state.mapId,centerX:state.camera.x/state.scene.tw,centerY:state.camera.y/state.scene.th,zoom:state.camera.zoom,focusX,focusY,selection,
+                scenario:{...(base?.mapId===state.mapId?base.scenario:{}),...state.scenario,switches:state.scenario.switches||{},variables:state.scenario.variables||{},selfSwitches:state.scenario.selfSwitches||{}}};
+        },
+        async apply(ctx){
+            state.scenario=ZiapMapContext.scenarioFor('collisions',ctx.scenario||{});state.scenario.actorId||=$dataSystem.partyMembers?.[0]||1;state.scenario.tilesetId??=state.map.tilesetId;
+            state.scenario.playerX??=0;state.scenario.playerY??=0;state.scenario.direction||=2;
+            await rebuild(true);state.camera={x:ctx.centerX*state.scene.tw,y:ctx.centerY*state.scene.th,zoom:ctx.zoom};
+            const eventId=ctx.selection?.eventId,record=eventId&&state.scene.records.find(r=>r.owner?.eventId===eventId);state.selectedCell=null;
+            if(record)selectRecord(record.id,false);else{state.selectedId=null;selectionSummary();syncDraftProperties();}
+            showSources();draw();remember();
+        },
+        restore(ctx){state.camera={x:ctx.centerX*state.scene.tw,y:ctx.centerY*state.scene.th,zoom:ctx.zoom};draw();},
+        project(ctx){const f=frame(),a=ctx.selection?.area||{x:ctx.focusX-.5,y:ctx.focusY-.5,width:1,height:1};return{x:(a.x*state.scene.tw-f.left)*state.camera.zoom,y:(a.y*state.scene.th-f.top)*state.camera.zoom,width:a.width*state.scene.tw*state.camera.zoom,height:a.height*state.scene.th*state.camera.zoom};}
+    }});
+    const regionPalette=ZiapRegionPalette.create({post,onState:()=>remember(),mount:document.querySelector('header .document-actions')||document.querySelector('header'),viewport:$('viewport'),adapter:{
+        map:()=>state.map&&!state.loading?{id:state.mapId,source:state.map.data,width:state.map.width,height:state.map.height,region:(x,y)=>state.map.data?.[(5*state.map.height+y)*state.map.width+x]||0}:null,
+        project:(x,y)=>{if(!state.scene)return null;const f=frame();return{x:(x*state.scene.tw-f.left)*state.camera.zoom,y:(y*state.scene.th-f.top)*state.camera.zoom};}
+    }});
+    const mapNavigation=ZiapMapNavigation.create({post,mount:document.querySelector('.viewbar'),viewport:$('viewport'),context:sharedContext,onState:()=>remember(),adapter:{
+        map:()=>state.map&&!state.loading&&state.scene?{id:state.mapId,width:state.map.width,height:state.map.height,tw:state.scene.tw,th:state.scene.th,loopX:[2,3].includes(state.map.scrollType),loopY:[1,3].includes(state.map.scrollType),wrapDisplay:false}:null,
+        project:(x,y)=>{if(!state.scene)return null;const f=frame();return{x:(x*state.scene.tw-f.left)*state.camera.zoom,y:(y*state.scene.th-f.top)*state.camera.zoom};},
+        screen:()=>({width:window.$dataSystem?.advanced?.screenWidth||816,height:window.$dataSystem?.advanced?.screenHeight||624})
+    }});
     function post(message) {
         if (window.ZIAP_TEST_HOST) window.ZIAP_TEST_HOST(message);
         else window.chrome?.webview?.postMessage(message);
@@ -81,7 +117,7 @@
         createRenderer(); populateState(); ruleOptions($('draft-options')); buildLayers();
         if (viewState?.viewVersion !== 2) setCollisionView('movement', false); else syncViewControls();
         syncDrawingControls(); showMaps(); showPlugins();
-        const initial = workspace.maps.find(m => m.id === viewState?.mapId && m.exists) || workspace.maps.find(m => m.id === 22 && m.exists) || workspace.maps.find(m => m.exists);
+        const initial = workspace.maps.find(m => m.id === sharedContext.pending?.mapId && m.exists) || workspace.maps.find(m => m.id === viewState?.mapId && m.exists) || workspace.maps.find(m => m.id === 22 && m.exists) || workspace.maps.find(m => m.exists);
         if (initial) loadMap(initial.id); else { setLoading(false); $('empty').hidden = false; }
     }
     function restore(view) {
@@ -106,7 +142,7 @@
     }
     function exportViewState() {
         if (state.mapId && !state.loading) state.cameras[state.mapId] = { ...state.camera };
-        return { viewVersion: 2, collisionView: state.collisionView, panelWidths: state.panelWidths,
+        return { navigation:mapNavigation.exportState(),regions:regionPalette.exportState(),sharedContext:sharedContext.exportContext(),viewVersion: 2, collisionView: state.collisionView, panelWidths: state.panelWidths,
             newShape: Object.fromEntries(['draft-tool','draft-snap','draft-brush','draft-operation','draft-label','draft-movement','draft-projectiles','draft-vision'].map(id => [id, $(id).type === 'checkbox' ? $(id).checked : $(id).value])),
             mapId: state.mapId, cameras: state.cameras, scenario: state.scenario, pins: state.pins, selectedId: state.selectedId,
             layers: Object.fromEntries(Object.entries(channels).map(([k, v]) => [k, v.visible])), tab: state.selectedTab,
@@ -141,6 +177,9 @@
         post({ type: 'loadMap', mapId: +id, requestId: ++state.requestId });
     }
     async function receive(message) {
+        if(mapNavigation.receive(message))return;
+        if(regionPalette.receive(message))return;
+        if(sharedContext.receive(message))return;
         if(mapPlaytest.receive(message))return;
         try {
             if (message.type === 'sourceReview') {
@@ -153,7 +192,7 @@
             if (message.type === 'draftRecovered') {
                 state.editPending = false; state.editing = message.state; refreshDraft(); notice('Bozza importata. Confronta le sorgenti. Copia precedente: ' + message.path); return;
             }
-            if (message.type === 'bootstrap') { await initialize(message.workspace, message.viewState, message.runtimeSnapshot); return; }
+            if (message.type === 'bootstrap') { mapNavigation.restore(message.viewState?.navigation);mapNavigation.load(); regionPalette.restore(message.viewState?.regions);regionPalette.load(); sharedContext.configure(message); await initialize(message.workspace, message.viewState, message.runtimeSnapshot); return; }
             if (message.type === 'editing' || message.type === 'saved' || message.type === 'published') {
                 if (message.state?.mapId === state.mapId) {
                     const changed = JSON.stringify(state.editing?.actors) !== JSON.stringify(message.state.actors);
@@ -198,7 +237,7 @@
             await rebuild(true, generation);
             if (generation !== state.requestId) return;
             state.camera = state.cameras[state.mapId] ? { ...state.cameras[state.mapId] } : fitCamera();
-            showMaps(); draw(); setLoading(false); remember();
+            showMaps(); draw(); setLoading(false); await sharedContext.tick(); remember();
         } catch (e) { if (message.type === 'map' && message.requestId !== state.requestId) return; setLoading(false); notice(e.message || String(e)); state.rendererErrors.push(String(e)); }
     }
     function createRenderer() {
@@ -228,8 +267,9 @@
         if (generation !== state.requestId || currentMap !== state.map) return;
         DataManager.createGameObjects(); $gameParty.setupStartingMembers();
         for (const [id, value] of Object.entries(state.scenario.switches || {})) $gameSwitches.setValue(+id, !!value);
-        for (const [id, value] of Object.entries(state.scenario.variables || {})) $gameVariables.setValue(+id, +value);
+        for (const [id, value] of Object.entries(state.scenario.variables || {})) $gameVariables.setValue(+id, value);
         for (const [key, value] of Object.entries(state.scenario.selfSwitches || {})) { const [eventId, letter] = key.split(':'); $gameSelfSwitches.setValue([state.mapId, +eventId, letter], !!value); }
+        window.ZiapMapContext?.applyActor(state.scenario.actorId);
         $gameMap.setup(state.mapId);
         if ($dataTilesets[state.scenario.tilesetId]) $gameMap.changeTileset(+state.scenario.tilesetId);
         $gameMap._interpreter.clear();
@@ -440,7 +480,7 @@
         $('selection-summary').replaceChildren(element('h2', `Casella (${x}, ${y})`), element('p', `${info.gridBlocked ? 'Terreno ereditato bloccante' : 'Terreno ereditato percorribile'} · ${info.projectile ? 'divieto proiettili' : 'nessun divieto proiettili'} · ${info.vision ? 'divieto visione' : 'nessun divieto globale di visione'}`, 'selection-kind'), element('p', 'Consulta provenienza e dati originali per le regole dei tile e degli eventi. Le forme locali possono modificare il risultato.', 'hint'));
         const p = element('div', undefined, 'detail'); p.append(element('h3', `Casella (${x}, ${y})`));
         property(p, 'Pixel logici', `${x * state.scene.tw} … ${(x + 1) * state.scene.tw} / ${y * state.scene.th} … ${(y + 1) * state.scene.th}`);
-        property(p, 'Regione / Terrain', `${info.region} / ${info.terrain}`);
+        property(p, 'Regione / Terrain', `${regionPalette.label(info.region)} / Terrain ${info.terrain}`);regionPalette.inspect(info.region);
         property(p, 'Passabilità MZ · ↓ ← → ↑', info.decisions.map(d => d.pass ? 'Libero' : 'Bloccato').join(' · '));
         property(p, 'Terreno Grid Free', bridge.registration(state.workspace.plugins, 'Alpha_ABSZ_Ext_GridFreeMovement') ? info.gridBlocked ? 'Cella piena' : 'Libero' : 'Plugin non attivo');
         if (currentVariant().groundOverrides.some(c => c.x === x && c.y === y)) property(p, 'Bozza del terreno', groundCleared().has(`${x},${y}`) ? 'Terreno ereditato sospeso nell’anteprima; si applicano le forme locali' : 'Terreno ereditato conservato: cella riservata a evento/puzzle o divieto di regione/terrain');
@@ -856,6 +896,6 @@
         splitter.addEventListener('keydown', e => { if (!['ArrowLeft','ArrowRight','Home'].includes(e.key)) return; e.preventDefault(); const width = document.querySelector(selector).getBoundingClientRect().width; setPanelWidth(name, e.key === 'Home' ? name === 'nav' ? 274 : 320 : width + (e.key === 'ArrowRight' ? 16 : -16) * (name === 'nav' ? 1 : -1)); remember(); });
     }
     window.chrome?.webview?.addEventListener('message', e => receive(e.data));
-    window.ZiapCollisionEditor = { receive, state, exportViewState, loadMap, inspectCell, selectRecord, rebuild, channels, frame };
+    window.ZiapCollisionEditor = {mapNavigation,regionPalette, sharedContext, receive, state, exportViewState, loadMap, inspectCell, selectRecord, rebuild, channels, frame };
     post({ type: 'ready' });
 })();

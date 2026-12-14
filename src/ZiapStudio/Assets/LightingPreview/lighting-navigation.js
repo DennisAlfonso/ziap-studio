@@ -62,7 +62,7 @@
             if (!Number.isFinite(value) || value <= 0) return;
             const oldScale = scale(), point = ready() ? center() : null;
             const dx = anchor ? anchor.x - viewport.clientWidth / 2 : 0, dy = anchor ? anchor.y - viewport.clientHeight / 2 : 0;
-            state.fit = false; state.zoom = clamp(value, .05, 4);
+            state.fit = false; state.zoom = clamp(value, .04, 24);
             resize();
             if (point) moveTo(point.x + dx / oldScale - dx / state.zoom, point.y + dy / oldScale - dy / state.zoom);
         }

@@ -1,5 +1,7 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using ZiapStudio.Services.Updates;
 using Windows.Graphics;
 using ZiapStudio.Platform.Windows;
 using ZiapStudio.Services;
@@ -32,6 +34,7 @@ public sealed partial class MainWindow : Window
     private RectInt32 _lastRestoredBounds;
     private bool _allowClose;
     private bool _closeConfirmationInProgress;
+    private readonly StudioUpdateStartup? _updateStartup;
 
     public MainWindow(
         ProjectService projectService,
@@ -63,12 +66,14 @@ public sealed partial class MainWindow : Window
         FusionSkillWorkspaceService fusionSkillWorkspaceService,
         FusionBossBarPresetService bossBarPresets,
         GitPanelFactory gitPanelFactory,
-        StudioUpdatesViewModel updates)
+        StudioUpdatesViewModel updates,
+        StudioUpdateStartup? updateStartup = null)
     {
         InitializeComponent();
 
         _layoutSettingsService = layoutSettingsService;
         _projectChangeMonitor = projectChangeMonitor;
+        _updateStartup = updateStartup;
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -104,6 +109,13 @@ public sealed partial class MainWindow : Window
             fusionSkillWorkspaceService,
             bossBarPresets);
         _mainPage = new MainPage(viewModel, layoutSettings, gitPanelFactory, updates);
+        updates.InstallRequested = InstallUpdateAsync;
+        if (_updateStartup is not null)
+        {
+            _mainPage.IsEnabled = false;
+            _mainPage.SessionReady += ConfirmUpdatedStartup;
+        }
+        else _mainPage.SessionReady += ShowUpdateResult;
         Activated += (_, args) =>
         {
             if (args.WindowActivationState != WindowActivationState.Deactivated) _mainPage.WindowActivated();
@@ -183,7 +195,7 @@ public sealed partial class MainWindow : Window
         }
 
         args.Cancel = true;
-        if (_mainPage.ViewModel.IsBusy)
+        if (_mainPage.ViewModel.HasShutdownBlockingOperations || _mainPage.Updates.IsInstalling)
         {
             return;
         }
@@ -196,23 +208,97 @@ public sealed partial class MainWindow : Window
         _closeConfirmationInProgress = true;
         try
         {
-            if (_mainPage.ViewModel.DirtyDocuments.Count > 0 &&
-                !await _mainPage.ConfirmCloseDirtyDocumentsAsync())
+            if (!await _mainPage.ConfirmCloseDirtyDocumentsAsync())
             {
                 return;
             }
 
-            await SaveLayoutAsync();
-            _mainPage.StopUpdates();
-            _mainPage.ViewModel.CloseExternalSurfaces();
-            _projectChangeMonitor.Dispose();
-            _allowClose = true;
-            Close();
+            await FinishCloseAsync();
         }
         finally
         {
             _closeConfirmationInProgress = false;
         }
+    }
+
+    private async Task<bool> InstallUpdateAsync(StudioReleaseOption release, string packagePath, CancellationToken cancellationToken)
+    {
+        if (_closeConfirmationInProgress || _mainPage.ViewModel.HasShutdownBlockingOperations) return false;
+        _closeConfirmationInProgress = true;
+        PreparedStudioUpdate? prepared = null;
+        try
+        {
+            var executable = Environment.ProcessPath ?? throw new StudioUpdateException("Percorso di Studio non disponibile.");
+            var dialog = new ContentDialog
+            {
+                XamlRoot = _mainPage.XamlRoot,
+                Title = "Installare e riavviare ZIAP Studio?",
+                Content = $"Versione {release.Manifest.Version} · build {release.Manifest.Build}\n\nCartella: {Path.GetDirectoryName(executable)}\n\nStudio controllerà le modifiche non salvate prima di chiudersi. Se l'aggiornamento non riesce, proverà a ripristinare la versione precedente.",
+                PrimaryButtonText = "Installa e riavvia", CloseButtonText = "Più tardi", DefaultButton = ContentDialogButton.Close,
+            };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return false;
+            cancellationToken.ThrowIfCancellationRequested();
+            prepared = await StudioUpdateHost.PrepareAsync(executable, packagePath,
+                "win-" + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(),
+                release.Manifest, release.SignedManifest ?? throw new StudioUpdateException("Release senza firma."), cancellationToken);
+            if (_mainPage.ViewModel.HasShutdownBlockingOperations) throw new StudioUpdateException("Attendi il completamento delle operazioni in corso e riprova.");
+            _mainPage.IsEnabled = false;
+            _mainPage.ViewModel.ReturnExternalEditors();
+            if (!await _mainPage.ConfirmCloseDirtyDocumentsAsync()) return false;
+            cancellationToken.ThrowIfCancellationRequested();
+            await SaveLayoutAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+            prepared.CommitShutdown();
+            try { await FinishCloseAsync(saveLayout: false); }
+            catch { prepared.AbortShutdown(); throw; }
+            return true;
+        }
+        finally
+        {
+            prepared?.Dispose();
+            if (!_allowClose) _mainPage.IsEnabled = true;
+            _closeConfirmationInProgress = false;
+        }
+    }
+
+    private async Task FinishCloseAsync(bool saveLayout = true)
+    {
+        if (saveLayout) await SaveLayoutAsync();
+        _mainPage.StopUpdates();
+        _mainPage.ViewModel.CloseExternalSurfaces();
+        _projectChangeMonitor.Dispose();
+        _allowClose = true;
+        Close();
+    }
+
+    private async void ConfirmUpdatedStartup(object? sender, EventArgs e)
+    {
+        try { await _updateStartup!.ConfirmAsync(); _mainPage.IsEnabled = true; }
+        catch (Exception exception)
+        {
+            ZiapStudio.Services.Diagnostics.StudioDiagnostics.WriteException(exception, "Update.StartupConfirmation");
+            // No editing is enabled before the helper confirms the transaction. It can safely restore this child.
+            _allowClose = true;
+            Close();
+        }
+    }
+
+    private async void ShowUpdateResult(object? sender, EventArgs e)
+    {
+        var args = Environment.GetCommandLineArgs();
+        var index = Array.IndexOf(args, "--ziap-update-result");
+        if (index < 0 || index + 1 >= args.Length) return;
+        try
+        {
+            var job = StudioUpdateTransaction.ReadJob(args[index + 1]);
+            if (!string.Equals(job.InstallDirectory, AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)) return;
+            var journal = StudioUpdateTransaction.ReadJournal(job);
+            var errorPath = Path.Combine(StudioUpdateTransaction.JobDirectory(job), "error.txt");
+            var message = journal?.Error ?? (File.Exists(errorPath) ? await File.ReadAllTextAsync(errorPath) : "Aggiornamento interrotto.");
+            await new ContentDialog { XamlRoot = _mainPage.XamlRoot, Title = "Aggiornamento non completato",
+                Content = "È stata riavviata la versione precedente di Studio.\n\n" + message, CloseButtonText = "Continua" }.ShowAsync();
+        }
+        catch (Exception exception) { ZiapStudio.Services.Diagnostics.StudioDiagnostics.WriteException(exception, "Update.ShowResult"); }
     }
 
     private async Task SaveLayoutAsync()

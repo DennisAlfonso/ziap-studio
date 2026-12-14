@@ -8,6 +8,8 @@ using ZiapStudio.Core.Models;
 using ZiapStudio.Services.Integration.Remote;
 using ZiapStudio.Services.Localization;
 using ZiapStudio.Services.Fusion.Story;
+using System.Text.Json.Nodes;
+using ZiapStudio.Services.Maps;
 
 namespace ZiapStudio.ViewModels;
 
@@ -24,6 +26,24 @@ public sealed class FusionStoryDocumentViewModel : INotifyPropertyChanged, IDisp
     private readonly ObservableCollection<StoryLocalizationFieldViewModel> _localizationFields = [];
     private bool _isAuthoringBusy;
     private string _authoringMessage = "Seleziona una reference master per modificare soltanto il leaf localizzato.";
+    private bool _applyingMapContext;
+    public MapContextEndpoint MapContext { get; } = new("story");
+    public IReadOnlyList<StoryContextEvent> MapContextEvents { get; private set; } = [];
+    public bool HasMapContext => MapContext.Current is not null;
+    public bool CanOpenContextDrawing => HasMapContext && MapContext.AvailableTools.Contains("drawing");
+    public bool CanOpenContextLighting => HasMapContext && MapContext.AvailableTools.Contains("lighting");
+    public bool CanOpenContextCollisions => HasMapContext && MapContext.AvailableTools.Contains("collisions");
+    public string MapContextSummary
+    {
+        get
+        {
+            if (MapContext.Current is not { } c) return "Seleziona una mappa o un evento per continuare negli altri strumenti.";
+            var scenario = c["scenario"] as JsonObject;
+            var count = ((scenario?["switches"] as JsonObject)?.Count ?? 0) + ((scenario?["variables"] as JsonObject)?.Count ?? 0);
+            return $"Mappa #{c["mapId"]} · punto ({Math.Floor(MapContextCoordinator.Number(c,"focusX"))}, {Math.Floor(MapContextCoordinator.Number(c,"focusY"))}) · zoom {MapContextCoordinator.Number(c,"zoom")*100:0}%" +
+                (count > 0 ? $" · {count} valori di scenario" : "") + (MapContextEvents.Count == 0 ? " · nessun evento nell’area" : "");
+        }
+    }
 
     public FusionStoryDocumentViewModel(
         FusionStoryWorkspaceDocument document,
@@ -44,9 +64,16 @@ public sealed class FusionStoryDocumentViewModel : INotifyPropertyChanged, IDisp
             () => _authoringSession?.Lock.AcquiredAt);
         Navigator = new StoryNavigatorViewModel(Document.Workspace);
         Navigator.LocationSelected += Navigator_LocationSelected;
+        Navigator.PropertyChanged += ContextNavigatorChanged;
+        MapContext.Received += ContextReceived;
         if (Navigator.SelectedPage is { } initialPage)
         {
             NavigateToLocation(initialPage.Location);
+        }
+        else if (Navigator.SelectedMap is { } initialMap)
+        {
+            MapContext.Publish(NewMapContext(initialMap.Map, Math.Max(.5, initialMap.Map.Width/2d), Math.Max(.5, initialMap.Map.Height/2d)));
+            UpdateContextCard();
         }
         _ = Composer.LoadRecoveriesAsync();
     }
@@ -88,6 +115,7 @@ public sealed class FusionStoryDocumentViewModel : INotifyPropertyChanged, IDisp
     }
 
     public bool HasAuthoringSession => _authoringSession?.EditSession is not null;
+    public bool IsDirty => _authoringSession?.EditSession?.IsDirty == true;
 
     public bool CanBeginEditing => StoryLocalizationAuthoringAvailability.CanBeginEditing(
         IsAuthoringBusy,
@@ -330,6 +358,8 @@ public sealed class FusionStoryDocumentViewModel : INotifyPropertyChanged, IDisp
     {
         StopLockHeartbeat();
         Navigator.LocationSelected -= Navigator_LocationSelected;
+        Navigator.PropertyChanged -= ContextNavigatorChanged;
+        MapContext.Received -= ContextReceived;
         Navigator.Dispose();
         if (_authoringSession?.EditSession is { } editSession)
         {
@@ -451,6 +481,82 @@ public sealed class FusionStoryDocumentViewModel : INotifyPropertyChanged, IDisp
 
     private void Navigator_LocationSelected(object? sender, StoryLocation location) => NavigateToLocation(location);
 
+    private void ContextNavigatorChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_applyingMapContext || e.PropertyName != nameof(StoryNavigatorViewModel.SelectedMap) || Navigator.SelectedMap is not { } selected) return;
+        if (MapContext.Current?["mapId"]?.GetValue<int>() == selected.Map.Id) return;
+        var saved = MapContext.GetMapContext?.Invoke(selected.Map.Id);
+        if (saved is not null) MapContext.Publish(saved);
+        else MapContext.Publish(NewMapContext(selected.Map, Math.Max(.5, selected.Map.Width / 2d), Math.Max(.5, selected.Map.Height / 2d)));
+        UpdateContextCard();
+    }
+    private static JsonObject NewMapContext(StoryMap map, double x, double y) => new()
+    { ["schema"] = MapContextCoordinator.Schema, ["mapId"] = map.Id, ["centerX"] = x, ["centerY"] = y, ["focusX"] = x, ["focusY"] = y, ["zoom"] = 1 };
+    private void ContextReceived(object? sender, EventArgs e)
+    {
+        if (MapContext.Current is not { } context) return;
+        var mapId = context["mapId"]!.GetValue<int>(); var map = Document.Workspace.Maps.FirstOrDefault(m => m.Id == mapId); if (map is null) return;
+        _applyingMapContext = true;
+        try
+        {
+            Navigator.Navigate(StoryLocation.ForMap(mapId));
+            var id = context["selection"]?["eventId"]?.GetValue<int>();
+            var selected = map.Events.FirstOrDefault(evt => evt.Id == id);
+            var nearby = ContextEvents(map, context).ToArray();
+            if (id is null && selected is null && nearby.Length == 1) selected = map.Events.First(evt => evt.Id == nearby[0].Id);
+            if (selected is not null)
+            {
+                var page = selected.Pages.FirstOrDefault(p => p.Number == context["selection"]?["page"]?.GetValue<int>()) ?? selected.Pages.FirstOrDefault();
+                if (page is not null)
+                {
+                    Navigator.Navigate(StoryLocation.ForPage(mapId, selected.Id, page.Number));
+                    var observed=context.DeepClone().AsObject();observed["selection"]??=new JsonObject();observed["selection"]!["eventId"]=selected.Id;observed["selection"]!["page"]=page.Number;MapContext.Publish(observed);
+                }
+            }
+            else
+            {
+                Navigator.ClearEventSelection();
+                SelectedSource = StoryNavigationItem.Source(map.DisplayName, 0, "Contesto condiviso: scegli uno degli eventi nell’area o nel navigatore.", [], null);
+            }
+            if (context["selection"]?["commonEventId"] is { } common && Document.Workspace.CommonEvents.Any(c => c.Id == common.GetValue<int>())) Navigator.Navigate(StoryLocation.ForCommonEvent(common.GetValue<int>()));
+        }
+        finally { _applyingMapContext = false; UpdateContextCard(); }
+    }
+    private static IEnumerable<StoryContextEvent> ContextEvents(StoryMap map, JsonObject context)
+    {
+        var area = context["selection"]?["area"] as JsonObject; var fx = MapContextCoordinator.Number(context,"focusX"); var fy = MapContextCoordinator.Number(context,"focusY");
+        return map.Events.Where(evt => area is not null
+            ? evt.X >= MapContextCoordinator.Number(area,"x") && evt.Y >= MapContextCoordinator.Number(area,"y") && evt.X < MapContextCoordinator.Number(area,"x") + MapContextCoordinator.Number(area,"width") && evt.Y < MapContextCoordinator.Number(area,"y") + MapContextCoordinator.Number(area,"height")
+            : Math.Abs(evt.X + .5 - fx) + Math.Abs(evt.Y + .5 - fy) <= 2).Take(12).Select(evt => new StoryContextEvent(evt.Id, $"#{evt.Id} · {evt.Name}"));
+    }
+    private void UpdateContextCard()
+    {
+        MapContextEvents = MapContext.Current is { } c && Document.Workspace.Maps.FirstOrDefault(m => m.Id == c["mapId"]!.GetValue<int>()) is { } map ? ContextEvents(map,c).ToArray() : [];
+        OnPropertyChanged(nameof(MapContextEvents)); OnPropertyChanged(nameof(MapContextSummary)); OnPropertyChanged(nameof(HasMapContext));
+        OnPropertyChanged(nameof(CanOpenContextDrawing)); OnPropertyChanged(nameof(CanOpenContextLighting)); OnPropertyChanged(nameof(CanOpenContextCollisions));
+    }
+    public void SelectContextEvent(int id)
+    {
+        if (MapContext.Current is not { } c) return;
+        var evt = Document.Workspace.Maps.FirstOrDefault(m => m.Id == c["mapId"]!.GetValue<int>())?.Events.FirstOrDefault(e => e.Id == id);
+        if (evt?.Pages.FirstOrDefault() is { } page) Navigator.Navigate(StoryLocation.ForPage(c["mapId"]!.GetValue<int>(),id,page.Number));
+    }
+    private void PublishStoryLocation(StoryLocation location)
+    {
+        if (_applyingMapContext) return;
+        if (location.SourceKind == StoryLocationSourceKind.CommonEvent)
+        {
+            if (MapContext.Current is { } current) { var copy=current.DeepClone().AsObject();copy["selection"]??=new JsonObject();copy["selection"]!["commonEventId"]=location.EventId;MapContext.Publish(copy);UpdateContextCard(); }
+            return;
+        }
+        var map = Document.Workspace.Maps.FirstOrDefault(m => m.Id == location.MapId);var evt=map?.Events.FirstOrDefault(e=>e.Id==location.EventId);if(map is null||evt is null)return;
+        var currentContext=MapContext.Current;var same=currentContext?["mapId"]?.GetValue<int>()==map.Id;
+        var context=same?currentContext!.DeepClone().AsObject():MapContext.GetMapContext?.Invoke(map.Id)??NewMapContext(map,evt.X+.5,evt.Y+.5);
+        if(context["selection"]?["eventId"]?.GetValue<int>()!=evt.Id){context["centerX"]=evt.X+.5;context["centerY"]=evt.Y+.5;context["focusX"]=evt.X+.5;context["focusY"]=evt.Y+.5;context["selection"]=new JsonObject();}
+        context["selection"]??=new JsonObject();context["selection"]!["eventId"]=evt.Id;context["selection"]!["page"]=location.PageNumber??1;
+        context["selection"]!.AsObject().Remove("commonEventId");MapContext.Publish(context);UpdateContextCard();
+    }
+
     public async Task NavigateToAsync(Uri target)
     {
         var parts = target.AbsolutePath.Trim('/').Split('/');
@@ -467,6 +573,7 @@ public sealed class FusionStoryDocumentViewModel : INotifyPropertyChanged, IDisp
 
     private void NavigateToLocation(StoryLocation location)
     {
+        PublishStoryLocation(location);
         if (location.SourceKind == StoryLocationSourceKind.CommonEvent)
         {
             var commonEvent = Document.Workspace.CommonEvents.FirstOrDefault(@event => @event.Id == location.EventId);
@@ -540,6 +647,7 @@ public sealed class FusionStoryDocumentViewModel : INotifyPropertyChanged, IDisp
 
     private void NotifyAuthoringPropertiesChanged()
     {
+        OnPropertyChanged(nameof(IsDirty));
         OnPropertyChanged(nameof(HasAuthoringSession));
         OnPropertyChanged(nameof(CanBeginEditing));
         OnPropertyChanged(nameof(CanSaveToStaging));
@@ -553,6 +661,7 @@ public sealed class FusionStoryDocumentViewModel : INotifyPropertyChanged, IDisp
 
     private void NotifyAuthoringEditStateChanged()
     {
+        OnPropertyChanged(nameof(IsDirty));
         OnPropertyChanged(nameof(CanSaveToStaging));
         OnPropertyChanged(nameof(CanUndoLocalization));
         OnPropertyChanged(nameof(CanRedoLocalization));
@@ -717,3 +826,5 @@ public sealed record StoryNavigationItem
         IsSelectable = true,
     };
 }
+
+public sealed record StoryContextEvent(int Id, string DisplayName);

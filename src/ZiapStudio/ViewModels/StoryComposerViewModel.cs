@@ -22,6 +22,8 @@ public sealed class StoryComposerViewModel : INotifyPropertyChanged
     private StoryCompositionOperationType _operationType;
     private string _speaker = string.Empty;
     private string _text = string.Empty;
+    private string _committedText = string.Empty;
+    private string _committedSpeaker = string.Empty;
     private StoryCompositionPlan? _plan;
     private StoryCompositionPreview? _preview;
     private IReadOnlyList<StoryCompositionRecoveryRecord> _recoveries = [];
@@ -67,6 +69,8 @@ public sealed class StoryComposerViewModel : INotifyPropertyChanged
     }
 
     public bool IsDialogue => _operationType == StoryCompositionOperationType.AddDialogue;
+    public bool HasUnsavedDraft => _plan is not null || !string.IsNullOrWhiteSpace(Text) &&
+        (Text != _committedText || Speaker != _committedSpeaker);
     public bool IsNarration => _operationType == StoryCompositionOperationType.AddNarration;
     public bool CanStart => !IsBusy && HasCompatibleAnchor;
     public bool CanPreview => CanStart && (IsNarration || !string.IsNullOrWhiteSpace(Speaker)) &&
@@ -157,6 +161,8 @@ public sealed class StoryComposerViewModel : INotifyPropertyChanged
                 await _refreshWorkspace();
                 _plan = null;
                 _preview = null;
+                _committedText = Text;
+                _committedSpeaker = Speaker;
             }
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException)
@@ -273,6 +279,7 @@ public sealed class StoryComposerViewModel : INotifyPropertyChanged
     {
         _plan = null;
         _preview = null;
+        OnPropertyChanged(nameof(HasUnsavedDraft));
         OnPropertyChanged(nameof(PreviewText));
         OnPropertyChanged(nameof(CanCommit));
         OnPropertyChanged(nameof(CanPreview));
@@ -280,6 +287,7 @@ public sealed class StoryComposerViewModel : INotifyPropertyChanged
 
     private void NotifyCompositionProperties()
     {
+        OnPropertyChanged(nameof(HasUnsavedDraft));
         OnPropertyChanged(nameof(IsDialogue));
         OnPropertyChanged(nameof(IsNarration));
         OnPropertyChanged(nameof(CanStart));

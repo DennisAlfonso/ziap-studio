@@ -24,6 +24,8 @@ public sealed record StoryMap
     /// <summary>Initial navigator expansion hint supplied by RPG Maker.</summary>
     public bool RpgMakerExpanded { get; init; }
     public required string SourcePath { get; init; }
+    public int Width { get; init; }
+    public int Height { get; init; }
     public IReadOnlyList<StoryEvent> Events { get; init; } = [];
 
     public string DisplayName => $"{Id:000} — {Name}";

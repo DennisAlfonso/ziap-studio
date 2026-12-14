@@ -348,6 +348,8 @@ public sealed partial class FusionBossDocumentViewModel
     /// Registra nella sessione le modifiche digitate ma non ancora applicate. Va chiamato
     /// prima di cambiare selezione o salvare, così nessun testo scritto va perso.
     /// </summary>
+    public bool HasPendingEdits => HasPendingPhaseEdits() || HasPendingSequenceEdits() || Combat.HasPendingEdits;
+
     public bool CommitPendingEdits()
     {
         if (_editSession is null)

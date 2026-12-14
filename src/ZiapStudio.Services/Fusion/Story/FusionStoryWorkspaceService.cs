@@ -178,6 +178,8 @@ public sealed class FusionStoryWorkspaceService
             ParentId = info.ParentId,
             RpgMakerExpanded = info.Expanded,
             SourcePath = relativePath,
+            Width = ReadInt(map, "width") ?? 0,
+            Height = ReadInt(map, "height") ?? 0,
             Events = events.OrderBy(@event => @event.Id).ToArray(),
         };
     }

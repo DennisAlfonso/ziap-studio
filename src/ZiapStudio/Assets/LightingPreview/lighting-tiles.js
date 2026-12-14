@@ -5,7 +5,7 @@
         let rules=[],selectedKey=null,picked=null,tool='inspect',active=false,request=0,previewKey=null,lastMap=0,newCell=null;
         const gestures=new Map();
         const selected=()=>rules.find(r=>r.key===selectedKey)||inherited().find(r=>r.key===selectedKey)||null;
-        const title=args=>`${args.tileType==='terrain'?'Terrain':'Regione'} ${args.id} · ${{light:'Luce fissa',fire:'Fuoco',glow:'Pulsazione'}[args.lightType]||args.lightType}`;
+        const title=args=>`${args.tileType==='terrain'?'Terrain '+args.id:'Regione '+(state.regionLabel?.(args.id)||args.id)} · ${{light:'Luce fissa',fire:'Fuoco',glow:'Pulsazione'}[args.lightType]||args.lightType}`;
         const settings=args=>({tileType:args.tileType,lightType:args.lightType,id:+args.id,enabled:args.enabled==='true',color:args.color,radius:+args.radius});
         function inherited(){
             if(!runtime.state.sprites)return[];
@@ -15,7 +15,7 @@
         }
         function ids(select,type,current){
             const counts=new Map();for(let y=0;y<$gameMap.height();y++)for(let x=0;x<$gameMap.width();x++){const n=type==='region'?$gameMap.regionId(x,y):$gameMap.terrainTag(x,y);if(n)counts.set(n,(counts.get(n)||0)+1);}
-            select.replaceChildren();for(let id=1;id<=(type==='terrain'?7:255);id++)select.add(new Option(`${id}${counts.has(id)?` · ${counts.get(id)} caselle`:''}`,String(id)));select.value=String(current||1);
+            select.replaceChildren();for(let id=1;id<=(type==='terrain'?7:255);id++)select.add(new Option(`${type==='region'?(state.regionLabel?.(id)||id):id}${counts.has(id)?` · ${counts.get(id)} caselle`:''}`,String(id)));select.value=String(current||1);
         }
         function status(rule){
             if(rule.legacy)return'Comando MV inattivo';
@@ -93,7 +93,7 @@
             newCell=applyCell&&picked?.region===0&&type==='region'?{x:picked.x,y:picked.y}:null;
             $('tile-new-hint').textContent=newCell?`La casella ${newCell.x}, ${newCell.y} riceverà automaticamente la nuova Regione.`:'Dopo la creazione puoi usare il pennello sulla mappa. I Terrain Tag già presenti si applicano automaticamente.';
             $('tile-new-type').value=type;ids($('tile-new-id'),type,id||picked?.[type==='region'?'region':'terrain']||1);
-            if(type==='region'&&!id&&!picked?.region){const used=new Set();for(let y=0;y<$gameMap.height();y++)for(let x=0;x<$gameMap.width();x++)used.add($gameMap.regionId(x,y));for(const r of rules)if(r.arguments.tileType==='region')used.add(+r.arguments.id);$('tile-new-id').value=String(Array.from({length:255},(_,i)=>i+1).find(n=>!used.has(n))||1);}
+            if(type==='region'&&!id&&!picked?.region){const used=new Set();for(let y=0;y<$gameMap.height();y++)for(let x=0;x<$gameMap.width();x++)used.add($gameMap.regionId(x,y));for(const r of rules)if(r.arguments.tileType==='region')used.add(+r.arguments.id);const available=Array.from({length:255},(_,i)=>i+1).find(n=>!used.has(n)&&(state.regionAvailable?.(n)??true));$('tile-new-id').value=String(available||1);if(!available)$('tile-new-hint').textContent='Non ci sono ID senza usi rilevati. Verifica la palette Regioni e scegli esplicitamente un ID prima di creare la luce.';}
             $('tile-new-dialog').showModal();
         }
         $('tile-new').onclick=()=>openNew();$('tile-new-type').onchange=()=>{if($('tile-new-type').value!=='region')newCell=null;ids($('tile-new-id'),$('tile-new-type').value,1);$('tile-new-hint').textContent=newCell?`La casella ${newCell.x}, ${newCell.y} riceverà automaticamente la nuova Regione.`:'I Terrain Tag si applicano alle caselle già contrassegnate nel tileset; le Regioni si possono dipingere sulla mappa.';};
@@ -104,7 +104,7 @@
         };
         $('tile-from-region').onclick=()=>openNew('region',picked?.region||null,true);$('tile-from-terrain').onclick=()=>{if(picked?.terrain)openNew('terrain',picked.terrain);};
         function showPick(value){picked=value;state.tilePicked=value;
-            $('tile-cell').textContent=value?`Casella ${value.x}, ${value.y} · Regione ${value.region} · Terrain ${value.terrain}\n${value.lights.length} sorgenti tile attive · Tile nei layer: ${value.tiles.join(', ')}`:'Clicca una casella della mappa per leggere Regione, Terrain Tag e luci applicate.';
+            $('tile-cell').textContent=value?`Casella ${value.x}, ${value.y} · Regione ${state.regionLabel?.(value.region)||value.region} · Terrain ${value.terrain}\n${value.lights.length} sorgenti tile attive · Tile nei layer: ${value.tiles.join(', ')}`:'Clicca una casella della mappa per leggere Regione, Terrain Tag e luci applicate.';
             $('tile-from-terrain').disabled=!value?.terrain;
             $('tile-from-terrain').title=value?.terrain?'Crea una regola per tutte le caselle con questo Terrain Tag':'Questo tile non ha un Terrain Tag. Usa una Regione per illuminarlo in questa mappa.';
             if(value){const match=rules.find(r=>!r.legacy&&+r.arguments.id===value[r.arguments.tileType==='region'?'region':'terrain']);if(match)select(match.key);}
@@ -113,19 +113,21 @@
         function refreshPick(){
             if(picked&&$gameMap.isValid(picked.x,picked.y))picked=engine.inspect(picked.x,picked.y);else picked=null;
             state.tilePicked=picked;
-            $('tile-cell').textContent=picked?`Casella ${picked.x}, ${picked.y} · Regione ${picked.region} · Terrain ${picked.terrain}\n${picked.lights.length} sorgenti tile attive · Tile nei layer: ${picked.tiles.join(', ')}`:'Clicca una casella della mappa per leggere Regione, Terrain Tag e luci applicate.';
+            $('tile-cell').textContent=picked?`Casella ${picked.x}, ${picked.y} · Regione ${state.regionLabel?.(picked.region)||picked.region} · Terrain ${picked.terrain}\n${picked.lights.length} sorgenti tile attive · Tile nei layer: ${picked.tiles.join(', ')}`:'Clicca una casella della mappa per leggere Regione, Terrain Tag e luci applicate.';
             $('tile-from-terrain').disabled=!picked?.terrain;
         }
         engine.onPick=showPick;
         engine.onPaint=(cells,mode)=>{if(state.loading)return;block();post({type:'paintRegions',regionId:mode.mode==='erase'?0:mode.regionId,cells,replace:mode.replace,eraseOnly:mode.mode==='erase'?mode.regionId:null});};
         return{
+            useRegion(id){if(state.loading||!runtime.state.sprites){notice('Attendi il caricamento della mappa.');return;}const rule=rules.find(r=>!r.legacy&&r.arguments.tileType==='region'&&+r.arguments.id===id);if(rule)select(rule.key);else openNew('region',id);},
+            refreshRegionLabels(){if(!runtime.state.sprites)return;list();const rule=selected();if(rule)ids($('tile-id'),rule.arguments.tileType,+rule.arguments.id);refreshPick();},
             active(value){active=value;if(value)cancelPlacement(false);updateTool();},
             changes(next){const result=[];for(const old of rules){const n=next.find(r=>r.key===old.key);if(!old.legacy&&(!n||JSON.stringify(old.arguments)!==JSON.stringify(n.arguments)))result.push({key:old.key,before:old.arguments,after:n?.arguments||null});else if(old.legacy&&n&&!n.legacy)result.push({key:n.key,before:null,after:n.arguments});}for(const n of next)if(!n.legacy&&!rules.some(r=>r.key===n.key))result.push({key:n.key,before:null,after:n.arguments});return result;},
             onMap(next){if(lastMap!==state.mapId){picked=null;state.tilePicked=null;selectedKey=null;previewKey=null;tool='inspect';}lastMap=state.mapId;rules=clone(next);if(!rules.some(r=>r.key===selectedKey)&&!inherited().some(r=>r.key===selectedKey))selectedKey=rules[0]?.key||inherited()[0]?.key||null;if(previewKey&&rules.some(r=>r.key===previewKey&&!r.legacy))engine.preview(previewKey);refreshPick();list();fill();if(selected())engine.select($('tile-highlight').checked?selected().arguments:null);updateTool();},
             receive(message){if(message.type==='tileSelected'){selectedKey=message.key;previewKey=null;tab('tile');select(selectedKey);return true;}if(message.type==='tileAck'){if(message.requestId===request)rules=clone(message.tileRules);return true;}return false;},
             refresh(){if(active&&!state.loading&&runtime.state.sprites){$('tile-total').textContent=`${rules.length} regole locali · ${engine.count()} sorgenti tile nello stato corrente`;if(selected())$('tile-status').textContent=status(selected());}},
             export(){return{selectedKey,picked,tool,previewKey,highlight:$('tile-highlight').checked,replace:$('tile-replace').checked};},
-            restore(view){if(!view)return;selectedKey=view.selectedKey;picked=view.picked;state.tilePicked=picked;tool=view.tool||'inspect';previewKey=view.previewKey||null;engine.adoptForced(previewKey);$('tile-highlight').checked=view.highlight!==false;$('tile-replace').checked=!!view.replace;list();fill();updateTool();if(selected())engine.select($('tile-highlight').checked?selected().arguments:null);if(picked)$('tile-cell').textContent=`Casella ${picked.x}, ${picked.y} · Regione ${picked.region} · Terrain ${picked.terrain}`;},
+            restore(view){if(!view)return;selectedKey=view.selectedKey;picked=view.picked;state.tilePicked=picked;tool=view.tool||'inspect';previewKey=view.previewKey||null;engine.adoptForced(previewKey);$('tile-highlight').checked=view.highlight!==false;$('tile-replace').checked=!!view.replace;list();fill();updateTool();if(selected())engine.select($('tile-highlight').checked?selected().arguments:null);if(picked)$('tile-cell').textContent=`Casella ${picked.x}, ${picked.y} · Regione ${state.regionLabel?.(picked.region)||picked.region} · Terrain ${picked.terrain}`;},
             select,
             cancelTool(){tool='inspect';updateTool();},
             deleteSelected(){const rule=selected();if(rule?.managed&&!state.loading){block();post({type:'removeTileRule',key:rule.key});}},

@@ -15,12 +15,14 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
     private MapMaterialLibrarySession? _library;
     public event PropertyChangedEventHandler? PropertyChanged;
     public MapDrawingWorkspaceDocument Document=>document;
+    public MapContextEndpoint MapContext { get; } = new("drawing");
     public JsonObject? ViewState {get;set;}
     public JsonObject? Clipboard {get;set;}
     public int SelectedMapId=>_mapId;
     public bool IsDetached {get;private set;}
     public bool IsClosing {get;private set;}
     public event EventHandler? ExternalSurfacesCloseRequested;
+    public void ReturnExternalSurfaces() => ExternalSurfacesCloseRequested?.Invoke(this, EventArgs.Empty);
     internal void SetDetached(bool detached)
     {
         if(IsDetached==detached)return;IsDetached=detached;
@@ -91,6 +93,12 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
         _session.Apply(id,cells,document.Tilesets,document.TileSize,revision);Changed();
     }
     public bool Undo()=>MoveHistory(false);
+    public MapDrawingComparison? ComparisonState()=>_session is null||_mapId==0?null:_session.Comparison(_mapId,document.Tilesets,document.TileSize);
+    public void RestoreOriginal(int id,int x,int y,int width,int height,int[] layers,int revision)
+    {
+        if(id!=_mapId||_session is null)throw new InvalidOperationException("Mappa non più selezionata.");
+        _session.RestoreOriginal(id,x,y,width,height,layers,document.Tilesets,document.TileSize,revision);Changed();
+    }
     public bool Redo()=>MoveHistory(true);
     private bool MoveHistory(bool redo)
     {
