@@ -56,18 +56,66 @@ public sealed class MapDrawingSession(JsonObject root,string? draftHash,string? 
     {
         if(_maps.TryGetValue(id,out var previous))
         {
-            var live=FusionMapRuntimeService.Compile(native,tilesets,tileSize,previous.Cells.Values.ToArray());
-            if(previous.Entry["geometryHash"]?.GetValue<string>()!=live["geometryHash"]!.GetValue<string>()||!JsonNode.DeepEquals(previous.Entry["sourceHashes"],live["sourceHashes"]))previous.Error="Mappa o tileset cambiati fuori da Studio. La bozza resta conservata.";
-            else{previous.Native=native;previous.Error=null;}return;
+            var moved=Changes(previous.Entry,native,tilesets,tileSize);
+            if(moved is not null&&previous.Cells.Count>0)previous.Error=StaleMessage(moved);
+            else
+            {
+                previous.Native=native;previous.Error=null;
+                if(moved is not null){previous.Entry=FusionMapRuntimeService.Compile(native,tilesets,tileSize,[]);Working["maps"]![id.ToString()]=previous.Entry.DeepClone();}
+            }
+            return;
         }
         var stored=Working["maps"]?[id.ToString()] as JsonObject;
+        // An applied map missing from the draft only matters when its sources moved on.
+        if(stored is null&&_appliedMaps[id.ToString()] is JsonObject applied&&Changes(applied,native,tilesets,tileSize) is not null)stored=applied;
         var cells=stored is null?[]:ReadCells(stored);
-        var compiled=FusionMapRuntimeService.Compile(native,tilesets,tileSize,cells);
-        string? error=null;
-        if(stored is not null&&(stored["geometryHash"]?.GetValue<string>()!=compiled["geometryHash"]!.GetValue<string>()||
-            !JsonNode.DeepEquals(stored["sourceHashes"],compiled["sourceHashes"])))error="Mappa o proprietà dei tileset cambiate fuori da Studio. La bozza è conservata; riaprila dopo aver riallineato le sorgenti.";
-        var entry=error is null?compiled:stored!.DeepClone().AsObject();
-        _maps.Add(id,new(native,entry,entry.ToJsonString(),cells.ToDictionary(c=>Index(native,c),c=>c),error,stored is not null));
+        var changes=stored is null?null:Changes(stored,native,tilesets,tileSize);
+        // Nothing drawn: there is no work to protect, follow the current sources.
+        if(changes is not null&&cells.Length==0){Working["maps"]![id.ToString()]=FusionMapRuntimeService.Compile(native,tilesets,tileSize,[]);changes=null;}
+        var entry=changes is null?FusionMapRuntimeService.Compile(native,tilesets,tileSize,cells):stored!.DeepClone().AsObject();
+        var error=changes is null?null:StaleMessage(changes);
+        // While blocked the map may have shrunk: keep every cell under a unique key until it is realigned.
+        var keyed=changes is null?cells.ToDictionary(c=>Index(native,c),c=>c):cells.Select((c,i)=>(c,i)).ToDictionary(p=>p.i,p=>p.c);
+        _maps.Add(id,new(native,entry,entry.ToJsonString(),keyed,error,stored is not null));
+    }
+    private static string StaleMessage(string changes)=>$"Fuori da Disegno {changes}. Il tuo disegno è conservato: riallinealo alle sorgenti attuali oppure scartalo.";
+    /// <summary>What changed since the entry was drawn, in words; null when its sources are the same.</summary>
+    public static string? Changes(JsonObject entry,JsonObject native,JsonArray tilesets,int tileSize)
+    {
+        var changes=new List<string>();
+        if(entry["geometryHash"]?.GetValue<string>()!=FusionMapRuntimeService.GeometryHash(native,tileSize))changes.Add("la mappa è stata modificata (tile, dimensioni o tileset)");
+        foreach(var (id,hash) in entry["sourceHashes"] as JsonObject??[])
+        {
+            var tileset=tilesets.OfType<JsonObject>().FirstOrDefault(t=>t["id"]?.GetValue<int>().ToString()==id);
+            if(tileset is null)changes.Add($"il tileset {id} non esiste più");
+            else if(!string.Equals(hash?.GetValue<string>(),FusionMapRuntimeService.SourceHash(tileset),StringComparison.OrdinalIgnoreCase))
+                changes.Add($"il tileset {id} «{tileset["name"]?.GetValue<string>()}» è cambiato (immagini o proprietà)");
+        }
+        return changes.Count==0?null:string.Join(" e ",changes);
+    }
+    /// <summary>
+    /// Rebuilds a blocked map on the current sources, keeping the drawn tiles or dropping them.
+    /// Tiles that no longer fit the map or its tileset cannot be kept; their number is returned.
+    /// </summary>
+    public int Realign(int id,JsonObject native,JsonArray tilesets,int tileSize,bool keep)
+    {
+        Safety.AssertEditable();
+        if(Saving||!_maps.TryGetValue(id,out var m)||m.Error is null)throw new InvalidOperationException("Questa mappa non è bloccata.");
+        var next=new Dictionary<int,FusionMapCell>();var dropped=0;
+        var width=native["width"]!.GetValue<int>();var height=native["height"]!.GetValue<int>();var baseId=native["tilesetId"]!.GetValue<int>();
+        foreach(var cell in keep?m.Cells.Values.ToArray():[])
+        {
+            var source=cell.TileId==0?cell with{TilesetId=baseId}:cell;
+            if(source.X>=width||source.Y>=height){dropped++;continue;}
+            try{FusionMapRuntimeService.Compile(native,tilesets,tileSize,[source]);}
+            catch(System.Text.Json.JsonException){dropped++;continue;}
+            var index=Index(native,source);
+            // A tile the source already has is no longer a change of ours.
+            if(source.TileId!=native["data"]![index]!.GetValue<int>()||source.TileId!=0&&source.TilesetId!=baseId)next[index]=source;
+        }
+        var compiled=FusionMapRuntimeService.Compile(native,tilesets,tileSize,next.Values.ToArray());
+        m.Native=native;m.Cells=next;m.Entry=compiled;m.Error=null;m.History.Clear();m.Cursor=0;m.WasPresent=true;
+        Working["maps"]![id.ToString()]=compiled.DeepClone();Revision++;return dropped;
     }
     public void Apply(int id,IReadOnlyList<FusionMapCell> cells,JsonArray tilesets,int tileSize,int revision)
     {

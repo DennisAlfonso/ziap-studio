@@ -292,3 +292,13 @@ convertita durante lo sviluppo.
 Il comando condiviso [Prova da qui](MapPlaytest.md) avvia il gioco dalla casella
 scelta con personaggio, direzione e preset di switch e variabili. Include la bozza
 dell’editor aperto senza pubblicarla; gli altri editor usano i dati pubblicati.
+
+## Mappe bloccate da modifiche esterne
+
+Se la mappa o un tileset usato cambiano fuori da Disegno (RPG Maker, Git), la barra
+sopra la mappa dice cosa è cambiato. **Riallinea il disegno** riapplica i tile
+disegnati sulle sorgenti attuali (quelli che non entrano più vengono tolti e
+contati); **Scarta il disegno** torna alla mappa di RPG Maker, dopo una conferma.
+Entrambi copiano prima la voce in `.ziap/backups/maps/`; poi va salvata la bozza.
+Una voce senza tile si riallinea da sola. Se un tileset è cambiato per più mappe
+già applicate, riallineale tutte prima di **Applica nel gioco**.

@@ -111,6 +111,9 @@ public sealed class MapDrawingEditorView : UserControl
                     var cells=m["cells"]!.AsArray().Select(c=>new FusionMapCell(c![0]!.GetValue<int>(),c[1]!.GetValue<int>(),c[2]!.GetValue<int>(),c[3]!.GetValue<int>(),c[4]!.GetValue<int>())).ToArray();
                     _model.Apply(m["mapId"]!.GetValue<int>(),cells,m["revision"]!.GetValue<int>());Post(new{type="ack",requestId=request,state=_model.EditingState()});break;
                 case "undo":if(!_model.Undo())Post(new{type="editing",state=_model.EditingState()});break;
+                case "realign":
+                    var realigned=await _model.RealignAsync(m["mapId"]!.GetValue<int>(),m["keep"]!.GetValue<bool>());
+                    if(generation==_generation)Post(new{type="realigned",requestId=request,message=realigned,state=_model.EditingState()});break;
                 case "restoreOriginal":
                     var area=m["area"]!.AsObject();
                     _model.RestoreOriginal(m["mapId"]!.GetValue<int>(),area["x"]!.GetValue<int>(),area["y"]!.GetValue<int>(),area["width"]!.GetValue<int>(),area["height"]!.GetValue<int>(),m["layers"]!.AsArray().Select(n=>n!.GetValue<int>()).ToArray(),m["revision"]!.GetValue<int>());

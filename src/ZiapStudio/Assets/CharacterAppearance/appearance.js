@@ -301,7 +301,7 @@ function renderInspector() {
             onchange: event => {
                 const use = event.target.value;
                 change({ use, when: use === 'weapon' ? ['riposta'] : use === 'shield' ? ['imbracciato'] : [],
-                    slots: [], subtypes: [], items: [], group: '', name: rule.name || row.slug });
+                    slots: [], subtypes: [], items: [], group: '', accessory: false, name: rule.name || row.slug });
             },
         }, ...USES.map(([id, label]) => el('option', { value: id, selected: id === rule.use, text: label })))));
         content.push(el('p', { class: 'hint', text: USE_HELP[rule.use] }));
@@ -330,6 +330,11 @@ function renderInspector() {
             onchange: event => change({ group: event.target.value }),
         })), el('datalist', { id: 'groups' }, ...state.groups.map(group => el('option', { value: group }))));
     }
+    if (conditional && !readOnly) {
+        content.push(el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: rule.accessory,
+            onchange: event => change({ accessory: event.target.checked }) }), 'Accessorio (cinturino, fodero)'),
+        el('p', { class: 'hint', text: 'Si vede come gli altri, ma nella vista Armi non conta come disegno.' }));
+    }
     if (!readOnly && (conditional || rule.use === 'always')) {
         content.push(el('label', { class: 'field' }, 'Nome nel gioco', el('input', {
             type: 'text', value: rule.name, onchange: event => change({ name: event.target.value.trim() }),
@@ -340,15 +345,58 @@ function renderInspector() {
     panel.scrollTop = scroll;
 }
 
+const tableFilter = { kind: 'missing', text: '' };
+
+/** Equips the row's weapon or shield and shows it on the character. */
+function tryRow(row) {
+    const next = { ...state.selection };
+    if (row.shield) next.shield = row.id;
+    else {
+        next.first = row.id;
+        next.secondSelected = false;
+        // Show the pose that exists: in hand when drawn, otherwise put away.
+        next.holstered = !row.hand.length;
+    }
+    send('selection', next);
+    send('mode', { mode: 'layers' });
+}
+
+function renderRows() {
+    const shown = state.coverage.rows.filter(row =>
+        (tableFilter.kind === 'all' || (tableFilter.kind === 'generic' ? row.generic : row.missing.length)) &&
+        `${row.name} ${row.subtype}`.toLowerCase().includes(tableFilter.text.toLowerCase()));
+    const body = shown.map(row => el('tr', { class: 'pick', tabindex: 0, title: 'Prova sul personaggio',
+        onclick: () => tryRow(row), onkeydown: event => { if (event.key === 'Enter') tryRow(row); } },
+    el('td', { text: `${row.name} · #${row.id}` }),
+    el('td', { text: row.subtype }),
+    el('td', { text: row.missing.join(', ') || 'niente', class: row.missing.length ? 'flag' : 'none' }),
+    el('td', { text: [...new Set([...row.hand, ...row.stowed])].join(', ') || '—', class: 'none' }),
+    el('td', { text: row.generic ? 'leggendaria senza aspetto proprio' : '', class: 'flag' })));
+    $('rows').replaceChildren(el('p', { class: 'hint', text: `${shown.length} voci. Clic su una riga per provarla.` }),
+        shown.length ? el('table', {}, el('thead', {}, el('tr', {},
+            ...['Arma o scudo', 'Tipo', 'Manca', 'Livelli che la mostrano', ''].map(text => el('th', { text })))),
+        el('tbody', {}, ...body)) : el('p', { class: 'hint', text: 'Niente da segnalare con questo filtro.' }));
+}
+
 function renderTable() {
-    const table = (head, body) => el('table', {}, el('thead', {}, el('tr', {}, ...head.map(text => el('th', { text })))),
-        el('tbody', {}, ...body.map(cells => el('tr', {}, ...cells.map(([text, kind]) => el('td', { text, class: kind }))))));
-    const names = values => values.length ? [values.join(', '), ''] : ['nessuna', 'none'];
-    $('table').replaceChildren(
-        table(['Tipo', 'Armi', 'In mano', 'Riposta I', 'Riposta II'],
-            state.coverage.summary.map(line => line.map(text => [text, text === 'nessuna' ? 'none' : '']))),
-        table(['Arma', 'Tipo', 'In mano', 'Riposta I', ''], state.coverage.weapons.map(w =>
-            [[w.name, ''], [w.subtype || '—', ''], names(w.hand), names(w.stowed), [w.flag, 'flag']])));
+    const { types, rows: all } = state.coverage;
+    const cell = (missing, total) => el('td', { text: !missing ? '✓' : missing === total ? 'tutte' : `${missing} su ${total}`,
+        class: missing ? 'flag' : 'done' });
+    const shields = all.filter(row => row.shield);
+    const summary = el('table', { class: 'summary-table' }, el('thead', {}, el('tr', {},
+        ...['Manca il disegno per', 'Armi', 'In mano', 'Riposta I', 'Riposta II'].map(text => el('th', { text })))),
+    el('tbody', {}, ...types.map(t => el('tr', {}, el('td', { text: t.subtype }), el('td', { text: String(t.total) }),
+        cell(t.hand, t.total), cell(t.stowed1, t.total), cell(t.stowed2, t.total)))));
+    const missingShields = shields.filter(row => row.missing.length).length;
+    const filters = el('div', { class: 'chips' }, ...[['missing', 'Da disegnare'], ['generic', 'Leggendarie senza aspetto'], ['all', 'Tutte']]
+        .map(([kind, text]) => el('button', { text, 'aria-pressed': tableFilter.kind === kind,
+            onclick: () => { tableFilter.kind = kind; renderTable(); } })));
+    const search = el('input', { type: 'search', placeholder: 'Cerca per nome o tipo…', value: tableFilter.text,
+        'aria-label': 'Cerca armi', oninput: event => { tableFilter.text = event.target.value; renderRows(); } });
+    $('table').replaceChildren(summary,
+        el('p', { class: 'hint', text: `Scudi senza disegno: ${missingShields} su ${shields.length}. Gli accessori non contano come disegno dell’arma.` }),
+        el('div', { class: 'table-tools' }, filters, search), el('div', { id: 'rows' }));
+    renderRows();
 }
 
 // --- attacks (read only) -----------------------------------------------------
@@ -582,7 +630,7 @@ function render() {
     $('table').classList.toggle('below', attacks && preview);
     $('walking').hidden = !(attacks && preview);
     $('contextbar').hidden = attacks;
-    $('stage-title').textContent = attacks ? 'Combo e tempi' : coverage ? 'Cosa mostra ogni arma'
+    $('stage-title').textContent = attacks ? 'Combo e tempi' : coverage ? 'Cosa manca da disegnare'
         : state.mode === 'game' ? 'Come appare in gioco' : 'Anteprima del disegno';
     $('stage-subtitle').textContent = attacks ? 'Abilità e tempi sono in sola lettura'
         : coverage ? 'Secondo le condizioni attuali dei livelli'

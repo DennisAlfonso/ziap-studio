@@ -26,7 +26,9 @@
         const actor = $gameActors.actor(preview.actorId);
         if (!actor) throw Error(`Personaggio #${preview.actorId} non disponibile.`);
         for (const id of $gameParty._actors.slice()) $gameParty.removeActor(id);
-        $gameParty.addActor(preview.actorId); $gamePlayer.refresh();
+        $gameParty.addActor(preview.actorId);
+        // Games that start transparent (System.optTransparent) would hide the character being tested.
+        $gamePlayer.setTransparent(false); $gamePlayer.refresh();
         for (const [id,value] of Object.entries(preview.switches)) $gameSwitches.setValue(+id,value);
         for (const [id,value] of Object.entries(preview.variables)) $gameVariables.setValue(+id,value);
         // A map test must not overwrite save slots, autosaves, or global save metadata.

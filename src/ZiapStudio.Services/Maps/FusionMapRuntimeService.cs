@@ -68,7 +68,8 @@ public sealed class FusionMapRuntimeService(FileSystemService files, ProjectWrit
         };
     }
     public async Task PublishAsync(string projectRoot, int mapId, IReadOnlyList<FusionMapCell> cells, byte[] pluginSource,
-        string? expectedRuntimeHash=null,bool verifyRuntimeHash=false,JsonObject? expectedEntry=null)
+        string? expectedRuntimeHash=null,bool verifyRuntimeHash=false,JsonObject? expectedEntry=null,
+        IReadOnlyDictionary<string,JsonObject>? pending=null)
     {
         _safety.AssertEditable();
         if(mapId is <1 or >9999) throw new ArgumentOutOfRangeException(nameof(mapId));
@@ -87,6 +88,12 @@ public sealed class FusionMapRuntimeService(FileSystemService files, ProjectWrit
         var database=previous is null ? new JsonObject {["schema"]=Schema,["maps"]=new JsonObject()} : JsonNode.Parse(previous)!.AsObject();
         if(database["schema"]?.GetValue<string>()!=Schema||database["maps"] is not JsonObject maps) throw new JsonException("Database mappe esistente non compatibile.");
         maps[mapId.ToString()]=compiled;
+        // Entries published later in this same run replace their stale versions now.
+        foreach(var (id,entry) in pending??new Dictionary<string,JsonObject>())
+            if(maps.ContainsKey(id)&&id!=mapId.ToString())maps[id]=entry.DeepClone();
+        var stale=maps.Where(p=>(p.Value!["sourceHashes"] as JsonObject??[]).Any(s=>!string.Equals(s.Value!.GetValue<string>(),
+            SourceHash(Source(tilesets,int.Parse(s.Key))),StringComparison.OrdinalIgnoreCase))).Select(p=>$"Map{int.Parse(p.Key):000}").ToArray();
+        if(stale.Length>0)throw new JsonException($"Un tileset è cambiato anche per {string.Join(", ",stale)}: apri queste mappe in Disegno, riallineale, salva e applica di nuovo.");
         var assets=new SortedSet<string>(StringComparer.Ordinal);
         foreach(var entry in maps.Select(p=>p.Value!.AsObject()))
             foreach(var id in entry["sourceHashes"]!.AsObject().Select(p=>int.Parse(p.Key)))

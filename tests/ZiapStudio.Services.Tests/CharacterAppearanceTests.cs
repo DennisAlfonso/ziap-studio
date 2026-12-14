@@ -19,7 +19,7 @@ public sealed class CharacterAppearanceTests
             parameters = new Dictionary<string, string> { ["xAnimations:structA"] = Json(new[] { profile }) } } }) + ";");
         workspace.WriteFile("js/plugins/zenkaiDevPlugins/FHD_PlayerEquipmentVisuals.js", "const api = { version: \"9.9.9\" };");
         workspace.WriteFile("data/Weapons.json", """[null,{"id":1,"name":"Spada","wtypeId":1,"note":""},{"id":2,"name":"Ascia","wtypeId":1,"note":"<weaponSubtype:axe>"},{"id":3,"name":"-- Titolo --","note":""}]""");
-        workspace.WriteFile("data/Armors.json", """[null,{"id":1,"name":"Scudo","etypeId":2}]""");
+        workspace.WriteFile("data/Armors.json", """[null,{"id":1,"name":"Scudo","etypeId":2,"atypeId":4},{"id":2,"name":"Bonus di set","etypeId":2,"atypeId":0}]""");
         WritePngHeader(workspace, "img/charactersAA/Yato/Move.png", 250, 240);
         var project = new ZiapProject { Id = "look", Name = "Look", Path = workspace.RootPath, ProjectType = KnownProjectTypes.RpgMakerMz };
 

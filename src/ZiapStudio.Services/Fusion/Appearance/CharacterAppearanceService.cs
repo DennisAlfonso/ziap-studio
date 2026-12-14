@@ -56,7 +56,8 @@ public sealed class CharacterAppearanceService(FileSystemService fileSystem)
         {
             var name = Text(row, "name");
             var id = Number(row, "id", 0);
-            if (Number(row, "etypeId", 0) != 2 || id <= 0 || string.IsNullOrWhiteSpace(name) || name.StartsWith("--")) continue;
+            // Set bonuses are stored as armour in the shield slot without an armour type: not shields.
+            if (Number(row, "etypeId", 0) != 2 || Number(row, "atypeId", 0) <= 0 || id <= 0 || string.IsNullOrWhiteSpace(name) || name.StartsWith("--")) continue;
             shields.Add(new(id, (await resolver.ResolveAsync(project.Path, name, cancellationToken: ct)).DisplayText));
         }
 

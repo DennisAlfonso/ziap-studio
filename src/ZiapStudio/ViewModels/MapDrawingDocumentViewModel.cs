@@ -94,6 +94,11 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
     }
     public bool Undo()=>MoveHistory(false);
     public MapDrawingComparison? ComparisonState()=>_session is null||_mapId==0?null:_session.Comparison(_mapId,document.Tilesets,document.TileSize);
+    public async Task<string> RealignAsync(int id,bool keep)
+    {
+        if(id!=_mapId||_session is null)throw new InvalidOperationException("Mappa non più selezionata.");
+        var message=await service.RealignAsync(document,_session,id,keep);Changed();return message;
+    }
     public void RestoreOriginal(int id,int x,int y,int width,int height,int[] layers,int revision)
     {
         if(id!=_mapId||_session is null)throw new InvalidOperationException("Mappa non più selezionata.");

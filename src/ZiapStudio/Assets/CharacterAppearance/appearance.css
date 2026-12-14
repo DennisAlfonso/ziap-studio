@@ -64,6 +64,12 @@ h3{font-size:12px;font-weight:600;margin:16px 0 7px}
 .track.frames .frame{position:absolute;top:0;bottom:0;border-right:2px solid var(--bg);background:#3f5a4b;font-size:10px;text-align:center;line-height:18px}
 button.wide{width:100%;border-color:#4b88ad;margin:4px 0}
 .field>input[type=range]{display:block;width:100%}
+.table-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0 4px}
+.table-tools input{min-width:220px}
+tr.pick{cursor:pointer}tr.pick:hover{background:#ffffff0d}
+td.done{color:#8fd6a4}
+.summary-table{margin-bottom:6px}
+label.check{display:block;font-size:12px;margin:14px 0 0;cursor:pointer}
 .empty{padding:10px 12px;color:var(--muted);font-size:11px;line-height:1.6}
 .files{border-top:1px solid var(--line);max-height:30vh;overflow:auto;padding-bottom:6px}
 .file{display:flex;align-items:center;gap:4px;padding:0 9px;font-size:11px}

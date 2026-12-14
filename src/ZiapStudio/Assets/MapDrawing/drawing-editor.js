@@ -51,6 +51,10 @@
         $('detach').disabled=busy||state.paletteLoading||!state.map;
         $('draft-state').textContent=state.pending?'Attendi…':state.dirty?'Bozza modificata':'Nessuna modifica';
         $('viewport').classList.toggle('pan',state.tool==='pan'||state.space);
+        // A map whose sources changed stays blocked until the user decides what happens to the drawing.
+        $('stale').hidden=!state.error;$('stale-message').textContent=state.error||'';
+        $('stale-keep').disabled=$('stale-discard').disabled=busy||locked;
+        if(!state.error)$('stale-discard').textContent='Scarta il disegno';
         document.body.classList.toggle('safety-locked',locked);$('safety-block').hidden=!locked;
         $('safety-message').textContent=state.safety.message||'Verifica della chiusura di RPG Maker MZ…';
         $('revalidate').disabled=state.pending||state.safety.makerRunning||state.safety.checkFailed;
@@ -116,6 +120,7 @@
             if(message.type==='library'||message.type==='libraryError'){library.receive(message);return;}
             if(mapPlaytest.receive(message))return;
             if(message.type==='bootstrap'){await initialize(message);return;}
+            if(message.type==='realigned'){state.pending=false;state.afterLoad=message.message;state.error=null;loadMap(state.mapId);return;}
             if(message.type==='windowState'){state.pending=false;updateWindowState(message.detached);controls();return;}
             if(message.type==='revalidated'){applySafety(message.state?.safety);state.pending=false;state.loading=true;remember();controls();location.reload();return;}
             if(message.type==='map'){
@@ -138,7 +143,7 @@
                 const restoredTool=restore?.tool&&names[restore.tool]?restore.tool:state.tool;
                 if(restoredTool==='paste'&&state.clipboard&&Number.isInteger(restore?.pasteAnchor?.x)&&Number.isInteger(restore?.pasteAnchor?.y)){state.pasteAnchor={...restore.pasteAnchor};setTool('paste');await rebuild();}
                 else setTool(restoredTool==='paste'?'select':restoredTool);
-                state.loading=false;$('loading').hidden=true;notice(state.error);await sharedContext.tick();controls();remember();return;
+                state.loading=false;$('loading').hidden=true;notice(state.afterLoad);state.afterLoad=null;await sharedContext.tick();controls();remember();return;
             }
             if(message.type==='editing'||message.type==='ack'||message.type==='result'||message.type==='hostError'){
                 if(message.comparison)setComparison(message.comparison);
@@ -423,6 +428,10 @@
     $('size').onchange=()=>{state.size=+$('size').value;brushCard();};$('grid').onchange=drawGrid;$('events').onchange=()=>{drawGrid();for(const s of eventSprites)s.visible=$('events').checked;};
     $('fit').onclick=fit;$('zoom-in').onclick=()=>zoom(state.camera.zoom*1.25);$('zoom-out').onclick=()=>zoom(state.camera.zoom/1.25);$('one').onclick=()=>zoom(1);
     function command(type){if(state.review.view!=='draft'&&type!=='save')return;if(state.pending||state.loading||(type==='save'?!state.safety.canSave:state.safety.blocked)||state.error&&type!=='save')return;if(type==='undo'&&!state.canUndo||type==='redo'&&!state.canRedo)return;if(state.tool==='paste'){setTool('select');notice();}cancelStroke();state.pending=true;state.historyPending=type==='undo'||type==='redo';controls();post({type});}
+    const realign=keep=>{state.pending=true;controls();post({type:'realign',mapId:state.mapId,keep,requestId:++state.request});};
+    $('stale-keep').onclick=()=>realign(true);
+    // Discarding asks twice: the page has no confirmation dialogs.
+    $('stale-discard').onclick=()=>{const button=$('stale-discard');if(button.textContent!=='Confermi lo scarto?'){button.textContent='Confermi lo scarto?';return;}realign(false);};
     $('revalidate').onclick=()=>{if(state.pending||state.safety.makerRunning||state.safety.checkFailed)return;state.pending=true;controls();post({type:'revalidate'});};
     for(const id of ['undo','redo','save','publish'])$(id).onclick=()=>command(id);
     $('detach').onclick=()=>{if($('detach').disabled)return;const view=exportViewState();state.pending=true;controls();post({type:'toggleDetach',viewState:view});};

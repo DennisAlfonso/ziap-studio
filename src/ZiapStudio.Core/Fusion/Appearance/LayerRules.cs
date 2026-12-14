@@ -33,6 +33,8 @@ public sealed record LayerRule(LayerUse Use)
     public IReadOnlyList<string> Subtypes { get; init; } = [];
     public IReadOnlyList<int> Items { get; init; } = [];
     public string Group { get; init; } = "";
+    /// <summary>A strap or holster: shown like any layer, but not counted as the weapon's artwork.</summary>
+    public bool Accessory { get; init; }
 
     /// <summary>Uses that end up in the game as a layer sheet.</summary>
     public bool IsDrawn => Use is LayerUse.Weapon or LayerUse.Shield or LayerUse.Always;
@@ -49,6 +51,7 @@ public sealed record LayerRule(LayerUse Use)
             row["subtypes"] = Texts(Subtypes);
             row["items"] = Numbers(Items);
             row["group"] = Group;
+            if (Accessory) row["accessory"] = true;
         }
         return row;
 
@@ -66,6 +69,7 @@ public sealed record LayerRule(LayerUse Use)
             Subtypes = List(row["subtypes"], Text),
             Items = List(row["items"], Number),
             Group = Text(row["group"]),
+            Accessory = row["accessory"] is JsonValue accessory && accessory.TryGetValue<bool>(out var isAccessory) && isAccessory,
         };
 
     internal static string Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : "";

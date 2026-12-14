@@ -47,6 +47,27 @@ public sealed class AsepriteLookTests
     }
 
     [Fact]
+    public void CoverageIgnoresAccessoriesAndFlagsGenericLegendaries()
+    {
+        AppearanceWeapon[] weapons = [new(1, "Spada", "sword", false, false), new(2, "Lama", "sword", false, false, 3), new(3, "Daga", "dagger", false, false)];
+        RuledLayer[] layers =
+        [
+            new("0|strap", 0, 0, Weapon("", [], [], [], "riposta") with { Accessory = true }),
+            new("0|sword-back", 0, 1, Weapon("back", [1], ["sword"], [], "riposta")),
+        ];
+        var report = AppearanceCoverage.Build(layers, weapons, [Shield]);
+
+        var sword = report.Rows.Single(r => r.Id == 1);
+        Assert.Equal(["in mano", "riposta II"], sword.Missing);
+        Assert.Equal(["sword-back"], sword.Stowed);
+        // The strap alone does not make the dagger drawn.
+        Assert.Equal(3, report.Rows.Single(r => r.Id == 3).Missing.Count);
+        Assert.True(report.Rows.Single(r => r.Id == 2).Generic);
+        Assert.Equal(["imbracciato"], report.Rows.Single(r => r.Shield).Missing);
+        Assert.Equal((2, 2, 0, 2), (report.Types[1].Total, report.Types[1].Hand, report.Types[1].Stowed1, report.Types[1].Stowed2));
+    }
+
+    [Fact]
     public void ShieldLayersFollowWhetherItCanBeUsed()
     {
         Assert.Equal(["stowed-2", "strap", "hand", "shield", "cape"], Ids(new(Common, Common, Shield: Shield)));

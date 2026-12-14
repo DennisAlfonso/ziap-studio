@@ -70,3 +70,12 @@ provati una partita a mano, il tema chiaro e il cambio arma a tempo.
 
 - Nel file di prova, se la spada di `Layer 4` è davvero quella dello slot I.
 - Prima posa d'attacco: proposta spada, una sola azione a 4 direzioni.
+
+## Vista «Armi»
+
+È la lista dei disegni mancanti. In alto, per tipo di arma, quante non hanno un
+disegno in mano, riposta nello slot I e nello slot II; sotto, le singole armi e gli
+scudi, con ricerca e filtri (da disegnare, leggendarie senza aspetto proprio,
+tutte). Il clic su una riga equipaggia la voce e apre l’anteprima. I livelli
+marcati **Accessorio** (cinturini, foderi) si vedono normalmente ma non contano
+come disegno dell’arma. Le armature senza tipo (bonus dei set) non sono scudi.

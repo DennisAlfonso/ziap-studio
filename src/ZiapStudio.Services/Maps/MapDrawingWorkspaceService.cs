@@ -56,6 +56,21 @@ public sealed class MapDrawingWorkspaceService(FileSystemService files,AtomicJso
         session.Open(id,map,w.Tilesets,w.TileSize);
         return new(id,session.Native(id),session.Entry(id),session.Revision,session.Error(id),session.Comparison(id,w.Tilesets,w.TileSize));
     }
+    /// <summary>Unblocks a map whose sources changed, after copying its previous entry aside.</summary>
+    public async Task<string> RealignAsync(MapDrawingWorkspaceDocument w,MapDrawingSession session,int id,bool keep)
+    {
+        session.Safety.AssertEditable();
+        if(coordinator is null)throw new InvalidOperationException("Salvataggio protetto non configurato.");
+        await AssertCatalog(w);
+        var map=JsonNode.Parse(await files.ReadAllTextAsync(Path.Combine(w.ProjectPath,$"data/Map{id:000}.json")))!.AsObject();
+        var backup=$".ziap/backups/maps/{DateTime.Now:yyyyMMdd-HHmmss-fff}-mappa{id:000}.json";
+        await coordinator.WriteAsync(new(){ProjectRoot=w.ProjectPath,TargetPath=Path.Combine(w.ProjectPath,backup),Operation=ProjectWriteOperation.CreateNew,
+            Contents=JsonSerializer.SerializeToUtf8Bytes(session.Entry(id),new JsonSerializerOptions{WriteIndented=true}),BeforeCommitCheck=session.Safety.AssertMakerClosed});
+        var dropped=session.Realign(id,map,w.Tilesets,w.TileSize,keep);
+        var done=keep?"Disegno riallineato alle sorgenti attuali":"Disegno scartato";
+        var lost=dropped>0?$" {dropped} tile non erano più validi e sono stati tolti.":"";
+        return $"{done}.{lost} Copia precedente in {backup}. Controlla la mappa, poi salva la bozza.";
+    }
     public async Task<DocumentSaveResult> SaveAsync(MapDrawingWorkspaceDocument w,MapDrawingSession session)
     {
         if(session.Saving)return new(){Status=DocumentSaveStatus.Failed,Message="Salvataggio già in corso."};
@@ -94,9 +109,11 @@ public sealed class MapDrawingWorkspaceService(FileSystemService files,AtomicJso
             var current=files.FileExists(path)?Hash(await files.ReadAllBytesAsync(path)):null;
             if(current!=session.RuntimeHash)throw new IOException("Le mappe pubblicate sono cambiate fuori da questa sessione. Riapri Disegno prima di pubblicare.");
             var runtime=new FusionMapRuntimeService(files,coordinator,session.Safety);
+            // The whole draft is validated: maps sharing a changed tileset are published against each other.
+            var pending=session.Working["maps"]!.AsObject().ToDictionary(p=>p.Key,p=>p.Value!.AsObject());
             foreach(var (id,node) in session.Working["maps"]!.AsObject())
             {
-                await runtime.PublishAsync(w.ProjectPath,int.Parse(id),MapDrawingSession.ReadCells(node!.AsObject()),plugin,session.RuntimeHash,true,node.AsObject());
+                await runtime.PublishAsync(w.ProjectPath,int.Parse(id),MapDrawingSession.ReadCells(node!.AsObject()),plugin,session.RuntimeHash,true,node.AsObject(),pending);
                 var applied=await files.ReadAllBytesAsync(path);session.RuntimeHash=Hash(applied);session.CaptureApplied(applied);
             }
             session.SafetyFiles["js/plugins.js"]=await FileHash(w.ProjectPath,"js/plugins.js");
@@ -145,12 +162,15 @@ public sealed class MapDrawingWorkspaceService(FileSystemService files,AtomicJso
     {
         var tilesets=JsonNode.Parse(await files.ReadAllTextAsync(Path.Combine(w.ProjectPath,"data/Tilesets.json")))!.AsArray();
         var system=JsonNode.Parse(await files.ReadAllTextAsync(Path.Combine(w.ProjectPath,"data/System.json")))!;
+        var tileSize=system["tileSize"]?.GetValue<int>()??48;var empty=new List<(string Id,JsonObject Entry)>();
         foreach(var (id,node) in session.Working["maps"]!.AsObject())
         {
             var original=node!.AsObject();var map=JsonNode.Parse(await files.ReadAllTextAsync(Path.Combine(w.ProjectPath,$"data/Map{int.Parse(id):000}.json")))!.AsObject();
-            var current=FusionMapRuntimeService.Compile(map,tilesets,system["tileSize"]?.GetValue<int>()??48,MapDrawingSession.ReadCells(original));
-            if(original["geometryHash"]?.GetValue<string>()!=current["geometryHash"]!.GetValue<string>()||!JsonNode.DeepEquals(original["sourceHashes"],current["sourceHashes"]))throw new IOException($"Map{int.Parse(id):000}: mappa o tileset cambiati fuori da Studio. Bozza conservata.");
+            if(MapDrawingSession.Changes(original,map,tilesets,tileSize) is not{} changes)continue;
+            if(MapDrawingSession.ReadCells(original).Length>0)throw new IOException($"Map{int.Parse(id):000}: fuori da Disegno {changes}. Apri la mappa e scegli «Riallinea il disegno» o «Scarta».");
+            empty.Add((id,FusionMapRuntimeService.Compile(map,tilesets,tileSize,[])));
         }
+        foreach(var (id,entry) in empty)session.Working["maps"]![id]=entry;
     }
     private static string Hash(byte[] bytes)=>Convert.ToHexString(SHA256.HashData(bytes));
 }

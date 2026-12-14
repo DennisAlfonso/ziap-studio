@@ -155,35 +155,16 @@ public sealed partial class CharacterAppearanceViewModel
 
     private object Coverage()
     {
-        var layers = Drawings();
-        IReadOnlyList<RuledLayer> Used(AppearanceWeapon weapon, int slot, string state) =>
-            LayerRules.Pick(layers, weapon, slot, [state]);
-        var summary = Catalog.Weapons.Where(w => w.Subtype.Length > 0).GroupBy(w => w.Subtype)
-            .OrderBy(g => g.Key, StringComparer.Ordinal).Select(group =>
-            {
-                string Count(int slot, string state)
-                {
-                    var drawn = group.Count(w => Used(w, slot, state).Count > 0);
-                    return drawn == 0 ? "nessuna" : drawn == group.Count() ? "tutte" : $"{drawn} su {group.Count()}";
-                }
-                return new[] { group.Key, group.Count().ToString(), Count(1, LayerStates.InHand),
-                    Count(1, LayerStates.Stowed), Count(2, LayerStates.Stowed) };
-            }).ToArray();
-        var weapons = Catalog.Weapons.Select(weapon =>
+        var report = AppearanceCoverage.Build(Drawings(), Catalog.Weapons, Catalog.Shields);
+        return new
         {
-            var hand = Used(weapon, 1, LayerStates.InHand);
-            var stowed = Used(weapon, 1, LayerStates.Stowed);
-            static string[] Names(IReadOnlyList<RuledLayer> shown) =>
-                shown.Select(l => l.Id[(l.Id.IndexOf('|') + 1)..]).ToArray();
-            return new
+            types = report.Types.Select(t => new { subtype = t.Subtype, total = t.Total, hand = t.Hand, stowed1 = t.Stowed1, stowed2 = t.Stowed2 }),
+            rows = report.Rows.Select(r => new
             {
-                name = weapon.ToString(), subtype = weapon.Subtype, hand = Names(hand), stowed = Names(stowed),
-                // Rarity 3 and above is meant to have its own look: flag the ones drawn only generically.
-                flag = weapon.Rarity >= 3 && hand.Concat(stowed).All(l => l.Rule.Items.Count == 0)
-                    ? "leggendaria senza aspetto proprio" : "",
-            };
-        }).ToArray();
-        return new { summary, weapons };
+                id = r.Id, shield = r.Shield, name = r.Name, subtype = r.Subtype, missing = r.Missing,
+                hand = r.Hand, stowed = r.Stowed, generic = r.Generic,
+            }),
+        };
     }
 
     private static string Key(int source, string path) => $"d:{source}|{path}";
@@ -191,7 +172,7 @@ public sealed partial class CharacterAppearanceViewModel
     private static object Rule(LayerRule rule) => new
     {
         use = rule.Use.ToString().ToLowerInvariant(), name = rule.Name, when = rule.When, slots = rule.Slots,
-        subtypes = rule.Subtypes, items = rule.Items, group = rule.Group,
+        subtypes = rule.Subtypes, items = rule.Items, group = rule.Group, accessory = rule.Accessory,
     };
 
     private static int? Number(JsonNode? node) => node is JsonValue value && value.TryGetValue<int>(out var number) ? number : null;

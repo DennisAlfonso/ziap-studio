@@ -9,7 +9,7 @@ using ZiapStudio.Services.ProjectSafety;
 
 namespace ZiapStudio.Services.Tests;
 
-public sealed class MapDrawingTests
+public sealed partial class MapDrawingTests
 {
     private static JsonObject Map()=>new(){["width"]=6,["height"]=6,["tilesetId"]=1,["scrollType"]=0,
         ["data"]=new JsonArray(Enumerable.Repeat(0,216).Select(n=>(JsonNode?)JsonValue.Create(n)).ToArray()),
@@ -75,7 +75,7 @@ public sealed class MapDrawingTests
         map["data"]![0]=2816;w.WriteFile("data/Map001.json",map.ToJsonString());
         Assert.Equal(DocumentSaveStatus.Saved,(await service.SaveAsync(doc,s)).Status);
         var published=await service.PublishAsync(doc,s,File.ReadAllBytes(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../src/ZiapStudio/Assets/MapRuntime/ZDP_FusionMaps.js"))));
-        Assert.Equal(DocumentSaveStatus.Failed,published.Status);Assert.Contains("cambiati",published.Message);Assert.False(File.Exists(Path.Combine(w.RootPath,FusionMapRuntimeService.DataPath)));
+        Assert.Equal(DocumentSaveStatus.Failed,published.Status);Assert.Contains("la mappa è stata modificata",published.Message);Assert.False(File.Exists(Path.Combine(w.RootPath,FusionMapRuntimeService.DataPath)));
     }
     [Fact]
     public async Task FinalCompilerRejectsStalePublicationSnapshotAndGeometryBeforeWriting()
