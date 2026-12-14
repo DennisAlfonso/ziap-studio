@@ -3,20 +3,20 @@
   "schemaVersion": 1,
   "appId": "ziap-studio",
   "channel": "stable",
-  "version": "0.6.0",
-  "build": 11,
-  "publishedAt": "2026-12-13T11:41:24Z",
-  "releaseNotes": "# ZIAP Studio 0.6.0 · build 11\n\n- Installazione delle release firmate nella stessa cartella dell'applicazione.\n- Comando **Installa e riavvia**, con conferma della versione e della destinazione.\n- Controllo delle modifiche non salvate, comprese digitazioni pendenti e bozze Story.\n- Backup, riavvio automatico e ripristino in caso di errore di copia o avvio.\n- Verifica della firma RSA-PSS del manifest e controllo dei file prima dell'installazione.\n\nPer passare dalla 0.5.0 occorre estrarre manualmente questo primo pacchetto completo.\nIl download automatico non installa mai una release senza conferma.\n",
+  "version": "0.7.0",
+  "build": 12,
+  "publishedAt": "2026-12-14T20:51:20Z",
+  "releaseNotes": "# ZIAP Studio 0.7.0 · build 12\n\n- Nuovo documento **Aspetto personaggio** (progetti FHD): legge i file Aseprite, lascia\n  decidere quando si vede ogni livello, mostra l'anteprima ed esporta nel gioco.\n- Vista **Attacchi**: mosse per tipo di arma con abilità e tempi, assegnazione delle\n  animazioni e anteprima con le gambe che camminano. Abilità e tempi sono in sola lettura.\n- Contesto mappa condiviso fra Disegno, Illuminazione, Collisioni e Story & Events.\n- Pannello **Misure e punti** con righello e segnalibri.\n- **Palette Regioni** condivisa e registro delle regioni del progetto.\n- In Disegno, **Confronta** mostra le versioni della mappa mantenendo vista e selezione.\n\nDalla 0.6.0 l'aggiornamento si installa da Impostazioni → Aggiornamenti, con **Installa e riavvia**.\n",
   "minimumWindowsBuild": 19041,
   "minimumUpdaterVersion": "1.0.0",
   "packages": [
     {
       "rid": "win-x64",
       "format": "zip",
-      "fileName": "ZIAP-Studio-0.6.0-win-x64.zip",
-      "size": 124765761,
-      "sha256": "635bb3c17c7c66082afe620ea6c4088d3714d33ac5df42bf370ff712fcf407e3",
-      "archiveRoot": "ZIAP-Studio-0.6.0-win-x64"
+      "fileName": "ZIAP-Studio-0.7.0-win-x64.zip",
+      "size": 125019963,
+      "sha256": "2ac7ac6e77f3275fc3832a1519b810be43a7e13400290d5425e5898696b226ac",
+      "archiveRoot": "ZIAP-Studio-0.7.0-win-x64"
     }
   ]
 }

@@ -16,8 +16,8 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.6.0</Version>
-    <StudioBuild Condition="'$(StudioBuild)' == ''">11</StudioBuild>
+    <Version>0.7.0</Version>
+    <StudioBuild Condition="'$(StudioBuild)' == ''">12</StudioBuild>
     <DefineConstants Condition="'$(ZiapUiSmokeTest)' == 'true'">$(DefineConstants);ZIAP_UI_SMOKE_TEST</DefineConstants>
   </PropertyGroup>
 
