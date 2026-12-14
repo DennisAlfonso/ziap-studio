@@ -6,6 +6,46 @@ dedicato, con due accessi nella stessa scheda: **Proprietà native** e
 stessi due accessi sul tileset selezionato. Nessun dato del gioco viene scritto
 dalla sola apertura; le verifiche di pubblicazione usano copie isolate.
 
+## Creazione e assegnazione dei fogli
+
+Aggiornamento del 13 dicembre 2026. Il pulsante **+** nell'elenco aggiunge un
+nuovo ID in fondo al database, senza rinumerare quelli esistenti: nome e note
+vuoti, modalità Area, nove immagini non assegnate e tile vuoto B0 con passaggio
+★. Le impostazioni del tileset si modificano nel pannello Proprietà:
+nome, modalità Area/Mondo, note e assegnazioni **A1, A2, A3, A4, A5, B, C, D, E**.
+Ogni slot ha un pulsante che apre **Seleziona un’immagine**: cartelle espandibili
+a sinistra e anteprima del foglio a destra, comprese le risorse cifrate `.png_`.
+Uno slot vuoto apre **(Nessuno)**; uno slot assegnato apre l'immagine corrente,
+con le sue cartelle già espanse. La scelta si applica solo con **OK**, Invio o
+doppio clic; **Annulla**, Esc e la chiusura conservano l'assegnazione precedente.
+Confermare **(Nessuno)** rimuove l'immagine. Le frecce navigano nell'albero e
+l'anteprima si adatta alla finestra. Il pulsante accanto all'immagine porta al
+relativo materiale. **Apri cartella tilesets** apre in Esplora file la cartella
+`img/tilesets` del progetto corrente (per Fusion-Hexella-Dive,
+`Fusion-Hexella-Dive\img\tilesets`), lasciando aperta la selezione.
+Le schede A–E e l'ordine A1–A5
+seguono le [impostazioni di RPG Maker MZ](https://rpgmakerofficial.com/product/MZ_help-en/01_08_10.html).
+
+Un tileset vuoto mostra un avviso e resta configurabile. Un'immagine assente
+mostra, per esempio, `Outside.png non trovato in D:\Gioco\img\tilesets`;
+un'immagine illeggibile mostra un avviso distinto. Il caricamento prosegue
+sugli altri fogli e i tile senza immagine conservano coordinate e proprietà.
+**Rileggi le immagini del progetto** aggiorna elenco e anteprime dopo aver
+aggiunto o ripristinato file, senza riaprire la scheda. Gli slot non assegnati
+sono facoltativi e non producono singoli avvisi.
+
+Creazione e impostazioni usano la cronologia **Proprietà native**, anche se
+avviate da Pixel-Free. **Salva modifiche** conserva i dati in `Tilesets.json`
+con le protezioni di concorrenza esistenti. Cambiare fogli lascia obsolete le
+impronte delle mappe estese interessate, che richiedono rivalidazione e nuova
+pubblicazione in Disegno; non le dichiara automaticamente compatibili. I
+profili Pixel-Free richiedono il confronto/riallineamento con copia di recupero.
+
+Verifiche di questo aggiornamento: **20 test** dedicati a workspace e authoring
+superati; smoke browser con creazione, nove assegnazioni, cronologia,
+salvataggio/riapertura, immagini assenti e ripristinate, oltre alle verifiche
+Pixel-Free esistenti; compilazione WinUI x64 completata senza errori o avvisi.
+
 ## Organizzazione
 
 La disposizione segue Disegno: strumenti in alto, tileset ricercabili a
@@ -41,6 +81,12 @@ cicli Passaggio ed Etichetta. L'etichetta può anche essere scelta nella barra.
 Le frecce e gli altri campi dell'inspector modificano direttamente il tile
 selezionato. La stella mantiene la sua semantica MZ; non indica una forma fisica.
 Il passaggio del tile vuoto B0 è protetto.
+
+I tileset con una tabella `flags` corta restano modificabili: salvando una
+proprietà su un tile successivo, Studio aggiunge gli zeri intermedi necessari.
+Il writer supporta anche questi valori creati in memoria, conservando i byte
+originali esterni alle proprietà cambiate. Il caso è verificato sul tileset 55
+con passaggio ×, salvataggio, riapertura e annullamento seguito da salvataggio.
 
 Gli autotile nativi aggiornano tutte le varianti valide della famiglia
 (48 pavimenti, 16 pareti, 4 cascate). Ogni modifica cambia solo la maschera

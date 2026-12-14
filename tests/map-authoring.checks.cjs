@@ -30,3 +30,38 @@ const sparseTilesets=structuredClone(tilesets);sparseTilesets[2].flags=[16,null]
 const sparse=new api.Model(blank(),sparseTilesets,[[1,1,2,2,530],[1,2,2,2,538]],{floor}),sparsePlan=sparse.render();
 assert.equal(sparsePlan.flags[8192],16);assert.equal(sparsePlan.flags[8192+1],0);assert.equal(sparsePlan.flags[8192+530],0);
 console.log('Map authoring: 256 neighbourhoods, floor/wall/waterfall, seams, exact stamps, erase repair, fill, layers and loops passed.');
+
+// Rectangular map snapshots preserve every logical layer and source tileset.
+const sourceMap=model();
+sourceMap.set(1,1,0,[2,2823]);sourceMap.set(2,1,0,[1,1536]);
+sourceMap.set(1,1,1,[1,2862]);sourceMap.set(1,1,2,[2,1]);sourceMap.set(1,1,3,[1,2]);
+const sourceJson=JSON.stringify(sourceMap.map),snapshot=sourceMap.copyArea({x:1,y:1,width:2,height:2});
+assert(api.validClipboard(snapshot));assert.equal(snapshot.layers.length,4);
+sourceMap.set(1,1,2,[1,17]);assert.deepEqual(snapshot.layers[2].cells[0],[2,1],'Copy is a snapshot, even for overlapping pastes');
+const otherNative=blank();otherNative.tilesetId=2;otherNative.data[4*64]=7;otherNative.data[5*64]=251;
+const target=new api.Model(otherNative,tilesets,[],{floor});target.set(5,4,3,[2,3]);target.set(3,4,0,[1,2816]);
+const targetBefore=target.fork();target.pasteArea(snapshot,4,4);
+assert.deepEqual(target.get(4,4,0),[2,2823],'Exact autotile shape must survive');
+assert.deepEqual(target.get(4,4,1),[1,2862]);assert.deepEqual(target.get(4,4,2),[2,1]);assert.deepEqual(target.get(4,4,3),[1,2]);
+assert.deepEqual(target.get(5,4,3),[2,0],'Empty tiles clear the destination and use its base tileset');
+assert.deepEqual(target.get(3,4,0),targetBefore.get(3,4,0),'Paste does not reshape neighbouring tiles');
+assert.equal(target.map.data[4*64],7);assert.equal(target.map.data[5*64],251,'Shadows and regions remain native');
+assert.equal(JSON.stringify(sourceMap.map),sourceJson,'Copy/paste never edits native map data');
+const transparent=targetBefore.fork();transparent.pasteArea(snapshot,4,4,{ignoreEmpty:true});assert.deepEqual(transparent.get(5,4,3),[2,3]);
+const filtered=targetBefore.fork();filtered.pasteArea(snapshot,4,4,{layers:[1,3]});
+assert(filtered.changesFrom(targetBefore).every(c=>c[2]===1||c[2]===3),'Only included destination layers change');
+assert.deepEqual(sourceMap.copyArea({x:1,y:1,width:1,height:1},[2]).layers.map(l=>l.z),[2]);
+const clipped=model();clipped.pasteArea(snapshot,7,7);assert(clipped.changesFrom(model()).every(c=>c[0]===7&&c[1]===7));
+const negative=model();negative.pasteArea(snapshot,-1,-1);assert(negative.changesFrom(model()).every(c=>c[0]===0&&c[1]===0));
+const loopNative=blank();loopNative.scrollType=3;const clippedLoop=new api.Model(loopNative,tilesets,[],{floor});clippedLoop.pasteArea(snapshot,7,7);
+assert.deepEqual(clippedLoop.get(0,0,0),[1,0],'Area paste clips instead of wrapping at cyclic edges');
+const invalid=structuredClone(snapshot);invalid.layers[3].cells[0]=[9999,1];const atomic=model();
+assert.throws(()=>atomic.pasteArea(invalid,2,2),/sorgente/);assert.equal(atomic.cells.size,0,'A missing later source cannot leave a partial paste');
+for(const bad of [{...snapshot,width:257},{...snapshot,layers:[]},{...snapshot,layers:[snapshot.layers[0],snapshot.layers[0]]}]){
+    assert.equal(api.validClipboard(bad),false);assert.throws(()=>atomic.pasteArea(bad,0,0));
+}
+const malformed=structuredClone(snapshot);malformed.layers[0].cells[0]=[1,9999];assert.equal(api.validClipboard(malformed),false);
+assert.throws(()=>sourceMap.copyArea({x:7,y:7,width:2,height:2}));assert.throws(()=>sourceMap.copyArea({x:0,y:0,width:1,height:1},[]));
+assert.deepEqual(api.area({x:6,y:6},{x:2,y:3},8,8),{x:2,y:3,width:5,height:4});
+assert.deepEqual(api.area({x:6,y:6},{x:12,y:12},8,8),{x:6,y:6,width:2,height:2});assert.equal(api.area({x:9,y:9},{x:12,y:12},8,8),null);
+console.log('Map areas: four-layer snapshots, source identity, exact autotiles, empty/transparent paste, layer masks, clipping and atomic validation passed.');

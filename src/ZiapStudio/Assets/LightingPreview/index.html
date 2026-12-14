@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Illuminazione · ZIAP Studio</title>
 <link rel="stylesheet" href="lighting.css">
-<link rel="stylesheet" href="https://studio.ziap/EditorUi/editor-ui.css"></head>
+<link rel="stylesheet" href="https://studio.ziap/EditorUi/editor-ui.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/map-playtest.css"></head>
 <body data-editor="lighting">
 <header><div><span class="eyebrow">MAPS</span><h1>Illuminazione</h1></div><div id="identity" class="muted">Caricamento del progetto…</div><span class="grow"></span><button id="detach" disabled>Sgancia da ZIAP Studio</button><button id="undo" title="Annulla (Ctrl+Z)" disabled>↶</button><button id="redo" title="Ripeti (Ctrl+Y)" disabled>↷</button><button id="discard" disabled>Ripristina mappa</button><button id="save" class="primary" disabled>Salva</button></header>
 <main>
@@ -21,7 +21,7 @@
  <div class="preview-toolbar"><button id="fit" title="Adatta l’area visibile alla finestra">Adatta</button><button id="center-map" title="Porta la vista al centro della mappa">Centra mappa</button><button id="one">1:1</button><button id="zoom-out">−</button><span id="zoom">100%</span><button id="zoom-in">＋</button><span class="divider"></span><label><input id="grid" type="checkbox"> Griglia</label><label><input id="markers" type="checkbox" checked> Sorgenti</label><label><input id="map-bounds" type="checkbox" checked> Confini</label><span class="grow"></span><button id="play" title="Riproduci tremolio, transizioni e cicli colore">Ⅱ Pausa</button><button id="step" title="Avanza di un frame">＋1 frame</button></div>
  <div class="navigation-help">Rotellina: zoom sul cursore · Maiusc + rotellina: ↔ · Alt + rotellina: ↕ · Trascina o premi la rotellina per spostarti</div>
  <div id="viewport"><canvas id="stage"></canvas><div id="loading">Avvio del runtime RPG Maker MZ…</div><div id="scene-badge"></div><div id="comparison-badge" hidden></div><div id="map-overview" hidden><div id="map-size"></div><svg id="map-navigator" tabindex="0" role="img" aria-label="Navigatore mappa: clicca o trascina per spostare la vista; usa le frecce per muoverti e Home per centrare"></svg><div id="map-visible"></div></div></div>
- <div class="preview-bottom"><span id="scene-status">Nessuna mappa selezionata</span><span class="grow"></span><button id="capture">Esporta PNG</button><label class="button">Confronta PNG<input id="compare" type="file" accept="image/png" hidden></label><button id="clear-comparison" hidden>Chiudi confronto</button><button id="reference" title="Riproduce lo stato corrente in una scena ferma con tutti i plugin del gioco">Confronto nel gioco</button><button id="playtest" title="Avvia gli eventi della mappa nel runtime completo. F7 acquisisce lo stato reale.">Prova nel gioco</button></div>
+ <div class="preview-bottom"><span id="scene-status">Nessuna mappa selezionata</span><span class="grow"></span><button id="capture">Esporta PNG</button><label class="button">Confronta PNG<input id="compare" type="file" accept="image/png" hidden></label><button id="clear-comparison" hidden>Chiudi confronto</button><button id="reference" title="Riproduce lo stato corrente in una scena ferma con tutti i plugin del gioco">Confronto nel gioco</button></div>
  <div id="notice" role="status" aria-live="polite"></div>
 </section>
 <aside class="inspector">
@@ -108,5 +108,5 @@
  <div class="two"><label>Colore<input id="tile-new-color" type="color" value="#ffe599"></label><label>Raggio in pixel<input id="tile-new-radius" type="number" min="0" max="999999" step="1" value="96"></label></div>
  <p id="tile-new-hint" class="muted small"></p><div><button id="tile-new-cancel">Annulla</button><button id="tile-new-confirm" class="primary">Crea regola</button></div>
 </dialog>
-<script src="https://studio.ziap/EditorUi/editor-icons.js"></script><script src="https://studio.ziap/MapRuntime/ZDP_FusionMaps.js"></script><script src="lighting-navigation.js"></script><script src="lighting-tile-runtime.js"></script><script src="lighting-runtime.js"></script><script src="lighting-tiles.js"></script><script src="lighting-editor.js"></script>
+<script src="https://studio.ziap/EditorUi/editor-icons.js"></script><script src="https://studio.ziap/MapRuntime/ZDP_FusionMaps.js"></script><script src="lighting-navigation.js"></script><script src="lighting-tile-runtime.js"></script><script src="lighting-runtime.js"></script><script src="lighting-tiles.js"></script><script src="https://studio.ziap/EditorUi/map-playtest.js"></script><script src="lighting-editor.js"></script>
 </body></html>

@@ -11,6 +11,7 @@ public sealed class TilesetDocumentViewModel(TilesetWorkspaceDocument document,T
     private TilesetEditSession? _session;
     private Task<TilesetEditSession>? _loading;
     private bool _bridge;
+    private TilesetImageCatalog? _images;
     private Services.Maps.MapDrawingSafetyState? _lastSafety;
     public event PropertyChangedEventHandler? PropertyChanged;
     public TilesetWorkspaceDocument Document=>document;
@@ -22,12 +23,15 @@ public sealed class TilesetDocumentViewModel(TilesetWorkspaceDocument document,T
     public Func<Task<DocumentSaveResult?>>? SaveHandler {get;set;}
     public async Task<object> BootstrapAsync()
     {
-        _session=await(_loading??=service.LoadAsync(document));_bridge=await service.BridgeReadyAsync(document.ProjectPath);
+        _session=await(_loading??=service.LoadAsync(document));_bridge=await service.BridgeReadyAsync(document.ProjectPath);_images=service.Images(document.ProjectPath);
         return new{type="bootstrap",state=EditingState(),usage=await service.UsageAsync(document.ProjectPath),system=await service.SystemAsync(document.ProjectPath),viewState=ViewState};
     }
     public object EditingState()=>new{native=_session?.Native,pixel=_session?.Pixel,tileSize=_session?.TileSize??48,revision=_session?.Revision??0,
         mode=Mode,dirty=IsDirty,nativeDirty=_session?.NativeDirty==true,pixelDirty=_session?.PixelDirty==true,pixelDraftSaved=_session?.DraftHash is not null,canUndo=CanUndo,canRedo=CanRedo,
-        saving=_session?.Saving==true,pixelPublished=_session?.PixelPublished==true,bridgeReady=_bridge,safety=service.Safety.Refresh()};
+        saving=_session?.Saving==true,pixelPublished=_session?.PixelPublished==true,bridgeReady=_bridge,images=_images,safety=service.Safety.Refresh()};
+    public int AddTileset(int revision){service.Safety.AssertEditable();var id=Require().AddTileset(revision);Mode="native";Changed();return id;}
+    public void UpdateTileset(int id,JsonObject changes,int revision){service.Safety.AssertEditable();Require().UpdateTileset(id,changes,revision);Mode="native";Changed();}
+    public void RefreshImages(){_images=service.Images(document.ProjectPath);Changed();}
     public void SetMode(string mode){Mode=TilesetEditSession.Mode(mode);Changed();}
     public void RequestSelection(int tilesetId,string mode)
     {

@@ -289,6 +289,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(IsLightingDocumentSelected));
                 OnPropertyChanged(nameof(IsCollisionDocumentSelected));
                 OnPropertyChanged(nameof(IsMapDrawingDocumentSelected));
+                OnPropertyChanged(nameof(IsMapLinksDocumentSelected));
+                OnPropertyChanged(nameof(ActiveMapLinksDocument));
                 OnPropertyChanged(nameof(IsTilesetDocumentSelected));
                 OnPropertyChanged(nameof(ActiveTilesetDocument));
                 OnPropertyChanged(nameof(ActiveMapDrawingDocument));
@@ -340,6 +342,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
 
     public bool IsLightingDocumentSelected => SelectedDocument?.IsLighting == true;
     public bool IsCollisionDocumentSelected => SelectedDocument?.IsCollisions == true;
+    public bool IsMapLinksDocumentSelected => SelectedDocument?.IsMapLinks == true;
+    public MapLinksDocumentViewModel? ActiveMapLinksDocument => SelectedDocument?.MapLinks;
     public bool IsMapDrawingDocumentSelected=>SelectedDocument?.IsMapDrawing==true;
     public bool IsTilesetDocumentSelected=>SelectedDocument?.IsTilesets==true;
     public TilesetDocumentViewModel? ActiveTilesetDocument=>SelectedDocument?.Tilesets;
@@ -366,7 +370,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         IsFusionAudioDocumentSelected ||
         IsFusionPuzzleDocumentSelected ||
         IsFusionBossDocumentSelected ||
-        IsFusionWorldDocumentSelected || IsLightingDocumentSelected || IsCollisionDocumentSelected || IsMapDrawingDocumentSelected || IsTilesetDocumentSelected || IsPrismaticDocumentSelected || IsDropTablesDocumentSelected ||
+        IsFusionWorldDocumentSelected || IsMapLinksDocumentSelected || IsLightingDocumentSelected || IsCollisionDocumentSelected || IsMapDrawingDocumentSelected || IsTilesetDocumentSelected || IsPrismaticDocumentSelected || IsDropTablesDocumentSelected ||
         IsFusionStoryDocumentSelected ||
         IsFusionSkillDocumentSelected ||
         IsFusionEnemyDocumentSelected;
@@ -1400,6 +1404,12 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                     new ZiapStudio.Services.Tilesets.TilesetWorkspaceService(files,new AtomicJsonFileWriter(files,_projectWriteCoordinator),_projectWriteCoordinator)));
                 tab.Tilesets!.SaveHandler=()=>SaveDocumentAsync(tab);
             }
+            else if(document is MapLinksWorkspaceDocument linksDocument)
+            {
+                var model = new MapLinksDocumentViewModel(linksDocument, new ZiapStudio.Services.Maps.MapLinksService(new FileSystemService(), _projectWriteCoordinator));
+                model.Navigate = NavigateToReferenceAsync;
+                tab = DocumentTabViewModel.CreateMapLinks(linksDocument, model);
+            }
             else if(document is MapDrawingWorkspaceDocument mapDrawingDocument)
             {
                 var files=new ZiapStudio.Services.FileSystemService();
@@ -1825,6 +1835,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 return;
             }
             await OpenDocumentAsync(storyExplorerItem);
+            if (ActiveFusionStoryDocument is { } story) await story.NavigateToAsync(targetUri);
             return;
         }
 

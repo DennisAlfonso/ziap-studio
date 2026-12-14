@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Disegno mappe · ZIAP Studio</title><link rel="stylesheet" href="drawing.css"></head>
+<title>Disegno mappe · ZIAP Studio</title><link rel="stylesheet" href="drawing.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/map-playtest.css"></head>
 <body>
 <header class="toolbar" aria-label="Strumenti di disegno">
  <div class="brand"><span class="brand-mark">Z</span><strong>Disegno</strong></div>
@@ -13,8 +13,10 @@
   <button data-tool="ellipse" data-icon="ellipse-outline" title="Ellisse (O)" aria-label="Ellisse" aria-pressed="false"></button>
   <button data-tool="fill" data-icon="color-fill-outline" title="Riempimento (F)" aria-label="Riempimento" aria-pressed="false"></button>
   <button data-tool="pick" data-icon="eyedrop-outline" title="Contagocce (I), oppure tasto destro sulla mappa" aria-label="Contagocce" aria-pressed="false"></button>
+  <button data-tool="select" data-icon="crop-outline" title="Seleziona area (M)" aria-label="Seleziona area" aria-pressed="false"></button>
   <button data-tool="pan" data-icon="hand-left-outline" title="Sposta la vista (H), Spazio o tasto centrale" aria-label="Sposta la vista" aria-pressed="false"></button>
  </div>
+ <div class="tool-group"><button id="copy-area" data-icon="copy-outline" title="Copia area (Ctrl+C)" aria-label="Copia area" disabled></button><button id="paste-area" data-icon="clipboard-outline" title="Incolla area (Ctrl+V)" aria-label="Incolla area" disabled></button></div>
  <label class="brush-size">Pennello <select id="size" aria-label="Dimensione del pennello"><option value="1">1 × 1</option><option value="2">2 × 2</option><option value="3">3 × 3</option><option value="4">4 × 4</option><option value="8">8 × 8</option></select></label>
  <div class="tool-group zoom-tools"><button id="zoom-out" data-icon="remove-outline" title="Riduci" aria-label="Riduci zoom"></button><button id="fit" data-icon="scan-outline" title="Adatta tutta la mappa (0)" aria-label="Adatta la mappa"></button><button id="one" title="Scala reale · 1:1">100%</button><button id="zoom-in" data-icon="add-outline" title="Ingrandisci" aria-label="Ingrandisci zoom"></button></div>
  <div class="tool-group"><button id="detach" data-icon="open-outline" title="Sgancia da ZIAP Studio" aria-label="Sgancia da ZIAP Studio" disabled><span id="detach-label">Sgancia da ZIAP Studio</span></button></div>
@@ -27,12 +29,28 @@
  <div class="layer-control"><button data-layer="3" aria-pressed="false" title="Disegna sul livello 4 (tasto 4)">4 · Dettagli</button><input data-visible="3" type="checkbox" checked aria-label="Mostra livello 4" title="Mostra livello 4"></div>
  <div class="view-options"><label><input id="grid" type="checkbox" checked>Griglia</label><label><input id="events" type="checkbox" checked>Eventi</label><label title="Anima acqua e cascate"><input id="animations" type="checkbox" checked>Animazioni</label></div>
 </nav>
+<div id="selectionbar" class="selectionbar" aria-label="Selezione e appunti della mappa" hidden>
+ <strong id="area-info" role="status">Trascina sulla mappa per selezionare un’area.</strong>
+ <fieldset><legend>Livelli</legend><label><input data-copy-layer="0" type="checkbox" checked>1</label><label><input data-copy-layer="1" type="checkbox" checked>2</label><label><input data-copy-layer="2" type="checkbox" checked>3</label><label><input data-copy-layer="3" type="checkbox" checked>4</label></fieldset>
+ <label title="I tile vuoti degli appunti lasciano intatta la destinazione"><input id="paste-ignore-empty" type="checkbox">Ignora tile vuoti</label><span id="area-hint">Livelli nascosti protetti · solo tile, senza eventi, ombre o Regioni.</span>
+ <button id="save-stamp" data-icon="bookmark-outline" title="Salva questa selezione nella biblioteca" disabled>Salva stampo</button>
+ <button id="clear-area" data-icon="close-outline" title="Annulla posizionamento o deseleziona (Esc)" aria-label="Annulla posizionamento o deseleziona"></button>
+</div>
 <div id="notice" role="status" hidden></div>
 <main>
- <aside class="sidebar" aria-label="Materiali e mappe">
-  <div class="palette-controls"><div class="section-heading"><strong>Tileset</strong><span id="source-count" class="badge">—</span></div><input id="tileset-search" type="search" placeholder="Cerca fra tutti i tileset…" aria-label="Cerca tileset"><select id="tilesets" aria-label="Tileset della palette"></select></div>
+ <aside class="sidebar" aria-label="Materiali e mappe" data-materials="palette">
+  <div class="material-tabs" role="tablist" aria-label="Materiali"><button data-material-view="palette" role="tab" aria-selected="true" class="active">Palette</button><button data-material-view="library" role="tab" aria-selected="false">Biblioteca</button></div>
+  <div class="palette-controls"><div class="section-heading"><strong>Tileset</strong><button id="favorite-material" data-icon="star-outline" title="Aggiungi il materiale selezionato ai preferiti" aria-label="Aggiungi materiale preferito" disabled></button><span id="source-count" class="badge">—</span></div><input id="tileset-search" type="search" placeholder="Cerca fra tutti i tileset…" aria-label="Cerca tileset"><select id="tilesets" aria-label="Tileset della palette"></select></div>
   <div class="palette-area"><div id="source-chips" aria-label="Tileset usati nella mappa"></div><div id="palette-scroll"><canvas id="palette" aria-label="Palette dei tile; trascina per selezionare un gruppo"></canvas><div id="palette-selection" hidden></div></div></div>
   <div class="sheet-tabs" role="tablist" aria-label="Tipi di materiale"><button data-sheet="A" class="active" role="tab" aria-selected="true">A</button><button data-sheet="B" role="tab" aria-selected="false">B</button><button data-sheet="C" role="tab" aria-selected="false">C</button><button data-sheet="D" role="tab" aria-selected="false">D</button><button data-sheet="E" role="tab" aria-selected="false">E</button></div>
+  <section id="material-library-panel" hidden>
+   <div class="section-heading"><strong>Stampi e materiali <span id="library-count" class="muted"></span></strong><button id="library-reload" data-icon="refresh-outline" title="Ricarica biblioteca" aria-label="Ricarica biblioteca"></button></div>
+   <div class="library-add-actions"><button id="library-add-stamp" disabled>＋ Stampo</button><button id="library-add-material" disabled>☆ Materiale</button></div>
+   <input id="library-search" type="search" placeholder="Cerca nome o categoria…" aria-label="Cerca nella biblioteca">
+   <div class="library-filters"><select id="library-kind" aria-label="Tipo di elemento"><option value="all">Tutti i tipi</option><option value="stamp">Stampi</option><option value="material">Materiali</option></select><select id="library-category" aria-label="Categoria"><option value="">Tutte le categorie</option></select></div>
+   <label class="library-favorite-filter"><input id="library-only-favorites" type="checkbox">Solo preferiti</label>
+   <p id="library-error" class="library-warning" role="status" hidden></p><div id="library-items" aria-label="Elementi della biblioteca"></div><button id="library-more" hidden>Mostra altri</button>
+  </section>
   <section class="map-navigation"><div class="section-heading"><strong>Mappe</strong><span id="map-count" class="muted"></span></div><input id="map-search" type="search" placeholder="Cerca una mappa…" aria-label="Cerca mappe"><div id="map-tree" role="tree" aria-label="Albero delle mappe"></div></section>
  </aside>
  <div id="sidebar-splitter" role="separator" aria-label="Larghezza della palette" aria-orientation="vertical" tabindex="0"></div>
@@ -44,5 +62,11 @@
  </section>
 </main>
 <footer><span id="status-tool">Matita</span><span id="status-material">—</span><span id="status-cell">—</span><span id="status-layer">Livello automatico</span><span id="status-zoom">100%</span><span class="footer-hint">Rotella: zoom · Spazio: sposta · Tasto destro: copia tile</span></footer>
-<script src="https://studio.ziap/MapRuntime/ZDP_FusionMaps.js"></script><script src="map-authoring.js"></script><script src="drawing-editor.js"></script>
+<dialog id="library-dialog" aria-labelledby="library-dialog-title"><form id="library-form">
+ <div class="library-dialog-heading"><h2 id="library-dialog-title">Salva nella biblioteca</h2><button id="library-dialog-close" type="button" aria-label="Chiudi senza salvare">×</button></div>
+ <div id="library-edit-fields"><label>Nome<input id="library-name" type="text" maxlength="100" required autocomplete="off"></label><label>Categoria<input id="library-entry-category" type="text" maxlength="80" list="library-categories" placeholder="Es. Rovine, Natura, Interni" autocomplete="off"></label><datalist id="library-categories"></datalist><label class="library-favorite-filter"><input id="library-favorite" type="checkbox">Preferito</label></div>
+ <p id="library-delete-question" hidden></p><p id="library-dialog-error" class="library-warning" role="status" hidden></p>
+ <div class="library-dialog-actions"><button id="library-dialog-save" type="submit" class="primary">Salva nella biblioteca</button><button id="library-dialog-cancel" type="button">Annulla</button></div>
+</form></dialog>
+<script src="https://studio.ziap/MapRuntime/ZDP_FusionMaps.js"></script><script src="map-authoring.js"></script><script src="material-library.js"></script><script src="https://studio.ziap/EditorUi/map-playtest.js"></script><script src="drawing-editor.js"></script>
 </body></html>

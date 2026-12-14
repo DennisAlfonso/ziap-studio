@@ -451,6 +451,20 @@ public sealed class FusionStoryDocumentViewModel : INotifyPropertyChanged, IDisp
 
     private void Navigator_LocationSelected(object? sender, StoryLocation location) => NavigateToLocation(location);
 
+    public async Task NavigateToAsync(Uri target)
+    {
+        var parts = target.AbsolutePath.Trim('/').Split('/');
+        StoryLocation? location = null;
+        if (parts.Length == 4 && parts[0] == "common" && parts[2] == "command" && int.TryParse(parts[1], out var common) && int.TryParse(parts[3], out var command))
+            location = new StoryLocation { SourceKind = StoryLocationSourceKind.CommonEvent, EventId = common, CommandStartIndex = command, CommandEndIndex = command };
+        else if (parts.Length == 8 && parts[0] == "map" && parts[2] == "event" && parts[4] == "page" && parts[6] == "command" &&
+            int.TryParse(parts[1], out var map) && int.TryParse(parts[3], out var evt) && int.TryParse(parts[5], out var page) && int.TryParse(parts[7], out var index))
+            location = new StoryLocation { SourceKind = StoryLocationSourceKind.Map, MapId = map, EventId = evt, PageNumber = page, CommandStartIndex = index, CommandEndIndex = index };
+        if (location is null) return;
+        await ReloadWorkspaceAsync();
+        Navigator.Navigate(location);
+    }
+
     private void NavigateToLocation(StoryLocation location)
     {
         if (location.SourceKind == StoryLocationSourceKind.CommonEvent)

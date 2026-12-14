@@ -94,6 +94,7 @@ public sealed class CollisionDocumentView : UserControl
             if (_closed || _model is null || !Uri.TryCreate(args.Source, UriKind.Absolute, out var origin) || origin.Host != "collisions.ziap") return;
             var generation = _generation;
             var message = JsonNode.Parse(args.WebMessageAsJson)!.AsObject();
+            if (MapPlaytestHost.Handles(message)) { var response = await MapPlaytestHost.HandleAsync(_model.Document.ProjectPath, message, _model.PlaytestSceneAsync); if (generation == _generation) Post(response); return; }
             requestId = message["requestId"]?.GetValue<int>();
             switch (message["type"]?.GetValue<string>())
             {

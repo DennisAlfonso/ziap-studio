@@ -39,6 +39,20 @@ public sealed class CollisionDocumentViewModel(CollisionWorkspaceDocument docume
             runtimeInstalled = Document.Plugins.Any(p => p.Active && p.Exists && p.Name.EndsWith("/ZDP_FusionCollisions", StringComparison.OrdinalIgnoreCase)),
             published = _draft?.IsPublished == true, error };
     }
+    public async Task<ZiapStudio.Services.Maps.MapPlaytestScene> PlaytestSceneAsync(int id)
+    {
+        if (_draft is null || _map is null || id != _map.MapId || _draft.IsSaving) throw new InvalidOperationException("Attendi il completamento delle modifiche alla mappa.");
+        if (_draft.IdentityError is not null) throw new InvalidOperationException(_draft.IdentityError);
+        static string Hash(byte[] bytes) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+        foreach (var (relative, expected) in new[] { ("data/Tilesets.json", _draft.TilesetsHash), ("data/System.json", _draft.Working["sourceSystemHash"]!.GetValue<string>()), ("js/plugins.js", Document.RegistryHash) })
+            if (Hash(await File.ReadAllBytesAsync(Path.Combine(Document.ProjectPath, relative))) != expected) throw new InvalidOperationException("Configurazione cambiata fuori da Studio. Rivalida Collisioni prima della prova.");
+        foreach (var plugin in Document.Plugins.Where(p => p.Active && p.Exists))
+            if (Hash(await File.ReadAllBytesAsync(Path.Combine(Document.ProjectPath, plugin.SourcePath))) != plugin.Hash) throw new InvalidOperationException("Plugin cambiati fuori da Studio. Rivalida Collisioni prima della prova.");
+        var current = await service.LoadMapAsync(Document, id);
+        foreach (var (key, node) in _draft.Working["maps"]!.AsObject())
+            CollisionDraftSession.ValidateIdentity(node!.AsObject(), await service.LoadMapAsync(Document, int.Parse(key)));
+        return new(id, current.Map.DeepClone().AsObject(), Collisions: JsonNode.Parse(CollisionRuntimeService.Compile(_draft.Working, "playtest"))!.AsObject());
+    }
     public void Apply(int mapId, int tilesetId, int tw, int th, JsonObject variant, int revision)
     {
         if (_map is null || _draft is null || _map.MapId != mapId) throw new InvalidOperationException("Mappa non corrente.");

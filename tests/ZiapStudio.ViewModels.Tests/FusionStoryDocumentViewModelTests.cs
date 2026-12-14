@@ -15,6 +15,20 @@ namespace ZiapStudio.ViewModels.Tests;
 public sealed class FusionStoryDocumentViewModelTests
 {
     [Fact]
+    public async Task MapLinkDeepLinkReloadsNativeEventsAndSelectsTheCorrectCommand()
+    {
+        using var fixture = new StoryEditorFixture(); var reloads = 0;
+        var transfer = new StoryBlock { Kind = StoryBlockKind.Transfer, Title = "Passaggio", DisplayText = "Mappa 1", CommandStartIndex = 7, CommandEndIndex = 7 };
+        var common = transfer with { CommandStartIndex = 3, CommandEndIndex = 3 };
+        using var model = fixture.CreateViewModel(() => { reloads++; return new() { Workspace = new() {
+            Maps = [new() { Id = 2, Name = "New event", SourcePath = "data/Map002.json", Events = [new() { Id = 42, Name = "Ritorno", Pages = [new() { Number = 1, Trigger = 0, Blocks = [transfer] }] }] }],
+            CommonEvents = [new() { Id = 5, Name = "Trasferimento", Blocks = [common] }] } }; });
+        await model.NavigateToAsync(new("fusionstory://workspace/map/2/event/42/page/1/command/7"));
+        Assert.Equal(1, reloads); Assert.Equal(42, model.Navigator.SelectedEvent!.Event.Id); Assert.Equal(7, model.SelectedBlock!.CommandStartIndex);
+        await model.NavigateToAsync(new("fusionstory://workspace/common/5/command/3"));
+        Assert.Equal(2, reloads); Assert.Equal(5, model.Navigator.SelectedCommonEvent!.CommonEvent.Id); Assert.Equal(3, model.SelectedBlock!.CommandStartIndex);
+    }
+    [Fact]
     public async Task Typing_PreservesFieldCollectionBlockIdentityAndEditorCommands()
     {
         using var fixture = new StoryEditorFixture();
@@ -83,7 +97,7 @@ public sealed class FusionStoryDocumentViewModelTests
             File.WriteAllText(Path.Combine(_root, "locales", "it", "dialogue", "mdv.json"), Content);
         }
 
-        public FusionStoryDocumentViewModel CreateViewModel()
+        public FusionStoryDocumentViewModel CreateViewModel(Func<FusionStoryWorkspaceDocument>? reload = null)
         {
             var fileSystem = new FileSystemService();
             var snapshots = new DocumentSnapshotService(fileSystem);
@@ -149,7 +163,7 @@ public sealed class FusionStoryDocumentViewModelTests
                 },
                 authoring,
                 composition,
-                () => Task.FromResult(new FusionStoryWorkspaceDocument()));
+                () => Task.FromResult(reload?.Invoke() ?? new FusionStoryWorkspaceDocument()));
         }
 
         public void Dispose()

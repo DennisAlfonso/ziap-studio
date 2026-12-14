@@ -30,6 +30,7 @@ public sealed class ProjectProviderService
             new LightingIntegrationProvider(pluginRegistry),
             new CollisionIntegrationProvider(fileSystem),
             new MapDrawingIntegrationProvider(fileSystem),
+            new MapLinksIntegrationProvider(fileSystem),
         ]);
     }
 

@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 using ZiapStudio.Core.Documents;
+using ZiapStudio.Platform.Windows;
 using ZiapStudio.ViewModels;
 
 namespace ZiapStudio.Views;
@@ -65,7 +66,21 @@ public sealed class TilesetDocumentView : UserControl
             {
                 case "ready":var bootstrap=await model.BootstrapAsync();if(generation!=_generation)return;_ready=true;Post(bootstrap);break;
                 case "mode":model.SetMode(m["mode"]!.GetValue<string>());break;
-                case "viewState":model.ViewState=m["state"]?.DeepClone().AsObject();break;
+                case "viewState":model.ViewState=m["state"]?.DeepClone().AsObject();return;
+                case "addTileset":var added=model.AddTileset(m["revision"]!.GetValue<int>());if(generation==_generation)Post(new{type="tilesetAdded",tilesetId=added,state=model.EditingState()});return;
+                case "tileset":model.UpdateTileset(m["tilesetId"]!.GetValue<int>(),m["changes"]!.AsObject(),m["revision"]!.GetValue<int>());if(generation==_generation)Post(new{type="tilesetUpdated",state=model.EditingState()});return;
+                case "refreshImages":model.RefreshImages();if(generation==_generation)Post(new{type="imagesRefreshed",state=model.EditingState()});return;
+                case "openTilesetsFolder":
+                    try
+                    {
+                        new WindowsShellService().OpenFolder(Path.GetFullPath(Path.Combine(model.Document.ProjectPath,"img","tilesets")));
+                        if(generation==_generation)Post(new{type="tilesetsFolderOpened",ok=true});
+                    }
+                    catch(Exception e)
+                    {
+                        if(generation==_generation)Post(new{type="tilesetsFolderOpened",ok=false,message="Impossibile aprire la cartella tilesets: "+e.Message});
+                    }
+                    return;
                 case "flags":model.ApplyFlags(JsonSerializer.Deserialize<TilesetFlagEdit[]>(m["changes"]!.ToJsonString(),JsonOptions)!,m["revision"]!.GetValue<int>());break;
                 case "pixel":model.ApplyPixel(m["tilesetId"]!.GetValue<int>(),m["changes"]!.AsObject(),m["revision"]!.GetValue<int>());break;
                 case "undo":model.Undo();break;case "redo":model.Redo();break;

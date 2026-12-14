@@ -89,9 +89,18 @@ public sealed class MapDrawingEditorView : UserControl
         {
             if(args.WebMessageAsJson.Length>32*1024*1024)throw new InvalidOperationException("Messaggio troppo grande.");
             var m=JsonNode.Parse(args.WebMessageAsJson)!.AsObject();request=m["requestId"]?.GetValue<int>();
+            if (MapPlaytestHost.Handles(m)) { var response = await MapPlaytestHost.HandleAsync(_model.Document.ProjectPath, m, _model.PlaytestSceneAsync); if (generation == _generation) Post(response); return; }
             switch(m["type"]?.GetValue<string>())
             {
-                case "ready":_ready=true;Post(new{type="bootstrap",workspace=_model.Document,viewState=_model.ViewState,safety=_model.RefreshSafety(),detached=_model.IsDetached});break;
+                case "ready":_ready=true;var library=await _model.LoadLibraryAsync();if(generation==_generation)Post(new{type="bootstrap",workspace=_model.Document,viewState=_model.ViewState,clipboard=_model.Clipboard,library,safety=_model.RefreshSafety(),detached=_model.IsDetached});break;
+                case "libraryReload":case "libraryEdit":
+                    try
+                    {
+                        var resultLibrary=m["type"]!.GetValue<string>()=="libraryReload"?await _model.LoadLibraryAsync(true):await _model.MutateLibraryAsync(m);
+                        if(generation==_generation)Post(new{type="library",library=resultLibrary});
+                    }
+                    catch(Exception e){if(generation==_generation)Post(new{type="libraryError",message=e.Message});}
+                    break;
                 case "loadMap":var data=await _model.LoadMapAsync(m["mapId"]!.GetValue<int>());if(generation==_generation)Post(new{type="map",requestId=request,data,state=_model.EditingState()});break;
                 case "edit":
                     var cells=m["cells"]!.AsArray().Select(c=>new FusionMapCell(c![0]!.GetValue<int>(),c[1]!.GetValue<int>(),c[2]!.GetValue<int>(),c[3]!.GetValue<int>(),c[4]!.GetValue<int>())).ToArray();
@@ -107,6 +116,7 @@ public sealed class MapDrawingEditorView : UserControl
                     else MapDrawingWindowCoordinator.Detach(_model);
                     break;
                 case "viewState":_model.ViewState=m["state"]?.DeepClone() as JsonObject;break;
+                case "clipboard":_model.Clipboard=m["clipboard"]?.DeepClone() as JsonObject;break;
             }
         }
         catch(Exception e){if(generation==_generation)Post(new{type="hostError",requestId=request,message=e.Message,state=_model.EditingState()});}

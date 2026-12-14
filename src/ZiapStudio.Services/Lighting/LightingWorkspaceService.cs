@@ -99,7 +99,9 @@ public sealed class LightingWorkspaceService(FileSystemService fileSystem, RpgMa
 /// <summary>Preserves original bytes outside changed JSON values, including when appending an event.</summary>
 public static class LightingJsonPatcher
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    // JsonArray.Add<T> can create JsonValueCustomized<T> nodes. Unlike parsed
+    // values, they need a resolver when ToJsonString freezes these options.
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerOptions.Default) { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private sealed record Patch(int Start, int End, byte[] Bytes);
     public static byte[] Apply(byte[] original, JsonNode next)
     {

@@ -18,7 +18,7 @@ const server=http.createServer(async(req,res)=>{try{
     const u=new URL(req.url,'http://localhost');if(u.pathname==='/host'){let body='';for await(const b of req)body+=b;const reply=await ask(JSON.parse(body));res.setHeader('Content-Type','application/json');res.end(JSON.stringify(reply));return;}
     const shared=u.pathname.startsWith('/ui/'),game=u.pathname.startsWith('/project/'),base=shared?path.join(studio,'src/ZiapStudio/Assets'):game?project:path.join(studio,'src/ZiapStudio/Assets/TilesetEditor');
     const relative=decodeURIComponent(shared?u.pathname.slice(4):game?u.pathname.slice(9):u.pathname==='/'?'index.html':u.pathname.slice(1)),file=path.resolve(base,relative);if(!file.startsWith(base+path.sep))throw Error('Rejected path');let bytes=await fs.readFile(file);
-    if(file.endsWith('index.html'))bytes=Buffer.from(bytes.toString().replaceAll('https://studio.ziap/','/ui/').replace('<head>',`<head><script>window.ZIAP_PROJECT_ROOT=location.origin+'/project/';window.ZIAP_TEST_HOST=async m=>{const r=await fetch('/host',{method:'POST',body:JSON.stringify(m)});const reply=await r.json();if(reply)await ZiapTilesetEditor.receive(reply);};</script>`));
+    if(file.endsWith('index.html'))bytes=Buffer.from(bytes.toString().replaceAll('https://studio.ziap/','/ui/').replace('<head>',`<head><script>window.ZIAP_PROJECT_ROOT=location.origin+'/project/';window.ZIAP_TEST_HOST=async m=>{const r=await fetch('/host',{method:'POST',body:JSON.stringify(m)});const reply=await r.json();if(reply){if(['tileset','addTileset','undo','redo'].includes(m.type)){const change=ZiapTilesetEditor.receive({type:'state',state:reply.state});await ZiapTilesetEditor.receive(reply);await change;}else await ZiapTilesetEditor.receive(reply);}};</script>`));
     if(file.endsWith('tileset-editor.js'))bytes=Buffer.from(bytes.toString().replaceAll('https://studio.ziap/',`http://127.0.0.1:${server.address().port}/ui/`));
     res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'})[path.extname(file)]||'application/octet-stream');res.end(bytes);
 }catch(e){res.writeHead(404);res.end(String(e));}});
@@ -35,6 +35,11 @@ try{
     async function idle(){await until(`!!window.ZiapTilesetEditor?.state.data&&!ZiapTilesetEditor.state.loading&&!ZiapTilesetEditor.state.pending`,'Editor ready');}
     const state=()=>evaluate('ZiapTilesetEditor.state.data');
     async function click(selector){await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);await idle();}
+    async function selectImage(name){
+        await evaluate(`(()=>{const name=${JSON.stringify(name)},tree=document.getElementById('image-picker-tree'),parts=name.split('/');for(let i=1;i<parts.length;i++){const folder=[...tree.querySelectorAll('[data-folder]')].find(row=>row.dataset.folder===parts.slice(0,i).join('/'));if(!folder)throw Error('Missing folder '+parts.slice(0,i).join('/'));if(folder.getAttribute('aria-expanded')==='false')folder.click();}const row=[...tree.querySelectorAll('[data-image-name]')].find(row=>row.dataset.imageName===name);if(!row)throw Error('Missing image '+name);row.click();})()`);
+        await until(`!document.getElementById('image-picker-canvas').hidden||document.getElementById('image-picker-status').textContent!=='Caricamento…'`,'Image preview');
+    }
+    async function chooseImage(slot,name){await click('#image-slot-'+slot);await selectImage(name);await click('#image-picker-ok');}
     async function point(x,y){return evaluate(`(()=>{const r=document.getElementById('stage').getBoundingClientRect(),z=ZiapTilesetEditor.state.zoom;return{x:r.x+${x}*z,y:r.y+${y}*z}})()`);}
     async function drag(from,to){await send('Input.dispatchMouseEvent',{type:'mousePressed',...from,button:'left',clickCount:1});await send('Input.dispatchMouseEvent',{type:'mouseMoved',...to,button:'left',buttons:1});await send('Input.dispatchMouseEvent',{type:'mouseReleased',...to,button:'left',clickCount:1});await idle();}
     async function shot(name){await delay(100);const r=await send('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(output,name+'.png'),Buffer.from(r.data,'base64'));}
@@ -73,8 +78,90 @@ try{
     const rejected=await ask({type:'pixel',tilesetId:13,changes:{1:{movement:{mode:'clear',shapes:[]}}},revision:(await state()).revision});assert.equal(rejected.type,'error');assert.equal(JSON.stringify((await state()).pixel),safe);
     await evaluate(`ZIAP_TEST_HOST({type:'testMaker',running:false})`);await idle();assert((await state()).safety.blocked);await click('#revalidate');assert.equal((await state()).safety.blocked,false);
     await evaluate(`ZIAP_TEST_HOST({type:'reopen'})`);await idle();assert.deepEqual((await state()).pixel.tilesets,runtime.tilesets);
-    const sizes=[];for(const width of [1100,900,600]){await send('Emulation.setDeviceMetricsOverride',{width,height:750,deviceScaleFactor:1,mobile:false});await delay(100);sizes.push(await evaluate(`({width:innerWidth,mainRight:document.querySelector('main').getBoundingClientRect().right,canvasWidth:document.getElementById('viewport').clientWidth})`));assert(sizes.at(-1).mainRight<=width+1);assert(sizes.at(-1).canvasWidth>200);}
+    // Authoring uses the production controls and real C# history/persistence.
+    await click('#add-tileset');const newId=(await state()).native.length-1;
+    assert.equal(await evaluate('ZiapTilesetEditor.state.tilesetId'),newId);assert.equal((await state()).mode,'native');
+    assert.deepEqual((await state()).native[newId].tilesetNames,Array(9).fill(''));
+    assert.match(await evaluate(`document.getElementById('asset-warnings').textContent`),/Tileset vuoto/);
+    assert.equal(await evaluate(`document.querySelectorAll('#image-slots select').length`),0);
+    assert.equal(await evaluate(`document.querySelectorAll('#image-slots button[data-image-slot]').length`),9);
+    await click('#undo');assert.equal((await state()).native.length,newId);await click('#redo');
+    await evaluate(`ZiapTilesetEditor.chooseTileset(${newId})`);await idle();
+    for(const [id,value] of [['set-name','Tileset di prova'],['set-mode','0'],['set-note','<Test: note conservate>']]){
+        await evaluate(`document.getElementById(${JSON.stringify(id)}).value=${JSON.stringify(value)};document.getElementById(${JSON.stringify(id)}).dispatchEvent(new Event('change'))`);await idle();
+    }
+    const image=(await state()).images.names[0];assert(image);
+    const pickerRevision=(await state()).revision;
+    await click('#image-slot-0');assert.equal(await evaluate(`document.getElementById('image-picker').dataset.selected`),'');
+    assert.equal(await evaluate(`document.querySelector('#image-picker-tree [aria-selected="true"]').textContent`),'(Nessuno)');
+    await selectImage(image);assert.equal(await evaluate(`document.getElementById('image-picker-canvas').hidden`),false);
+    assert.equal((await state()).native[newId].tilesetNames[0],'');assert.equal((await state()).revision,pickerRevision);
+    await click('#image-picker-cancel');assert.equal((await state()).native[newId].tilesetNames[0],'');
+    assert.equal(await evaluate('document.activeElement.id'),'image-slot-0');
+    await click('#image-slot-0');assert.equal(await evaluate(`document.getElementById('image-picker').dataset.selected`),'');
+    await click('#image-picker-close');assert.equal((await state()).revision,pickerRevision);
+    for(let slot=0;slot<9;slot++){
+        await chooseImage(slot,image);
+        assert.equal((await state()).native[newId].tilesetNames[slot],image);
+    }
+    await click('#undo');assert.equal((await state()).native[newId].tilesetNames[8],'');await click('#redo');assert.equal((await state()).native[newId].tilesetNames[8],image);
+    const nested=(await state()).images.names.find(name=>name==='Mondo/World_A1')||(await state()).images.names.find(name=>name.includes('/'));assert(nested);
+    await click('#image-slot-8');assert.equal(await evaluate(`document.getElementById('image-picker').dataset.selected`),image);
+    await selectImage(nested);assert.equal((await state()).native[newId].tilesetNames[8],image);await shot('image-picker');
+    await click('#image-picker-ok');assert.equal((await state()).native[newId].tilesetNames[8],nested);
+    await click('#image-slot-8');assert.equal(await evaluate(`document.getElementById('image-picker').dataset.selected`),nested);
+    assert.equal(await evaluate(`document.querySelector('#image-picker-tree [aria-selected="true"]').dataset.imageName`),nested);
+    assert(await evaluate(`!!document.querySelector('#image-picker-tree [data-folder][aria-expanded="true"]')`));
+    const noOpRevision=(await state()).revision;await click('#image-picker-ok');assert.equal((await state()).revision,noOpRevision);
+    await click('#image-slot-8');await selectImage('');
+    await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await until(`!document.getElementById('image-picker').open`,'Escape closes picker');assert.equal((await state()).native[newId].tilesetNames[8],nested);
+    await click('#image-slot-8');const keyboardRevision=(await state()).revision;
+    await evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true,cancelable:true}))`);assert.equal((await state()).revision,keyboardRevision);
+    await evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true,cancelable:true}))`);assert.equal(await evaluate(`document.getElementById('image-picker').dataset.selected`),'');
+    await evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`);await idle();assert.equal((await state()).native[newId].tilesetNames[8],'');
+    await click('#undo');assert.equal((await state()).native[newId].tilesetNames[8],nested);
+    await click('#image-slot-8');await selectImage(image);
+    const imageAt=await evaluate(`(()=>{const row=[...document.querySelectorAll('#image-picker-tree [data-image-name]')].find(row=>row.dataset.imageName===${JSON.stringify(image)});row.scrollIntoView({block:'nearest'});const r=row.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+    for(const clickCount of [1,2]){await send('Input.dispatchMouseEvent',{type:'mousePressed',...imageAt,button:'left',clickCount});await send('Input.dispatchMouseEvent',{type:'mouseReleased',...imageAt,button:'left',clickCount});}
+    await until(`!document.getElementById('image-picker').open`,'Double click confirms image');await idle();assert.equal((await state()).native[newId].tilesetNames[8],image);
+    await click('#undo');assert.equal((await state()).native[newId].tilesetNames[8],nested);
+    const missingNames=[...(await state()).native[newId].tilesetNames];missingNames[0]='ZIAP_Missing_Outside';
+    await evaluate(`ZIAP_TEST_HOST({type:'tileset',tilesetId:${newId},changes:{tilesetNames:${JSON.stringify(missingNames)}},revision:ZiapTilesetEditor.state.data.revision})`);await idle();
+    assert.match(await evaluate(`document.getElementById('asset-warnings').textContent`),/ZIAP_Missing_Outside.png non trovato in/);
+    assert((await evaluate(`document.getElementById('asset-warnings').textContent`)).includes(path.join(project,'img','tilesets')));
+    assert.equal(await evaluate('ZiapTilesetEditor.state.loading'),false);assert.equal(await evaluate(`document.getElementById('save').disabled`),false);
+    await click('#image-slot-0');await until(`document.getElementById('image-picker-status').textContent.includes('non trovato')`,'Missing picker image');
+    assert.equal(await evaluate(`document.getElementById('image-picker').dataset.selected`),'ZIAP_Missing_Outside');await click('#image-picker-cancel');
+    await click('[data-preview-slot="3"]');assert.equal(await evaluate('ZiapTilesetAuthoring.slot(ZiapTilesetEditor.state.selection[0][0])'),3);
+    await click('[data-preview-slot="5"]');assert.equal(await evaluate('ZiapTilesetEditor.state.sheet'),'B');
+    await shot('authoring-missing-image');
+    // Repairing a resource and refreshing clears its warning without reopening.
+    const sourcePath=path.join(project,'img/tilesets',image+'.png'),repairedPath=path.join(project,'img/tilesets/ZIAP_Missing_Outside.png');
+    await fs.writeFile(repairedPath,'invalid image');
+    try{
+        await click('#refresh-images');assert.match(await evaluate(`document.getElementById('asset-warnings').textContent`),/non caricabile/);assert.equal(await evaluate('ZiapTilesetEditor.state.loading'),false);
+        await fs.copyFile(sourcePath,repairedPath);await click('#refresh-images');assert(!/ZIAP_Missing_Outside/.test(await evaluate(`document.getElementById('asset-warnings').textContent`)));
+    }
+    finally{await fs.unlink(repairedPath);}
+    await chooseImage(0,'');
+    assert.equal((await state()).native[newId].tilesetNames[0],'');await click('#save');
+    await evaluate(`ZIAP_TEST_HOST({type:'reopen'})`);await idle();
+    const created=(await state()).native[newId];assert.equal(created.name,'Tileset di prova');assert.equal(created.mode,0);assert.equal(created.note,'<Test: note conservate>');assert.equal(created.tilesetNames[0],'');assert.equal(created.tilesetNames[8],nested);
+    // Saving also commits a field that still has focus, including Ctrl+S.
+    await evaluate(`const nameInput=document.getElementById('set-name');nameInput.focus();nameInput.value='Salvato senza blur';nameInput.dispatchEvent(new Event('input'))`);
+    assert.equal(await evaluate(`document.getElementById('save').disabled`),false);await click('#save');
+    assert.equal(JSON.parse(await fs.readFile(path.join(project,'data/Tilesets.json'),'utf8'))[newId].name,'Salvato senza blur');
+    await evaluate(`const noteInput=document.getElementById('set-note');noteInput.focus();noteInput.value='Note con Ctrl+S';noteInput.dispatchEvent(new Event('input'));noteInput.dispatchEvent(new KeyboardEvent('keydown',{key:'s',ctrlKey:true,bubbles:true,cancelable:true}))`);await idle();
+    assert.equal(JSON.parse(await fs.readFile(path.join(project,'data/Tilesets.json'),'utf8'))[newId].note,'Note con Ctrl+S');assert.equal((await state()).nativeDirty,false);
+    const sizes=[];for(const width of [1100,900,600]){
+        await send('Emulation.setDeviceMetricsOverride',{width,height:750,deviceScaleFactor:1,mobile:false});await delay(100);sizes.push(await evaluate(`({width:innerWidth,mainRight:document.querySelector('main').getBoundingClientRect().right,canvasWidth:document.getElementById('viewport').clientWidth})`));assert(sizes.at(-1).mainRight<=width+1);assert(sizes.at(-1).canvasWidth>200);
+        if(width<=900)await click('#toggle-inspector');await click('#image-slot-8');
+        await until(`!document.getElementById('image-picker-canvas').hidden`,'Responsive picker preview');
+        assert(await evaluate(`(()=>{const r=document.getElementById('image-picker').getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()`));
+        if(width===600)await shot('image-picker-compact');await click('#image-picker-cancel');if(width<=900)await click('#toggle-inspector');
+    }
     await shot('compact');
     assert.deepEqual(errors,[],'Browser exceptions');assert.deepEqual(await Promise.all(protectedFiles.map(async p=>[p,hash(await fs.readFile(path.join(original,p)))])),originalHashes,'Original Fusion files must not change');
-    const report={passed:true,nativeFlagsPreserved:true,strokeHistory:true,autotileScope:true,groupGeometry:true,inheritanceAndClear:true,realDraftAndPublication:true,bridgeInstall:true,makerSafety:true,reopen:true,sizes,errors};await fs.writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
+    const report={passed:true,nativeFlagsPreserved:true,strokeHistory:true,autotileScope:true,groupGeometry:true,inheritanceAndClear:true,realDraftAndPublication:true,bridgeInstall:true,makerSafety:true,reopen:true,blankIds:true,nineSheetAssignments:true,imagePicker:true,pickerPreselection:true,folderTreeAndPreview:true,pickerCancelAndEscape:true,metadataPersistence:true,missingImageWarning:true,resourceRefresh:true,sizes,errors};await fs.writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
 }finally{socket?.close();browser.kill();host.kill();server.close();if(path.dirname(profile)===path.resolve(os.tmpdir())&&path.basename(profile).startsWith('ziap-tilesets-'))await fs.rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100}).catch(()=>{});}

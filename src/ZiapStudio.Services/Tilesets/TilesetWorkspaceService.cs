@@ -13,6 +13,19 @@ namespace ZiapStudio.Services.Tilesets;
 
 public sealed class TilesetWorkspaceService(FileSystemService files, AtomicJsonFileWriter? writer = null, ProjectWriteCoordinator? coordinator = null, MapDrawingSafetyGuard? safety = null)
 {
+    public TilesetImageCatalog Images(string root)
+    {
+        var directory = Path.GetFullPath(Path.Combine(root, "img/tilesets"));
+        try
+        {
+            var names = files.DirectoryExists(directory) ? files.EnumerateFilesRecursively(directory, "*")
+                .Where(p => Path.GetExtension(p).Equals(".png", StringComparison.OrdinalIgnoreCase) || Path.GetExtension(p).Equals(".png_", StringComparison.OrdinalIgnoreCase))
+                .Select(p => Path.ChangeExtension(Path.GetRelativePath(directory, p), null).Replace('\\', '/'))
+                .Where(TilesetEditSession.ValidImageName).Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase).ToArray() : [];
+            return new(directory, names);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(directory, [], "Impossibile leggere " + directory + ": " + e.Message); }
+    }
     public const string DraftPath = ".ziap/tileset-collisions.draft.json", RuntimePath = "data/fusion/tileset-collisions.json";
     public MapDrawingSafetyGuard Safety { get; } = safety ?? new(coordinator: coordinator, workspaceName: "Tilesets");
     public static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
@@ -101,7 +114,10 @@ public sealed class TilesetWorkspaceService(FileSystemService files, AtomicJsonF
             foreach(var entry in db["maps"]!.AsObject().Select(p=>p.Value!.AsObject()))
                 foreach(var (key,value) in entry["sourceHashes"]!.AsObject().ToArray())
                 {
-                    var id=int.Parse(key); if(id>=session.Native.Count||session.Native[id] is not JsonObject current||original[id] is not JsonObject old) continue;
+                    var id=int.Parse(key); if(id>=session.Native.Count||id>=original.Count||session.Native[id] is not JsonObject current||original[id] is not JsonObject old) continue;
+                    // A different sheet changes the authored map's source. Leave its
+                    // fingerprint stale until the map is explicitly republished.
+                    if (!JsonNode.DeepEquals(old["tilesetNames"], current["tilesetNames"])) continue;
                     var oldHash=FusionMapRuntimeService.SourceHash(old);var newHash=FusionMapRuntimeService.SourceHash(current);
                     if(oldHash==newHash)continue;
                     if(!string.Equals(value!.GetValue<string>(),oldHash,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Una mappa disegnata è già obsoleta. Rivalidala in Disegno prima di salvare questi flag.");
@@ -166,3 +182,5 @@ public sealed class TilesetWorkspaceService(FileSystemService files, AtomicJsonF
     }
     private static byte[] Bytes(JsonNode value){var bytes=JsonSerializer.SerializeToUtf8Bytes(value,new JsonSerializerOptions{WriteIndented=true});if(bytes.Length>32*1024*1024)throw new JsonException("Database troppo grande.");return bytes;}
 }
+
+public sealed record TilesetImageCatalog(string Directory, string[] Names, string? Warning = null);

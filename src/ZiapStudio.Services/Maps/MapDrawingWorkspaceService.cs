@@ -11,6 +11,8 @@ namespace ZiapStudio.Services.Maps;
 public sealed class MapDrawingWorkspaceService(FileSystemService files,AtomicJsonFileWriter? writer=null,ProjectWriteCoordinator? coordinator=null,MapDrawingSafetyGuard? safety=null)
 {
     public MapDrawingSafetyGuard Safety {get;}=safety??new(coordinator:coordinator);
+    private MapMaterialLibraryService? _library;
+    public MapMaterialLibraryService Library => _library ??= new(files,writer,coordinator,Safety);
     private static readonly string[] EngineFiles=["js/plugins.js","js/libs/pixi.js",..new[]{"core","managers","objects","scenes","sprites","windows"}.Select(n=>$"js/rmmz_{n}.js")];
     public async Task<MapDrawingWorkspaceDocument> LoadAsync(ZiapProject project,DocumentDescriptor descriptor,CancellationToken token=default)
     {

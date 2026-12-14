@@ -173,13 +173,16 @@ effettivo. La tinta schermo MZ viene applicata dal relativo filtro originale.
 Il progetto Fusion include l'estensione opt-in `ZIAP_LIGHTING_PREVIEW_V1` nel
 bootstrap già attivo `ZDP_ZiapArenaPlaytest.js`.
 
-- **Prova nel gioco** avvia la mappa con tutti i plugin e gli eventi reali. F7 salva
+- **[Prova da qui](MapPlaytest.md)** avvia la mappa con tutti i plugin e gli eventi
+  reali, scegliendo casella, personaggio, direzione e preset condivisi con Disegno
+  e Collisioni. Include le modifiche luci non salvate. F7 salva
   `runtime.png`, `runtime.lightmask.png` e `runtime.state.json`. Il JSON è importabile
   nella scheda Stato per risolvere configurazioni dinamiche.
 - **Confronto nel gioco** riproduce il fotogramma corrente con camera, pagine,
   variabili e sorgenti fissate. Tremolio e clock sono controllati per confrontare
   uno stesso stato. Si usano la mappa in memoria e le modifiche non ancora salvate.
-- I file di sessione e la copia mappa sono sotto `%LOCALAPPDATA%/Zenkaiverse/ZIAP Studio/lighting-playtest`.
+- I file del confronto statico sono sotto `%LOCALAPPDATA%/Zenkaiverse/ZIAP Studio/lighting-playtest`;
+  quelli di **Prova da qui** sotto `%LOCALAPPDATA%/Zenkaiverse/ZIAP Studio/map-playtest`.
   Le sessioni scadono dopo 15 minuti. Il bootstrap rimane inattivo negli avvii normali.
 - **Confronta PNG** mostra le differenze sul canvas. Il PNG deve avere la stessa
   risoluzione logica, senza cornice o ridimensionamento della finestra.

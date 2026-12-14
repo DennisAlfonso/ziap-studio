@@ -12,9 +12,11 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
     private Task<MapDrawingSession>? _loading;
     private MapDrawingSession? _session;private int _mapId,_loadId;
     private MapDrawingSafetyState? _lastSafety;
+    private MapMaterialLibrarySession? _library;
     public event PropertyChangedEventHandler? PropertyChanged;
     public MapDrawingWorkspaceDocument Document=>document;
     public JsonObject? ViewState {get;set;}
+    public JsonObject? Clipboard {get;set;}
     public int SelectedMapId=>_mapId;
     public bool IsDetached {get;private set;}
     public bool IsClosing {get;private set;}
@@ -34,10 +36,37 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
     public bool CanUndo=>_session?.CanUndo(_mapId)==true;
     public bool CanRedo=>_session?.CanRedo(_mapId)==true;
     public Func<Task<DocumentSaveResult?>>? SaveHandler {get;set;}
+    public async Task<object> LoadLibraryAsync(bool reload=false)
+    {
+        try
+        {
+            if(reload||_library is null)_library=await service.Library.LoadAsync(document.ProjectPath);
+            return service.Library.State(document.ProjectPath,_library,document.Tilesets);
+        }
+        catch(Exception e)when(e is IOException or System.Text.Json.JsonException or InvalidOperationException or UnauthorizedAccessException)
+        {_library=null;return new{error="Biblioteca non disponibile: "+e.Message};}
+    }
+    public async Task<object> MutateLibraryAsync(JsonObject request)
+    {
+        if(_library is null)throw new InvalidOperationException("Ricarica la biblioteca prima di modificarla.");
+        await service.Library.MutateAsync(document.ProjectPath,_library,request,document.Tilesets);
+        return service.Library.State(document.ProjectPath,_library,document.Tilesets);
+    }
     public async Task<MapDrawingMapData> LoadMapAsync(int id)
     {
         var load=++_loadId;_session=await(_loading??=service.LoadDraftAsync(document));
         var map=await service.LoadMapAsync(document,_session,id);if(load==_loadId){_mapId=id;Changed();}return map;
+    }
+    public async Task<MapPlaytestScene> PlaytestSceneAsync(int id)
+    {
+        service.Safety.AssertEditable();
+        if (_session is null || id != _mapId || _session.Saving) throw new InvalidOperationException("Attendi il completamento delle modifiche alla mappa.");
+        var current = await service.LoadMapAsync(document, _session, id);
+        if (current.Error is not null) throw new InvalidOperationException(current.Error);
+        var path = Path.Combine(document.ProjectPath, FusionMapRuntimeService.DataPath);
+        var maps = File.Exists(path) ? JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject() : new JsonObject { ["schema"] = FusionMapRuntimeService.Schema, ["maps"] = new JsonObject() };
+        maps["maps"]![id.ToString()] = _session.Entry(id).DeepClone();
+        return new(id, current.Map.DeepClone().AsObject(), maps);
     }
     public object EditingState()=>new{mapId=_mapId,entry=_session is null||_mapId==0?null:_session.Entry(_mapId),revision=_session?.Revision??0,
         dirty=IsDirty,canUndo=CanUndo,canRedo=CanRedo,canPublish=service.Safety.CanEditCached&&_session?.Working["maps"]!.AsObject().Count>0,saving=_session?.Saving==true,error=_session?.Error(_mapId),safety=service.Safety.Refresh()};

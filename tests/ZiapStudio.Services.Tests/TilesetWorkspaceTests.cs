@@ -41,6 +41,27 @@ public sealed class TilesetWorkspaceTests
         var saved=JsonNode.Parse(File.ReadAllText(Path.Combine(w.RootPath,"data/Tilesets.json")))!;Assert.True(saved[1]!["future"]!["keep"]!.GetValue<bool>());Assert.Equal("keep",saved[1]!["note"]!.GetValue<string>());
         Assert.False(File.Exists(Path.Combine(w.RootPath,TilesetWorkspaceService.RuntimePath)));Assert.True(s.MoveHistory("native",false));Assert.True(s.NativeDirty);
     }
+    [Theory]
+    [InlineData(1)]
+    [InlineData(17)]
+    [InlineData(530)]
+    public async Task PassageXOnSparseTileset55SavesAndReopensWithoutReformatting(int tile)
+    {
+        using var w=new TestWorkspace();var(service,document,_)=Setup(w);
+        var source="[\r\nnull,"+string.Join(",",Enumerable.Repeat("null",54))+",\r\n"+
+            "{\"id\":55,\"name\":\"pirati\",\"flags\":[16],\"note\":\"conserva è <test>\",\"tilesetNames\":[\"a1\",\"a2\",\"a3\",\"a4\",\"a5\",\"b\",\"c\",\"d\",\"e\"],\"future\":{\"keep\":true}}\r\n]\r\n";
+        var path=w.WriteFile("data/Tilesets.json",source);var session=await service.LoadAsync(document);
+        session.ApplyFlags([new(55,tile,0x1f,0x0f)],session.Revision);Assert.True(session.NativeDirty);
+        var recovery=await service.ExportRecoveryAsync(document,session);
+        var recovered=JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(w.RootPath,recovery)))!;
+        Assert.Equal(15,recovered["native"]![55]!["flags"]![tile]!.GetValue<int>());Assert.True(session.NativeDirty);
+        await service.SaveAsync(document,session);
+        var expected=source.Replace("\"flags\":[16]","\"flags\":[16,"+string.Join(",",Enumerable.Repeat("0",tile-1).Append("15"))+"]",StringComparison.Ordinal);
+        Assert.Equal(expected,await File.ReadAllTextAsync(path));Assert.False(session.NativeDirty);
+        var reopened=await service.LoadAsync(document);Assert.Equal(15,TilesetEditSession.Flag(reopened.Native,55,tile));
+        Assert.True(session.MoveHistory("native",false));Assert.Equal(0,TilesetEditSession.Flag(session.Native,55,tile));Assert.True(session.NativeDirty);
+        await service.SaveAsync(document,session);Assert.False(session.NativeDirty);
+    }
     [Fact]
     public async Task PixelInheritanceAndClearStayDistinct_NativeFlagsNeverChange()
     {

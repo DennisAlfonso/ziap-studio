@@ -7,6 +7,16 @@ namespace ZiapStudio.Services.Tests;
 public sealed class ProjectIntegrationOrderTests
 {
     [Fact]
+    public async Task MapLinksIsDiscoverableUnderMaps()
+    {
+        using var workspace = new TestWorkspace(); workspace.WriteFile("data/System.json", "{\"gameTitle\":\"Test\"}");
+        workspace.WriteFile("data/MapInfos.json", "[null]"); workspace.WriteFile("js/plugins.js", "var $plugins=[];");
+        var roots = await new ProjectProviderService(new FileSystemService()).BuildExplorerAsync(new ZiapProject { Id = "test", Name = "Test", Path = workspace.RootPath, ProjectType = KnownProjectTypes.RpgMakerMz });
+        IEnumerable<ProjectExplorerNode> Walk(IEnumerable<ProjectExplorerNode> nodes) => nodes.SelectMany(n => new[] { n }.Concat(Walk(n.Children)));
+        var maps = Assert.Single(Walk(roots).Where(n => n.Name == "Mappe"));
+        Assert.Contains(maps.Children, n => n.Document?.ResourceId.Scheme == "maplinks" && n.Name == "Collegamenti mappe");
+    }
+    [Fact]
     public async Task FusionTools_AppearBeforeTheLongListOfPluginFiles()
     {
         using var workspace = new TestWorkspace();

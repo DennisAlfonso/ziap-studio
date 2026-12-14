@@ -1,3 +1,4 @@
+import {playtestCatalog,checkMapPlaytestDialog} from './map-playtest-dialog.checks.mjs';
 // Real project, production C# payload and original MZ renderer. Never writes game files.
 // First export the payload with CollisionWorkspaceTests (see docs/CollisionWorkspace.md).
 import assert from 'node:assert/strict';
@@ -29,6 +30,7 @@ const server = http.createServer(async (req, res) => {
         if (url.pathname === '/host') {
             let body = ''; for await (const chunk of req) body += chunk;
             const message = JSON.parse(body); requests.push(message); let response = null;
+            if(message.type==='mapPlaytest')response={type:'mapPlaytest',action:'load',catalog:await playtestCatalog(project)};
             if (message.type === 'ready') response = { type: 'bootstrap', workspace: fixture.workspace, viewState: remembered, runtimeSnapshot };
             if (message.type === 'loadMap') { assert(fixture.maps[message.mapId], 'Map must be exported by the production service'); selectedMap = message.mapId; response = { type: 'map', requestId: message.requestId, data: fixture.maps[message.mapId], editing: editing() }; }
             if (message.type === 'edit') {
@@ -81,6 +83,7 @@ try {
         throw Error('Editor timeout: ' + await evaluate(`document.getElementById('loading').textContent`));
     }
     await ready(22);
+    await checkMapPlaytestDialog({evaluate,send,mode:'collisions'});
     await checkEditorUi({send,evaluate,output,mode:'collisions',width:1540,height:1000});
     assert.equal(await evaluate(`document.getElementById('maps').options.length`), fixture.workspace.maps.length);
     assert.equal(await evaluate(`ZiapCollisionEditor.state.scene.tw`), 48);

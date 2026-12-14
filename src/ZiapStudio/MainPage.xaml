@@ -1826,6 +1826,8 @@
                         x:Load="{x:Bind ViewModel.IsCollisionDocumentSelected, Mode=OneWay}" />
                     <views:GitDocumentView x:Name="GitDocument" Grid.Row="2" DataContext="{x:Bind ViewModel.ActiveGitDocument, Mode=OneWay}"
                         Loaded="GitDocument_Loaded" x:Load="{x:Bind ViewModel.IsGitDocumentSelected, Mode=OneWay}" />
+                    <views:MapLinksDocumentView x:Name="MapLinksDocument" Grid.Row="2" DataContext="{x:Bind ViewModel.ActiveMapLinksDocument, Mode=OneWay}"
+                        x:Load="{x:Bind ViewModel.IsMapLinksDocumentSelected, Mode=OneWay}" />
                     <views:MapDrawingDocumentView x:Name="MapDrawingDocument" Grid.Row="2" DataContext="{x:Bind ViewModel.ActiveMapDrawingDocument, Mode=OneWay}"
                         x:Load="{x:Bind ViewModel.IsMapDrawingDocumentSelected, Mode=OneWay}" />
                     <views:TilesetDocumentView x:Name="TilesetDocument" Grid.Row="2" DataContext="{x:Bind ViewModel.ActiveTilesetDocument, Mode=OneWay}"

@@ -152,6 +152,21 @@ public sealed class LightingEditorView : UserControl
             if (_model is null || _released) return;
             if (!Uri.TryCreate(args.Source, UriKind.Absolute, out var origin) || origin.Host != "lighting.ziap") return;
             var message = JsonNode.Parse(args.WebMessageAsJson)!.AsObject();
+            if (MapPlaytestHost.Handles(message))
+            {
+                var response = await MapPlaytestHost.HandleAsync(_model.Document.ProjectPath, message, async id =>
+                {
+                    var current = _model.SelectedMap;
+                    if (current is null || current.MapId != id || current.IsSaving) throw new InvalidOperationException("La mappa selezionata è cambiata o è occupata.");
+                    static string Hash(byte[] bytes) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                    if (Hash(await File.ReadAllBytesAsync(current.SourceSnapshot.SourcePath)) != current.SourceSnapshot.ContentHash ||
+                        Hash(await File.ReadAllBytesAsync(_model.Document.PluginPath)) != _model.Document.PluginHash ||
+                        Hash(await File.ReadAllBytesAsync(Path.Combine(_model.Document.ProjectPath, "js/plugins.js"))) != _model.Document.RegistryHash)
+                        throw new InvalidOperationException("Mappa o plugin cambiati fuori da Studio. Riapri Illuminazione prima della prova.");
+                    return new ZiapStudio.Services.Maps.MapPlaytestScene(id, current.WorkingState.DeepClone().AsObject(), Lighting: message["snapshot"]?.DeepClone() as JsonObject);
+                });
+                Post(response); return;
+            }
             var type = message["type"]?.GetValue<string>();
             if (type == "ready") { _ready = true; SendBootstrap(); return; }
             if (type == "viewState") { _model.ViewState = message["state"]?.DeepClone() as JsonObject; return; }

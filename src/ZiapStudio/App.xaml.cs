@@ -124,6 +124,7 @@ public partial class App : Application
             new LightingIntegrationProvider(pluginRegistry),
             new CollisionIntegrationProvider(fileSystem),
             new MapDrawingIntegrationProvider(fileSystem),
+            new MapLinksIntegrationProvider(fileSystem),
             new PrismaticConverterIntegrationProvider(fileSystem),
             new DropTablesIntegrationProvider(fileSystem),
         ]);
@@ -170,6 +171,7 @@ public partial class App : Application
             new LightingDocumentProvider(new LightingWorkspaceService(fileSystem, pluginRegistry, atomicJsonWriter, projectWriteCoordinator)),
             new CollisionDocumentProvider(new ZiapStudio.Services.Collisions.CollisionWorkspaceService(fileSystem, pluginRegistry)),
             new MapDrawingDocumentProvider(new ZiapStudio.Services.Maps.MapDrawingWorkspaceService(fileSystem,atomicJsonWriter,projectWriteCoordinator)),
+            new MapLinksDocumentProvider(new ZiapStudio.Services.Maps.MapLinksService(fileSystem, projectWriteCoordinator)),
             new PrismaticConverterDocumentProvider(prismaticService),
             new DropTablesDocumentProvider(dropTablesService),
         ]);

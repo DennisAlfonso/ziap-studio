@@ -28,8 +28,10 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         DropTablesViewModel? dropTables = null,
         CollisionDocumentViewModel? collisions = null,
         MapDrawingDocumentViewModel? mapDrawing = null,
-        TilesetDocumentViewModel? tilesets = null)
+        TilesetDocumentViewModel? tilesets = null,
+        MapLinksDocumentViewModel? mapLinks = null)
     {
+        MapLinks = mapLinks;
         DropTables = dropTables;
         if (DropTables is not null) DropTables.PropertyChanged += DropTablesChanged;
         Prismatic = prismatic;
@@ -108,6 +110,8 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
 
     public bool IsLighting => Lighting is not null;
     public bool IsCollisions => Collisions is not null;
+    public MapLinksDocumentViewModel? MapLinks {get;}
+    public bool IsMapLinks => MapLinks is not null;
     public bool IsMapDrawing=>MapDrawing is not null;
     public bool IsTilesets=>Tilesets is not null;
     public TilesetDocumentViewModel? Tilesets {get;}
@@ -231,6 +235,7 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
 
     public static DocumentTabViewModel CreateCollisions(CollisionWorkspaceDocument document, CollisionDocumentViewModel collisions) =>
         new(document.Descriptor, database: null, collisions: collisions);
+    public static DocumentTabViewModel CreateMapLinks(MapLinksWorkspaceDocument document, MapLinksDocumentViewModel model) => new(document.Descriptor, database:null, mapLinks:model);
     public static DocumentTabViewModel CreateMapDrawing(MapDrawingWorkspaceDocument document,MapDrawingDocumentViewModel model)=>new(document.Descriptor,database:null,mapDrawing:model);
     public static DocumentTabViewModel CreateTilesets(TilesetWorkspaceDocument document,TilesetDocumentViewModel model)=>new(document.Descriptor,database:null,tilesets:model);
 

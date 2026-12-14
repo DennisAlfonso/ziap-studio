@@ -1,3 +1,4 @@
+import {playtestCatalog,checkMapPlaytestDialog} from './map-playtest-dialog.checks.mjs';
 // Integration test against an installed Chromium and a real RPG Maker MZ project. No game files are written.
 // node tests/lighting-preview.smoke.mjs D:/path/to/game [path/to/chrome.exe]
 import assert from 'node:assert/strict';
@@ -48,6 +49,7 @@ const server=http.createServer(async(req,res)=>{try{
     if(target.pathname==='/host'){
         let body='';for await(const data of req)body+=data;const m=JSON.parse(body);requests.push(m);
         let response=null;
+        if(m.type==='mapPlaytest')response={type:'mapPlaytest',action:'load',catalog:await playtestCatalog(project)};
         if(m.type==='ready')response={type:'bootstrap',workspace,viewState:rememberedView,detached};
         if(m.type==='loadMap')response=mapMessage(m.mapId,await workingMap(m.mapId));
         if(m.type==='viewState')rememberedView=m.state;
@@ -165,6 +167,7 @@ try{
     await evaluate(`document.getElementById('map-search').value='${String(finalMap).padStart(3,'0')}';document.getElementById('map-search').dispatchEvent(new Event('input'))`);
     assert(await evaluate(`Array.from(document.getElementById('maps').options).some(o=>o.value==='${finalMap}')`),'Search accepts padded map IDs');
     await evaluate(`document.getElementById('maps').value='${finalMap}';document.getElementById('maps').dispatchEvent(new Event('change'))`);await ready(finalMap);
+    await checkMapPlaytestDialog({evaluate,send,mode:'lighting'});
     const selected=await evaluate(`ZiapLightingEditor.state.selected?.key`);assert(selected);
     await evaluate(`document.getElementById('radius').value='237';document.getElementById('radius').dispatchEvent(new Event('input'));document.getElementById('direction').value='4';document.getElementById('direction').dispatchEvent(new Event('input'));ZiapLightingRuntime.state.playing=false;ZiapLightingRuntime.tick(false)`);
     assert.equal(await evaluate(`ZiapLightingRuntime.parse(ZiapLightingEditor.state.selected.tag).getLightRadius()`),237);

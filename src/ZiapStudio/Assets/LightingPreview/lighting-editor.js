@@ -6,6 +6,7 @@
         dirty: false, scenario: {}, loading: false, newLight: false, activeTab: "light", detached: false, restoredView: null, copying: false, copyRequest: null, pendingCopy: null };
     let queue = Promise.resolve();
     const tileUi=window.ZiapLightingTiles.create({state,runtime,post,notice,tab,remember,cancelPlacement});
+    const mapPlaytest=window.ZiapMapPlaytest.create({post,notice,viewport:$('viewport'),point:e=>{const p=runtime.navigation.pointer(e);if(p.x<0||p.y<0||p.x>=Graphics.width||p.y>=Graphics.height)return null;return {x:$gameMap.roundX(Math.floor($gameMap.displayX()+p.x/$gameMap.tileWidth())),y:$gameMap.roundY(Math.floor($gameMap.displayY()+p.y/$gameMap.tileHeight()))};},context:()=>state.map?{...state.scenario,mapId:state.mapId,width:state.map.width,height:state.map.height,x:$gamePlayer.x,y:$gamePlayer.y,direction:$gamePlayer.direction(),snapshot:()=>({...runtime.snapshot(),previewScenario:state.scenario}),busy:state.loading||state.copying}:null});
     function post(message) { const m = {mapId:state.mapId,...message}; if(window.chrome?.webview)window.chrome.webview.postMessage(m); else window.ZIAP_TEST_HOST?.(m); }
     function notice(message, error = false) { $("notice").textContent = message || ""; $("notice").classList.toggle("error", error); }
     function escape(text) { const node=document.createElement("span"); node.textContent=String(text); return node.innerHTML.replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
@@ -29,6 +30,7 @@
     }
     function updateWindowState(detached){state.detached=!!detached;commandLabel($("detach"),state.detached?"Riaggancia a ZIAP Studio":"Sgancia da ZIAP Studio",state.detached?"contract-outline":"open-outline");}
     async function receive(message) {
+        if(mapPlaytest.receive(message))return;
         if(message.type==="bootstrap") {
             state.workspace=message.workspace; state.scenario=message.viewState?.scenario||{};
             state.restoredView=message.viewState||null;updateWindowState(message.detached);
@@ -393,7 +395,7 @@
     $("compare").onchange=async()=>{try{const file=$("compare").files[0];if(!file)return;const result=await runtime.compare(file);$("comparison-badge").hidden=false;$("comparison-badge").textContent=`Differenza: ${result.percent.toFixed(3)}% dei pixel · soglia 2/255 · errore medio ${result.mean.toFixed(3)}`;$("clear-comparison").hidden=false;updateSceneStatus();}catch(e){notice(e.message,true);}};
     $("clear-comparison").onclick=()=>{runtime.clearComparison();$("comparison-badge").hidden=true;$("clear-comparison").hidden=true;$("compare").value="";};
     function launch(freeze){if(!state.map)return;runtime.state.playing=false;runtime.tick(false);post({type:"playtest",snapshot:{...runtime.snapshot(),freeze,previewScenario:state.scenario}});updateSceneStatus();}
-    $("playtest").onclick=()=>launch(false);$("reference").onclick=()=>launch(true);
+    $("reference").onclick=()=>launch(true);
     document.addEventListener("keydown",event=>{
         if(event.key==="Escape"){cancelPlacement();tileUi.cancelTool();fillSourceActions();}
         if(event.ctrlKey&&event.key.toLowerCase()==="s"){event.preventDefault();post({type:"save"});return;}

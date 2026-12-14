@@ -25,6 +25,7 @@
     let app, tilemap, overlay, ink, selectionInk, actorSprite, nativeFindPage, resizeObserver, memoryTimer, renderTick = 0;
     const actorFrames = new WeakMap();
     const url = file => new URL(file.split('/').map(encodeURIComponent).join('/'), root).href;
+    const mapPlaytest=window.ZiapMapPlaytest.create({post,notice,viewport:$('viewport'),point:e=>{const p=worldPoint(e);return {x:Math.floor(p.x/state.scene.tw),y:Math.floor(p.y/state.scene.th)};},context:()=>state.map?{...state.scenario,mapId:state.mapId,width:state.map.width,height:state.map.height,x:state.scenario.playerX,y:state.scenario.playerY,busy:state.loading||state.editPending||!!state.stroke||!!state.editing?.saving||!!state.editing?.error}:null});
     function post(message) {
         if (window.ZIAP_TEST_HOST) window.ZIAP_TEST_HOST(message);
         else window.chrome?.webview?.postMessage(message);
@@ -140,6 +141,7 @@
         post({ type: 'loadMap', mapId: +id, requestId: ++state.requestId });
     }
     async function receive(message) {
+        if(mapPlaytest.receive(message))return;
         try {
             if (message.type === 'sourceReview') {
                 state.editPending = false; state.reviewToken = message.review.token; syncEditing();

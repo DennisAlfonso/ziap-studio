@@ -29,6 +29,10 @@ public sealed class MapDrawingViewModelTests
             var model=new MapDrawingDocumentViewModel(doc,service);var tab=DocumentTabViewModel.CreateMapDrawing(doc,model);await model.LoadMapAsync(1);
             Assert.True(tab.IsMapDrawing);Assert.False(tab.IsDirty);Assert.False(tab.CanUndo);
             model.Apply(1,[new(0,0,2,1,1)],0);Assert.True(tab.IsDirty);Assert.Equal("Disegno *",tab.Header);Assert.True(tab.CanUndo);
+            var preview = await model.PlaytestSceneAsync(1);
+            Assert.True(model.IsDirty); Assert.Single(preview.Maps!["maps"]!["1"]!["cells"]!.AsArray());
+            Assert.False(File.Exists(Path.Combine(root,FusionMapRuntimeService.DataPath))); // no publication required
+            await Assert.ThrowsAsync<InvalidOperationException>(() => model.PlaytestSceneAsync(2));
             // The global Undo command must remain safe even before the UI timer has polled.
             maker.Running=true;Assert.False(model.Undo());Assert.True(model.IsDirty);Assert.False(tab.CanUndo);
             Assert.Equal(DocumentSaveStatus.Failed,(await model.SaveAsync()).Status);

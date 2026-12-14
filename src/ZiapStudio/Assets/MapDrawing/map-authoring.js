@@ -79,6 +79,30 @@
             }
             return this.paint(points,[[ref]],String(z),{fixed});
         }
+        copyArea(area,layers=[0,1,2,3]){
+            if(!area||![area.x,area.y,area.width,area.height].every(Number.isInteger)||area.width<1||area.height<1||
+                !this.inside(area.x,area.y)||!this.inside(area.x+area.width-1,area.y+area.height-1))throw Error('Seleziona un’area interna alla mappa.');
+            if(!layers.length||layers.some(z=>!Number.isInteger(z)||z<0||z>3)||new Set(layers).size!==layers.length)throw Error('Scegli almeno un livello da copiare.');
+            return{schema:'ziap.map-clipboard/v1',width:area.width,height:area.height,layers:layers.map(z=>{
+                const cells=[];for(let y=0;y<area.height;y++)for(let x=0;x<area.width;x++)cells.push([...this.get(area.x+x,area.y+y,z)]);
+                return{z,cells};
+            })};
+        }
+        pasteArea(clipboard,x,y,{layers=[0,1,2,3],ignoreEmpty=false}={}){
+            if(!validClipboard(clipboard)||!Number.isInteger(x)||!Number.isInteger(y))throw Error('Gli appunti della mappa non sono validi.');
+            const included=clipboard.layers.filter(layer=>layers.includes(layer.z));
+            // Validate every included source before changing any destination. Preserve
+            // local MZ IDs, tileset identity and exact autotile shapes, including zeros.
+            for(const layer of included)for(const [source,id] of layer.cells){
+                if(!id)continue;const names=this.tilesets[source]?.tilesetNames,slot=id<1024?5+Math.floor(id/256):id<2048?4:id<2816?0:id<4352?1:id<5888?2:3;
+                if(!names?.[slot])throw Error(`Tileset ${source}, tile ${id}: foglio sorgente non disponibile.`);
+            }
+            for(const layer of included)for(let dy=0;dy<clipboard.height;dy++)for(let dx=0;dx<clipboard.width;dx++){
+                const ref=layer.cells[dy*clipboard.width+dx];
+                if(this.inside(x+dx,y+dy)&&(!ignoreEmpty||ref[1]))this.set(x+dx,y+dy,layer.z,ref);
+            }
+            return this;
+        }
         changesFrom(before){
             const keys=new Set([...this.cells.keys(),...before.cells.keys()]),changes=[];
             for(const i of keys){const z=Math.floor(i/(this.width*this.height)),p=i%(this.width*this.height),x=p%this.width,y=Math.floor(p/this.width),ref=this.get(x,y,z);if(!equal(ref,before.get(x,y,z)))changes.push([x,y,z,ref[0],ref[1]]);}
@@ -94,5 +118,21 @@
     function line(a,b){const points=[],dx=b.x-a.x,dy=b.y-a.y,n=Math.max(Math.abs(dx),Math.abs(dy));for(let i=0;i<=n;i++)points.push({x:Math.round(a.x+(n?dx*i/n:0)),y:Math.round(a.y+(n?dy*i/n:0))});return points;}
     function region(a,b,ellipse=false){const points=[],x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),y0=Math.min(a.y,b.y),y1=Math.max(a.y,b.y),rx=(x1-x0+1)/2,ry=(y1-y0+1)/2;
         for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(!ellipse||((x+.5-(x0+x1+1)/2)/rx)**2+((y+.5-(y0+y1+1)/2)/ry)**2<=1)points.push({x,y});return points;}
-    return{Model,shape,type,equal,line,region};
+    function area(a,b,width,height){
+        const x=Math.max(0,Math.min(a.x,b.x)),y=Math.max(0,Math.min(a.y,b.y)),right=Math.min(width-1,Math.max(a.x,b.x)),bottom=Math.min(height-1,Math.max(a.y,b.y));
+        return right<x||bottom<y?null:{x,y,width:right-x+1,height:bottom-y+1};
+    }
+    function validClipboard(value){
+        if(!value||value.schema!=='ziap.map-clipboard/v1'||!Number.isInteger(value.width)||!Number.isInteger(value.height)||
+            value.width<1||value.height<1||value.width>256||value.height>256||!Array.isArray(value.layers)||!value.layers.length||value.layers.length>4)return false;
+        const seen=new Set();return value.layers.every(layer=>{
+            if(!layer||!Number.isInteger(layer.z)||layer.z<0||layer.z>3||seen.has(layer.z)||!Array.isArray(layer.cells)||layer.cells.length!==value.width*value.height)return false;
+            seen.add(layer.z);return layer.cells.every(ref=>{
+                if(!Array.isArray(ref)||ref.length!==2||!ref.every(Number.isInteger)||ref[0]<1||ref[0]>9999)return false;
+                const id=ref[1];if(!(id>=0&&id<1024||id>=1536&&id<1664||id>=2048&&id<8192))return false;
+                return id<2048||(id-2048)%48<({waterfall:4,wall:16,floor:48})[type(id)];
+            });
+        });
+    }
+    return{Model,shape,type,equal,line,region,area,validClipboard};
 });

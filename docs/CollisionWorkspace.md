@@ -459,3 +459,9 @@ griglia hanno mediana circa 17 ms e massimo circa 150 ms includendo i calcoli
 a freddo. Sono misure del processo QA, non un budget garantito in partita.
 Le sequenze complete di storia, dialoghi e regia non fanno parte di questa
 fixture; sono eseguiti i comandi e i provider che governano le collisioni.
+
+## Prova da qui
+
+Il comando condiviso [Prova da qui](MapPlaytest.md) avvia il gioco dalla casella
+scelta con personaggio, direzione e preset di switch e variabili. Include la bozza
+dell’editor aperto senza pubblicarla; gli altri editor usano i dati pubblicati.

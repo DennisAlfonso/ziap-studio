@@ -35,6 +35,77 @@ zoom sul cursore; Maiusc/Alt + rotellina scorrono sui due assi. **0 / Adatta**
 mostra l'intera mappa; **100%** imposta la scala reale. Esc annulla un tratto
 ancora in corso senza aggiungerlo alla cronologia.
 
+## Selezione di aree e copia/incolla su più livelli
+
+**Seleziona area (M)** permette di trascinare un rettangolo direttamente sulla
+mappa, anche dal basso verso l'alto. Il contorno azzurro e la barra dedicata
+mostrano le dimensioni. Selezionare o copiare non modifica la bozza.
+
+1. Selezionare l'area, poi scegliere i livelli **1–4** nella barra della selezione.
+   Per impostazione iniziale sono inclusi tutti e quattro; i livelli nascosti
+   sono sempre esclusi dalla copia e protetti nell'incolla.
+2. **Copia area / Ctrl+C** acquisisce una fotografia dei tile effettivi, comprese
+   le modifiche della bozza e i riferimenti ai diversi tileset sorgenti.
+3. **Incolla area / Ctrl+V** mostra il risultato sotto il cursore con contorno
+   dorato. L'anteprima non modifica i dati né aggiunge operazioni alla cronologia.
+   Il clic applica l'area usando la casella indicata come angolo superiore sinistro.
+4. **Esc** annulla il posizionamento; fuori dal posizionamento deseleziona l'area.
+   Se è in corso il trascinamento della selezione, Esc ripristina la selezione
+   precedente. Gli appunti rimangono disponibili.
+
+I livelli mantengono le loro posizioni, indipendentemente da Auto o dal livello
+di disegno attivo. Gli autotile conservano le forme esatte della sorgente; non
+vengono ricalcolati i raccordi dei vicini. Per impostazione iniziale anche i
+tile vuoti sovrascrivono la destinazione; **Ignora tile vuoti** permette di
+sovrapporre solo il contenuto. Ai bordi viene incollata soltanto la parte interna,
+anche sulle mappe cicliche, senza riportarla sul bordo opposto.
+
+L'incolla completo è una sola operazione **Annulla/Ripeti** e segue il normale
+salvataggio e la pubblicazione delle bozze. Eventi, ombre e Regioni non fanno
+parte degli appunti e conservano i dati della destinazione. Gli appunti sono
+locali alla sessione del documento Disegno: si possono usare fra le mappe dello
+stesso progetto e restano disponibili durante sgancio/riaggancio del renderer,
+insieme alla selezione e all'eventuale anteprima in corso. Non vengono aggiunti
+ai file del gioco né agli appunti di Windows. Le protezioni MZ e i controlli
+di revisione continuano a valere per ogni incolla.
+
+## Biblioteca di stampi e materiali preferiti
+
+La scheda **Biblioteca**, accanto a **Palette**, conserva elementi riutilizzabili
+per tutte le mappe del progetto. Ogni elemento ha miniatura, nome, categoria e
+stella di preferito. Ricerca e filtri per tipo, categoria e soli preferiti
+permettono di ritrovarlo; i preferiti compaiono per primi.
+
+- **Salva stampo**, nella barra della selezione, acquisisce l'area corrente con
+  i livelli scelti e visibili. **＋ Stampo** nella biblioteca usa la selezione
+  quando disponibile oppure l'ultima area copiata negli appunti.
+- La **stella nella palette** e **☆ Materiale** salvano il tile o il gruppo
+  selezionato come pennello preferito, conservando l'eventuale raccordo esatto.
+- Il modulo permette di assegnare nome, categoria libera e stato preferito.
+  **Salva nella biblioteca** scrive subito l'elemento; Annulla non lo aggiunge.
+- Un clic sulla miniatura dello **stampo** prepara l'anteprima di incolla già
+  descritta sopra; il clic sulla mappa applica e resta una sola operazione
+  annullabile. Un **materiale** richiama invece il pennello e attiva la Matita.
+- La stella della scheda modifica il preferito; la matita modifica nome e
+  categoria. **Elimina** richiede la conferma dell'elemento da rimuovere dalla
+  biblioteca e non modifica copie già disegnate sulle mappe.
+
+Gli elementi sono persistenti in `.ziap/map-material-library.json`, schema
+`ziap.map-material-library/v1`, separati dalla bozza e dai dati runtime. Salvare
+o organizzare la biblioteca non modifica la mappa né la sua cronologia.
+Le scritture sono atomiche, controllano l'hash del file e rispettano il blocco MZ.
+Una modifica esterna richiede **Ricarica biblioteca**, senza sovrascriverla.
+Un file non leggibile viene segnalato e non viene rimpiazzato con uno vuoto.
+
+Stampi e materiali conservano ID locali, tileset sorgenti e nomi dei fogli usati.
+Se un tileset scompare, cambia un foglio usato o manca il PNG, il solo elemento
+interessato mostra un avviso e non può essere posizionato. Rimane possibile
+rinominarlo o rimuoverlo; per aggiornare la grafica si ricrea dalla nuova sorgente.
+Le miniature usano le immagini correnti, anche cifrate. La biblioteca gestisce
+solo tile: non duplica eventi, Regioni, ombre o logica di gioco. I filtri e la
+scheda attiva si conservano durante sgancio/riaggancio; gli elementi restano
+disponibili anche dopo aver chiuso e riaperto Studio.
+
 ## Finestra separata
 
 **Sgancia da ZIAP Studio** apre l'intero editor Disegno in una finestra dedicata.
@@ -215,3 +286,9 @@ dalla build e dal test della tab.
 Schermate e report: `.codex-temp/map-drawing/drawing-map073.png`,
 `drawing-compact.png`, `drawing-report.json`. Nessuna mappa di produzione è stata
 convertita durante lo sviluppo.
+
+## Prova da qui
+
+Il comando condiviso [Prova da qui](MapPlaytest.md) avvia il gioco dalla casella
+scelta con personaggio, direzione e preset di switch e variabili. Include la bozza
+dell’editor aperto senza pubblicarla; gli altri editor usano i dati pubblicati.
