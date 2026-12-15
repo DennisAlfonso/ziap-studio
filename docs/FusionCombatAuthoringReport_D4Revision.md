@@ -1,5 +1,7 @@
 # Report: revisione D4 (15 dicembre 2026)
 
+Nota di consolidamento: revisione preservata nei commit già pubblicati e inclusa nel [checkpoint Class Authoring 2](FusionCombatAuthoringCheckpoint2.md). Lo stato e le misure sotto documentano la revisione originaria.
+
 **Stato:** realizzata, **non committata**, in attesa della revisione. Il checkpoint `checkpoint/fca-class-authoring-1` (Fusion `fae4929`, Studio `7d0fba6`) è intatto. Nessuna nuova fase FCA, nessun nuovo bilanciamento, nessun dato di gioco, plugin, riferimento Normale o curva modificato.
 
 ## Decisione

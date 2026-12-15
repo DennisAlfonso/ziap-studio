@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ZiapStudio.Core.Fusion.Combat;
 
@@ -11,12 +12,48 @@ public static class FormulaClassification
 
 public sealed record FormulaOrigin(string Type, string? Name);
 
-public sealed record FormulaVariable(string Symbol, string Meaning, FormulaOrigin Origin, string Unit);
+public sealed record FormulaVariable(string Symbol, string Meaning, FormulaOrigin Origin, string Unit, string? Latex = null);
 
 /// <summary>Un coefficiente di un modello: solo il nome (riferimento a un tag, tratto, campo o coefficiente M0). Il valore non è nel contratto.</summary>
-public sealed record FormulaCoefficient(string Symbol, string Ref, string Label);
+public sealed record FormulaCoefficient(string Symbol, string Ref, string Label, string? Latex = null);
 
-public sealed record FormulaConstant(string Symbol, string Value, string Unit, string Where, string Meaning);
+public sealed record FormulaConstant(string Symbol, string Value, string Unit, string Where, string Meaning, string? Latex = null);
+
+public sealed record FormulaMathBlock(string Label, string Latex);
+
+/// <summary>La presentazione opzionale non può invalidare il modello testuale, neppure se malformata.</summary>
+public sealed class FormulaMathBlocksConverter : JsonConverter<IReadOnlyList<FormulaMathBlock>>
+{
+    public override IReadOnlyList<FormulaMathBlock> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var document = JsonDocument.ParseValue(ref reader);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() > 16) return [];
+        var result = new List<FormulaMathBlock>();
+        foreach (var item in root.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("latex", out var latex)
+                || latex.ValueKind != JsonValueKind.String || latex.GetString() is not { Length: > 0 and <= 4096 } source
+                || !item.TryGetProperty("label", out var label) || label.ValueKind != JsonValueKind.String
+                || label.GetString() is not { Length: <= 200 } title) return [];
+            result.Add(new(title, source));
+        }
+        return result;
+    }
+
+    public override void Write(Utf8JsonWriter writer, IReadOnlyList<FormulaMathBlock> value, JsonSerializerOptions options)
+    {
+        writer.WriteStartArray();
+        foreach (var block in value)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("label", block.Label);
+            writer.WriteString("latex", block.Latex);
+            writer.WriteEndObject();
+        }
+        writer.WriteEndArray();
+    }
+}
 
 public sealed record FormulaLink(string With, string Note);
 
@@ -49,6 +86,9 @@ public sealed record CombatFormulaModel
     /// <summary>Stato di implementazione runtime: indipendente da classificazione e bilanciamento.</summary>
     public string Runtime { get; init; } = string.Empty;
     public string Expression { get; init; } = string.Empty;
+    /// <summary>Contratto 1.4.0: sola tipografia descrittiva; expression resta il fallback. Mai valutato.</summary>
+    [JsonConverter(typeof(FormulaMathBlocksConverter))]
+    public IReadOnlyList<FormulaMathBlock>? MathBlocks { get; init; } = [];
     public string Explanation { get; init; } = string.Empty;
     /// <summary>nominale (prima di mitigazioni, protezioni e regole runtime) o effettivo.</summary>
     public string ValueKind { get; init; } = string.Empty;

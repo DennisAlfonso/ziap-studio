@@ -204,17 +204,18 @@ const KIND = { formula: 'Formula matematica', procedure: 'Regola procedurale', c
 const modelOf = id => (ui.workspace.formulaCatalog?.models || []).find(m => m.id === id);
 const withUnit = (v, unit) => (v === '' || v === undefined || v === null) ? '—' : v + (unit ? ' ' + unit : '');
 const list = (items, ordered) => items && items.length ? el(ordered ? 'ol' : 'ul', { class: 'uses' }, items.map(text => el('li', { text }))) : null;
-function coefRows(app) {
+const mathSymbol = item => ZiapMath.symbol(item.latex, item.symbol);
+function coefRows(app, model) {
     return (app?.coefficients || []).map(c => {
         const f = c.field, e = f?.edit;
         return el('tr', { class: f?.unused ? 'unused' : null },
-            el('td', { text: c.symbol }), el('td', { text: c.label }),
+            el('td', {}, mathSymbol(model.coefficients.find(item => item.symbol === c.symbol) || c)), el('td', { text: c.label }),
             el('td', { text: e ? withUnit(e.baseline, e.unit) : '—' }),
             el('td', { text: e ? withUnit(e.original, e.unit) : '—' }),
-            el('td', { text: f ? (e ? withUnit(e.value, e.unit) : f.value) : 'assente nei dati' }),
+            el('td', { text: f ? (e ? withUnit(e.value, e.unit) : f.value) : '—' }),
             el('td', { 'data-fdraft': e ? e.key : null, text: e && ui.draft.has(e.key) ? withUnit(ui.draft.get(e.key), e.unit) + ' (anteprima)' : '—' }),
             el('td', {}, f ? [chip(f.provenance, PROVENANCE[f.provenance] || f.provenance), f.unused ? chip('unverified', 'ignorato dal gioco (ripiego)') : null, e?.deviates ? chip('unverified', 'scostamento dal V1.0') : null, e?.modified ? chip('modified', 'applicato in memoria') : null,
-                el('span', { class: 'source', text: f.source })] : chip('descriptive', 'valore predefinito del plugin')));
+                el('span', { class: 'source', text: f.source })] : chip('descriptive', 'non applicabile nel contesto')));
     });
 }
 function modelBlock(m, app, scope) {
@@ -224,18 +225,19 @@ function modelBlock(m, app, scope) {
     details.addEventListener('toggle', () => { if (details.open) ui.openFormulas.add(key); else ui.openFormulas.delete(key); });
     const classes = app ? [app.classification] : [...new Set(m.uses.map(u => u.classification))];
     details.append(el('summary', {}, el('strong', { text: m.name }), el('span', { class: 'muted', text: ` · ${m.id}` }),
-        ...classes.map(c => chip(CLASS_CHIP[c] || 'descriptive', c)), chip('derived', KIND[m.kind] || m.kind), chip('data', m.valueKind === 'nominale' ? 'valore nominale' : m.valueKind === 'effettivo' ? 'valore effettivo' : 'valore')),
+        chip('derived', KIND[m.kind] || m.kind), chip('data', m.valueKind === 'nominale' ? 'valore nominale' : m.valueKind === 'effettivo' ? 'valore effettivo' : 'valore')),
         el('div', { class: 'formula-body' },
-            el('div', { class: 'chips', 'aria-label': 'Tre informazioni indipendenti' }, chip('data', 'Runtime: ' + m.runtime.toLowerCase() + ' nel gioco'),
-                app ? chip(CLASS_CHIP[app.classification] || 'descriptive', 'Classificazione: ' + app.classification) : null, app ? chip('descriptive', 'Bilanciamento: ' + app.balance) : null),
+            el('div', { class: 'formula-meta', 'aria-label': 'Tre informazioni indipendenti' }, chip('data', 'Runtime: ' + m.runtime.toLowerCase() + ' nel gioco'),
+                ...classes.map(c => chip(CLASS_CHIP[c] || 'descriptive', c)),
+                ...(app ? [app.balance] : [...new Set(m.uses.map(u => u.balance))]).filter(Boolean).map(b => chip('descriptive', 'Bilanciamento: ' + b))),
             app?.note ? el('p', { class: 'muted', text: app.note }) : null,
-            el('pre', { class: 'expression', text: m.expression }), el('p', { class: 'description', text: m.explanation }),
-            m.variables.length ? [el('h3', { text: 'Variabili' }), el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Simbolo', 'Significato', 'Origine', 'Unità'].map(t => el('th', { text: t })))),
-                el('tbody', {}, m.variables.map(v => el('tr', {}, el('td', { text: v.symbol }), el('td', { text: v.meaning }), el('td', { text: v.origin.name ? `${v.origin.type}: ${v.origin.name}` : v.origin.type }), el('td', { text: v.unit || '—' }))))))] : null,
+            ZiapMath.render(m), el('p', { class: 'description', text: m.explanation }),
+            m.variables.length ? [el('h3', { text: 'Variabili' }), el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Simbolo / etichetta', 'Significato', 'Origine', 'Unità'].map(t => el('th', { text: t })))),
+                el('tbody', {}, m.variables.map(v => el('tr', {}, el('td', {}, mathSymbol(v)), el('td', { text: v.meaning }), el('td', { text: v.origin.name ? `${v.origin.type}: ${v.origin.name}` : v.origin.type }), el('td', { text: v.unit || '—' }))))))] : null,
             m.coefficients.length ? [el('h3', { text: app ? 'Coefficienti del contesto' : 'Coefficienti (nomi)' }),
-                app ? el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Simbolo', 'Coefficiente', 'Primo bilanciamento V1.0', 'Su disco', 'In memoria', 'Bozza', 'Origine'].map(t => el('th', { text: t })))), el('tbody', {}, coefRows(app))))
-                    : list(m.coefficients.map(c => `${c.symbol} = ${c.label} (${c.ref})`))] : null,
-            m.constants.length ? [el('h3', { text: 'Valori fissati nel runtime (non modificabili)' }), list(m.constants.map(k => `${k.symbol}: ${k.value}${k.unit ? ' ' + k.unit : ''} · ${k.where}${k.meaning ? ' — ' + k.meaning : ''}`))] : null,
+                app ? el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Simbolo', 'Coefficiente', 'Primo bilanciamento V1.0', 'Su disco', 'In memoria', 'Bozza', 'Origine'].map(t => el('th', { text: t })))), el('tbody', {}, coefRows(app, m))))
+                    : el('ul', { class: 'uses' }, m.coefficients.map(c => el('li', {}, mathSymbol(c), ` = ${c.label} (${c.ref})`)))] : null,
+            m.constants.length ? [el('h3', { text: 'Valori fissati nel runtime (non modificabili)' }), el('ul', { class: 'uses' }, m.constants.map(k => el('li', {}, mathSymbol(k), `: ${k.value}${k.unit ? ' ' + k.unit : ''} · ${k.where}${k.meaning ? ' — ' + k.meaning : ''}`)))] : null,
             m.order.length ? [el('h3', { text: 'Ordine di applicazione' }), list(m.order, true)] : null,
             m.conditions.length ? [el('h3', { text: 'Condizioni e precedenze' }), list(m.conditions)] : null,
             m.exceptions.length ? [el('h3', { text: 'Eccezioni' }), list(m.exceptions)] : null,

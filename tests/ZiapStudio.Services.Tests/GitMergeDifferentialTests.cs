@@ -46,7 +46,8 @@ public sealed class GitMergeDifferentialTests(Xunit.Abstractions.ITestOutputHelp
         // Oracolo: copia di B su cui lavora il git ufficiale.
         var oracle = Path.Combine(lab.Root, "oracle");
         CopyDirectory(b, oracle);
-        Assert.Equal(0, RunGit(oracle, "fetch", "origin").Exit);
+        var fetch = RunGit(oracle, "fetch", "origin");
+        Assert.True(fetch.Exit == 0, $"git fetch origin: exit {fetch.Exit}\nstdout/stderr:\n{fetch.Output}");
         var branch = GitLab.Branch(b);
         var gitMerge = RunGit(oracle, "-c", "user.name=Oracle", "-c", "user.email=o@z.test", "merge", "--no-edit", "origin/" + branch);
         var gitClean = gitMerge.Exit == 0;

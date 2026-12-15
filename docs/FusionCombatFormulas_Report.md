@@ -1,5 +1,7 @@
 # Report: consultazione semantica delle formule («Formule e meccaniche»)
 
+Nota di consolidamento: implementazione funzionale approvata, preservata nei commit già pubblicati e inclusa nel [checkpoint Class Authoring 2](FusionCombatAuthoringCheckpoint2.md), con tipografia KaTeX accettata. Le misure sotto descrivono il catalogo originale 1.3.0.
+
 **Stato:** implementata, **non committata**, in attesa della revisione. Proposta approvata: [FusionCombatFormulas_Proposal.md](FusionCombatFormulas_Proposal.md). Nessuna modifica a formule runtime, coefficienti, baseline, riferimento Normale, politica D4; nessuna simulazione numerica (FCA.3). PAB, Ressaw e PT02 in pausa.
 
 ## Che cosa c'è

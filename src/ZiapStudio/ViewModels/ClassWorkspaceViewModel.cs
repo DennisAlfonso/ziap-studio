@@ -16,6 +16,7 @@ public sealed class ClassWorkspaceViewModel : INotifyPropertyChanged, IDisposabl
     private readonly CombatEditService _editor;
     private FusionClassWorkspaceDocument _document;
     private bool _reloading;
+    private bool _reloadRequested;
 
     public ClassWorkspaceViewModel(FusionClassWorkspaceDocument document, Func<Task<FusionClassWorkspaceDocument>> reload, CombatDocumentStore store)
     {
@@ -68,12 +69,18 @@ public sealed class ClassWorkspaceViewModel : INotifyPropertyChanged, IDisposabl
 
     public async Task ReloadAsync()
     {
-        if (_reloading) return;
+        // Store notifications can overlap while Apply/Undo/Redo/Save refresh the catalog.
+        // Keep a pending refresh so the last disk/memory coefficients are never dropped.
+        if (_reloading) { _reloadRequested = true; return; }
         _reloading = true;
         try
         {
-            _document = await _reload();
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Workspace)));
+            do
+            {
+                _reloadRequested = false;
+                _document = await _reload();
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Workspace)));
+            } while (_reloadRequested);
         }
         finally
         {

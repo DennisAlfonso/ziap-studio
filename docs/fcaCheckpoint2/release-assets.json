@@ -1,0 +1,9 @@
+{
+  "normalRelease": true,
+  "smokeFlag": false,
+  "mathFiles": 67,
+  "fonts": 60,
+  "byteIdentical": true,
+  "licensePresent": true,
+  "diagnosticClassAbsent": true
+}

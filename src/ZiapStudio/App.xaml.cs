@@ -64,6 +64,10 @@ public partial class App : Application
     {
         StudioDiagnostics.Record("App.OnLaunched");
 #if ZIAP_UI_SMOKE_TEST
+        if (Environment.GetCommandLineArgs().Contains("--combat-math-smoke", StringComparer.Ordinal))
+        {
+            _window = Diagnostics.CombatMathUiSmoke.CreateWindow(); _window.Activate(); return;
+        }
         if(Environment.GetCommandLineArgs().Contains("--lighting-context-smoke",StringComparer.Ordinal))
         {
             _window=Diagnostics.LightingContextUiSmoke.CreateWindow();_window.Activate();return;

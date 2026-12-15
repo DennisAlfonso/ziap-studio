@@ -107,3 +107,18 @@ details.formulas>summary,details.formula>summary{display:flex;gap:6px;align-item
 .formula tr.unused td{color:var(--muted)}
 .users{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 input[type=search]{font:inherit;color:var(--text);background:#14181d;border:1px solid var(--line);border-radius:4px;padding:4px 8px;min-height:30px;min-width:260px}
+.formula-meta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:4px 0 10px}
+.formula-meta .chip{white-space:normal}
+.formula-body{min-width:0}
+@media(max-width:700px){.navigator{width:110px}.abilities{width:150px}.content{padding:10px}.formula{padding:6px!important}.diagnostics{width:180px}}
+@media(prefers-color-scheme:light){
+ :root{color-scheme:light;--bg:#f5f7fa;--panel:#fff;--line:#c8d2dc;--text:#202932;--muted:#526171;--accent:#176496}
+ .toolbar{background:linear-gradient(#fff,#e7edf3);border-color:var(--line)}
+ .card,details.formulas,details.formula{background:#fff}
+ .description,h3{color:#34485b}
+ .chip,.chip.data,.chip.derived,.chip.descriptive{color:#34485b}
+ .chip.editable{color:#205336;background:#e6f4eb}.chip.protected{color:#714b10;background:#fff2d6}
+ .chip.unverified,.chip.modified{color:#714b10}.chip.code{color:#654281}
+ .expression,.edit input,.edit select,input[type=search]{background:#f8fafc;color:var(--text)}
+ th,td,.field{border-bottom-color:var(--line)}td button{color:var(--accent)}
+}

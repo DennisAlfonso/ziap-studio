@@ -112,3 +112,11 @@ Correzione circoscritta dopo il checkpoint: le baseline non bloccano più; prote
 ## Catalogo delle formule (15 dicembre 2026)
 
 Consultazione semantica delle formule (contratto 1.3.0, sezione «Formule e meccaniche», sottoscheda «Formule»): realizzata, non committata, in revisione. Non è FCA.3. Report: `FusionCombatFormulas_Report.md`.
+
+## Mathematical Typesetting (15 dicembre 2026)
+
+Rifinitura del catalogo funzionale approvato: KaTeX 0.19.1 offline, contratto additivo 1.4.0, notazione comune a equazioni e tabelle, fallback isolato e copia LaTeX. Tutti i 24 modelli riesaminati; 20 con 35 blocchi. Prova nella vista reale con rete offline, editing e temi verificati; report e screenshot: [FusionCombatMath_Report.md](FusionCombatMath_Report.md). D4 preservata; nessun runtime, coefficiente, baseline, riferimento Normale o simulazione FCA.3 modificati. Nessun commit/push; STOP per revisione.
+
+## Accettazione e checkpoint Class Authoring 2 (15 dicembre 2026)
+
+Implementazione funzionale e grafica accettata. [Gate conclusivo e registro coordinato](FusionCombatAuthoringCheckpoint2.md): causa ambientale Git identificata, 40/40 test Git eseguibili e superati; Services 1131 superati e un solo errore Explorer riprodotto sul checkpoint 1, ViewModels 66/66, Fusion 13/13, vista reale offline 269 controlli. 615 hash e 24 espressioni preservati, KaTeX verificato anche nel normale output Release locale. Tag `checkpoint/fca-class-authoring-2` nei due repository; pubblicazione autorizzata Fusion poi Studio, senza riscrivere il checkpoint 1. Nessuna build distribuita pubblicata. FCA.3–FCA.7 rinviate; PAB.6.9 e PT02 in pausa. STOP dopo il checkpoint.

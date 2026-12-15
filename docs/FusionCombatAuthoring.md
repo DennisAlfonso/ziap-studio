@@ -427,3 +427,9 @@ Decisione del Game Designer (15 dicembre 2026): Reuef Baseline 1.0 è il **primo
 ## 16. Catalogo delle formule (contratto 1.3.0)
 
 Approvato il 15 dicembre 2026; dettagli nel [report](FusionCombatFormulas_Report.md). `CombatFormulaCatalog` legge `formulas` dal contratto con tolleranza (definizione assente o non valida = non disponibile); `CombatFormulaService` aggancia i modelli ai campi correnti del workspace; la pagina mostra la sezione «Formule e meccaniche» nelle schede e la sottoscheda «Formule». Classificazione per uso; runtime, classificazione e bilanciamento sono informazioni indipendenti. La politica D4 è invariata.
+
+## 17. Tipografia matematica (contratto 1.4.0)
+
+KaTeX 0.19.1 locale, componente condiviso `Assets/Math`, `mathBlocks` opzionali e notazione `latex` delle tabelle; `expression` originale resta il fallback. 24 modelli riesaminati, 20 con 35 blocchi. Sorgente descrittivo mai eseguito, coefficienti correnti dal servizio esistente. Compatibilità additiva con schema 1; nessuna modifica D4 o FCA.3. Sicurezza, copertura, test, prova offline e screenshot nel [report](FusionCombatMath_Report.md).
+
+Accettazione e consolidamento: [checkpoint Class Authoring 2](FusionCombatAuthoringCheckpoint2.md). Le etichette testuali omettono `latex`; solo i simboli usano KaTeX. Ressaw implementata è «In attesa del primo bilanciamento». Nessuna variazione delle condizioni dei rami CV1.

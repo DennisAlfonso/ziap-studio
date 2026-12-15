@@ -764,7 +764,7 @@ public sealed class CombatEditTests : IDisposable
     }
 
     [FusionProjectFact]
-    public async Task FormulaCatalog_WithContracts_1_1_1_2_and_1_3_AndInvalidDefinitions_NeverBreaksEditing()
+    public async Task FormulaCatalog_WithContracts_1_1_1_2_1_3_1_4_AndInvalidDefinitions_NeverBreaksEditing()
     {
         var original = JsonNode.Parse(File.ReadAllText(Path_(CombatContract.RelativePath)))!.AsObject();
         async Task<(CombatWorkspace Workspace, CombatPlan Plan)> OpenWith(Action<JsonObject> change)
@@ -777,10 +777,19 @@ public sealed class CombatEditTests : IDisposable
             return (workspace, await editor.PlanAsync(workspace, [Change("Skills:41:tag:FHD_CAST_HEAL_MHP_RATE", "12")]));
         }
 
-        // 1.3.0 completo.
+        // Contratto corrente completo (1.4.0: presentazione matematica opzionale).
         var current = await OpenWith(_ => { });
         Assert.Equal("Available", current.Workspace.FormulaCatalog.Status);
         Assert.True(current.Plan.CanApply);
+        Assert.All(current.Workspace.FormulaCatalog.Models.Where(m => m.Kind == "formula"), m => Assert.NotEmpty(m.MathBlocks!));
+        var v13 = await OpenWith(contract =>
+        {
+            contract["contractVersion"] = "1.3.0";
+            foreach (var model in contract["formulas"]!.AsArray()) model!.AsObject().Remove("mathBlocks");
+        });
+        Assert.Equal(24, v13.Workspace.FormulaCatalog.Models.Count);
+        Assert.All(v13.Workspace.FormulaCatalog.Models, m => Assert.Empty(m.MathBlocks!));
+        Assert.True(v13.Plan.CanApply);
         // 1.2.0: snapshot ma niente formule → «non disponibili», editing e valori V1.0 intatti.
         var v12 = await OpenWith(contract => { contract.Remove("formulas"); contract["contractVersion"] = "1.2.0"; });
         Assert.Equal("Absent", v12.Workspace.FormulaCatalog.Status);
@@ -808,7 +817,7 @@ public sealed class CombatEditTests : IDisposable
         Assert.Equal(22, broken.Workspace.FormulaCatalog.Models.Count);
         Assert.True(broken.Plan.CanApply);
         // Formule non valide: nessuna scrittura in nessun caso.
-        Assert.Contains("1.3.0", workspaceMessage(current.Workspace.ContractMessage));
+        Assert.Contains(original["contractVersion"]!.GetValue<string>(), workspaceMessage(current.Workspace.ContractMessage));
         static string workspaceMessage(string text) => text;
     }
 

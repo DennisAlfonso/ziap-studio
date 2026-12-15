@@ -1,0 +1,278 @@
+{
+  "git-normal": {
+    "counters": {
+      "total": "40",
+      "executed": "40",
+      "passed": "0",
+      "failed": "40",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "failures": [
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 25)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 32)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 17)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 30)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 8)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 28)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 9)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 20)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 27)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 13)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 1)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 16)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 10)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 31)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 12)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 39)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 40)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 14)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 23)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 2)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 15)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 29)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 11)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 19)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 24)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 7)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 36)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 3)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 35)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 18)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 26)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 38)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 22)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 5)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 6)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 21)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 4)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 34)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 33)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      },
+      {
+        "test": "ZiapStudio.Services.Tests.GitMergeDifferentialTests.OurMerge_MatchesOfficialGit_OnRandomEditsByTwoPeople(seed: 37)",
+        "message": "git fetch origin: exit 128\nstdout/stderr:\nerror: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+      }
+    ]
+  },
+  "git-clean-env": {
+    "counters": {
+      "total": "40",
+      "executed": "40",
+      "passed": "40",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "failures": []
+  },
+  "checkpoint1": {
+    "counters": {
+      "total": "41",
+      "executed": "41",
+      "passed": "40",
+      "failed": "1",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "failures": [
+      {
+        "test": "ZiapStudio.Services.Tests.ProjectProviderServiceTests.BuildExplorerAsync_BuildsSemanticRpgMakerMzTree",
+        "message": "Assert.Equal() Failure: Collections differ\r\n                                                            ↓ (pos 0)\r\nExpected: <>z__ReadOnlyArray<string>                       [\"002 — Laboratorio\", \"001 — Prologo\"]\r\nActual:   SelectArrayIterator<ProjectExplorerNode, string> [\"Collegamenti mappe\", \"002 — Laboratorio\", \"001 — Prologo\"]\r\n                                                            ↑ (pos 0)"
+      }
+    ]
+  },
+  "services-final": {
+    "counters": {
+      "total": "1132",
+      "executed": "1132",
+      "passed": "1131",
+      "failed": "1",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "failures": [
+      {
+        "test": "ZiapStudio.Services.Tests.ProjectProviderServiceTests.BuildExplorerAsync_BuildsSemanticRpgMakerMzTree",
+        "message": "Assert.Equal() Failure: Collections differ\r\n                                                            ↓ (pos 0)\r\nExpected: <>z__ReadOnlyArray<string>                       [\"002 — Laboratorio\", \"001 — Prologo\"]\r\nActual:   SelectArrayIterator<ProjectExplorerNode, string> [\"Collegamenti mappe\", \"002 — Laboratorio\", \"001 — Prologo\"]\r\n                                                            ↑ (pos 0)"
+      }
+    ]
+  },
+  "viewmodels-final": {
+    "counters": {
+      "total": "66",
+      "executed": "66",
+      "passed": "66",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "failures": []
+  }
+}

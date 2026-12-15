@@ -62,16 +62,26 @@ public sealed class ClassWorkspaceView : UserControl
             core.Settings.AreDefaultScriptDialogsEnabled = false;
             core.Settings.AreHostObjectsAllowed = false;
             core.Settings.IsStatusBarEnabled = false;
-            core.SetVirtualHostNameToFolderMapping(Host, Path.Combine(AppContext.BaseDirectory, "Assets/ClassWorkspace"),
+            core.SetVirtualHostNameToFolderMapping(Host, Path.Combine(AppContext.BaseDirectory, "Assets"),
                 CoreWebView2HostResourceAccessKind.DenyCors);
+            core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+            core.WebResourceRequested += (_, e) =>
+            {
+                if (!Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var resource) || resource.Scheme != "https" || resource.Host != Host
+                    || !(resource.AbsolutePath is "/ClassWorkspace/index.html" or "/ClassWorkspace/classes.js" or "/ClassWorkspace/classes.css"
+                        or "/Math/formula-renderer.js" or "/Math/formula-renderer.css"
+                        or "/Math/katex-0.19.1/katex.min.js" or "/Math/katex-0.19.1/katex.min.css"
+                        || System.Text.RegularExpressions.Regex.IsMatch(resource.AbsolutePath, @"^/Math/katex-0\.19\.1/fonts/KaTeX_[A-Za-z]+-[A-Za-z]+\.(woff2?|ttf)$")))
+                    e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Forbidden", "");
+            };
             core.NavigationStarting += (_, e) =>
             {
-                if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.Host != Host) e.Cancel = true;
+                if (e.Uri != $"https://{Host}/ClassWorkspace/index.html") e.Cancel = true;
             };
             core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
             core.NewWindowRequested += (_, e) => e.Handled = true;
             core.WebMessageReceived += Message;
-            _web.Source = new($"https://{Host}/index.html");
+            _web.Source = new($"https://{Host}/ClassWorkspace/index.html");
         }
         catch (Exception e)
         {
@@ -97,7 +107,7 @@ public sealed class ClassWorkspaceView : UserControl
 
     private async void Message(object? sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
-        if (_closed || _model is null || !Uri.TryCreate(args.Source, UriKind.Absolute, out var uri) || uri.Host != Host) return;
+        if (_closed || _model is null || args.Source != $"https://{Host}/ClassWorkspace/index.html") return;
         try
         {
             var message = JsonNode.Parse(args.WebMessageAsJson)!;

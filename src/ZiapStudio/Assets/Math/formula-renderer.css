@@ -1,0 +1,12 @@
+.math-formula{margin:12px 0;color:var(--text);min-width:0}
+.math-block{margin:8px 0;border:1px solid var(--line);border-radius:6px;background:var(--bg);min-width:0}
+.math-caption{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 12px;color:var(--muted);font:11px 'Segoe UI',sans-serif}
+.math-copy{flex-shrink:0;font:inherit;color:var(--accent);min-height:28px}
+.math-scroll{overflow-x:auto;overflow-y:hidden;padding:12px 16px 18px;max-width:100%;outline-offset:-2px}
+.math-equation{width:max-content;min-width:100%;text-align:center;font-size:15px}
+.math-equation .katex-display{margin:.5em 0}
+.math-symbol{white-space:nowrap;font-size:12px;color:var(--text)}
+.formula-label{font:inherit;color:inherit;white-space:normal}
+.math-source{display:block;width:calc(100% - 24px);margin:0 12px 12px;min-height:70px;color:var(--text);background:var(--panel);border:1px solid var(--line)}
+.math-fallback{overflow-wrap:anywhere;white-space:pre-wrap}
+@media(prefers-color-scheme:light){.math-formula{color:#202932}.math-block{background:#f8fafc;border-color:#c8d2dc}.math-caption{color:#495869}.math-symbol{color:#202932}}
