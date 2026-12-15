@@ -389,7 +389,7 @@ public sealed partial class MainPage : Page
             return;
         }
 
-        if (clonedPath is not null)
+        if (clonedPath is not null && await ConfirmCloseDirtyDocumentsAsync())
         {
             await ViewModel.OpenProjectAtPathAsync(clonedPath);
         }
@@ -780,19 +780,28 @@ public sealed partial class MainPage : Page
     {
         ViewModel.CommitPendingDocumentEdits();
         var dirtyDocuments = ViewModel.DirtyDocuments;
-        if (dirtyDocuments.Count == 0)
+        var orphans = ViewModel.OrphanCombatChanges;
+        if (dirtyDocuments.Count == 0 && orphans.Count == 0)
         {
             return true;
+        }
+
+        var orphanFiles = string.Join(", ", orphans.Select(session => Path.GetFileName(session.SourceSnapshot.SourcePath)).Distinct());
+        var message = dirtyDocuments.Count == 1 && orphans.Count == 0
+            ? $"{dirtyDocuments[0].DisplayName} contiene modifiche non salvate."
+            : $"{dirtyDocuments.Count} documenti contengono modifiche non salvate.";
+        if (orphans.Count > 0)
+        {
+            message = (dirtyDocuments.Count == 0 ? string.Empty : message + "\n\n")
+                + $"Modifiche di combattimento non salvate in {orphanFiles} (nessuna scheda le mostra più).";
         }
 
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
             Title = "Modifiche non salvate",
-            Content = dirtyDocuments.Count == 1
-                ? $"{dirtyDocuments[0].DisplayName} contiene modifiche non salvate."
-                : $"{dirtyDocuments.Count} documenti contengono modifiche non salvate.",
-            PrimaryButtonText = dirtyDocuments.Count == 1 ? "Salva" : "Salva tutto",
+            Content = message,
+            PrimaryButtonText = dirtyDocuments.Count + (orphans.Count > 0 ? 1 : 0) == 1 ? "Salva" : "Salva tutto",
             SecondaryButtonText = "Non salvare",
             CloseButtonText = "Annulla",
             DefaultButton = ContentDialogButton.Primary,
@@ -801,10 +810,16 @@ public sealed partial class MainPage : Page
         var result = await dialog.ShowAsync();
         if (result == ContentDialogResult.Primary)
         {
-            return await ViewModel.SaveAllAsync() && ViewModel.DirtyDocuments.Count == 0;
+            return await ViewModel.SaveAllAsync() && ViewModel.DirtyDocuments.Count == 0 && await ViewModel.SaveOrphanCombatChangesAsync();
         }
 
-        return result == ContentDialogResult.Secondary;
+        if (result == ContentDialogResult.Secondary)
+        {
+            ViewModel.DiscardOrphanCombatChanges();
+            return true;
+        }
+
+        return false;
     }
 
     private async Task<bool> ConfirmCloseDocumentAsync(DocumentTabViewModel document)

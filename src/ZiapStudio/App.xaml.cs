@@ -176,8 +176,25 @@ public partial class App : Application
         var fusionSkillWorkspaceService = new FusionSkillWorkspaceService(
             fileSystem,
             new CompositeLocalizationTextResolver(localizationService));
+        var combatSnapshots = new DocumentSnapshotService(fileSystem);
+        var combatValidation = new DocumentValidationService();
+        var combatSerializer = new JsonTextPatchSerializer(fileSystem);
+        var combatStore = new ZiapStudio.Services.Fusion.Combat.CombatDocumentStore(
+            fileSystem,
+            projectWriteCoordinator,
+            new DocumentSaveService(combatValidation, new ExternalModificationDetector(fileSystem, combatSnapshots), atomicJsonWriter, combatSnapshots, combatSerializer),
+            combatValidation,
+            combatSerializer,
+            combatSnapshots);
+        var databaseDocumentProvider = new RpgMakerDatabaseDocumentProvider(fileSystem);
         var documentResolver = new DocumentResolver(
         [
+            // Prima del provider generico: Database -> Classi apre il workspace Classi nei progetti Fusion.
+            new FusionClassDocumentProvider(
+                new ZiapStudio.Services.Fusion.Combat.CombatWorkspaceService(
+                    fileSystem, new CompositeLocalizationTextResolver(localizationService)),
+                databaseDocumentProvider,
+                combatStore),
             // Prima del provider generico: Database -> Nemici apre il workspace Nemici.
             new FusionEnemyDocumentProvider(
                 new ZiapStudio.Services.Fusion.Enemies.FusionEnemyWorkspaceService(
@@ -185,7 +202,7 @@ public partial class App : Application
                     pluginRegistry,
                     new CompositeLocalizationTextResolver(localizationService))),
             new TilesetDocumentProvider(new ZiapStudio.Services.Tilesets.TilesetWorkspaceService(fileSystem)),
-            new RpgMakerDatabaseDocumentProvider(fileSystem),
+            databaseDocumentProvider,
             new FusionAudioDocumentProvider(fusionAudioCatalogService),
             new FusionBossDocumentProvider(fusionBossWorkspaceService),
             new FusionPuzzleDocumentProvider(fusionPuzzleWorkspaceService),
@@ -357,6 +374,7 @@ public partial class App : Application
             projectChangeMonitor,
             fusionSkillWorkspaceService,
             bossBarPresets,
+            combatStore,
             gitPanelFactory,
             updates,
             updateStartup);

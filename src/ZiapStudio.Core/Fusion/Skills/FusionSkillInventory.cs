@@ -119,6 +119,8 @@ public sealed record FusionSkillDotSpec
     public required string Stat { get; init; }
     public required int ElementId { get; init; }
     public string ElementName { get; init; } = string.Empty;
+    // Valorizzato quando il gioco non usa i numeri di questa specifica: si mostra al suo posto.
+    public string? Warning { get; init; }
     public string RateSource { get; init; } = string.Empty;
     public string DurationSource { get; init; } = string.Empty;
     public string StatSource { get; init; } = string.Empty;
@@ -162,11 +164,11 @@ public sealed record FusionSkillStateLink
 
     public string EffectiveDotText => EffectiveDot is null
         ? string.Empty
-        : $"DoT {EffectiveDot.Family}: {FormatPercent(EffectiveDot.Rate)} {EffectiveDot.Stat} ogni " +
+        : EffectiveDot.Warning ?? $"DoT {EffectiveDot.Family}: {FormatPercent(EffectiveDot.Rate)} {EffectiveDot.Stat} ogni " +
           $"{EffectiveDot.IntervalSeconds:0.##}s per {EffectiveDot.DurationSeconds:0.##}s · minimo " +
           $"{EffectiveDot.Minimum:0.##} · elemento {EffectiveDot.ElementName}";
 
-    public string EffectiveDotSourceText => EffectiveDot is null
+    public string EffectiveDotSourceText => EffectiveDot is null || EffectiveDot.Warning is not null
         ? string.Empty
         : $"Percentuale: {EffectiveDot.RateSource} · durata: {EffectiveDot.DurationSource} · statistica: {EffectiveDot.StatSource}";
 

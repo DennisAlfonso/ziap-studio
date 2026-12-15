@@ -18,6 +18,7 @@ public enum ProjectWriteFailure
     AtomicWriteFailed,
     ValidationFailed,
     SafetyCheckUnavailable,
+    ProtectedTarget,
 }
 
 public sealed class ProjectWriteException : IOException

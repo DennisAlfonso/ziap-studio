@@ -504,7 +504,7 @@ public sealed class RpgMakerDatabaseInspectorFieldViewModel : INotifyPropertyCha
             }
 
             _numericValue = value;
-            _editSession.SetValue(_entryId, _definition.Key, JsonValue.Create(integerValue));
+            _editSession.SetValue(_entryId, _definition.Key, JsonValue.Create(integerValue), "Tabella database");
             OnPropertyChanged();
         }
     }
@@ -521,7 +521,7 @@ public sealed class RpgMakerDatabaseInspectorFieldViewModel : INotifyPropertyCha
             }
 
             _textValue = value ?? string.Empty;
-            _editSession.SetValue(_entryId, _definition.Key, JsonValue.Create(_textValue));
+            _editSession.SetValue(_entryId, _definition.Key, JsonValue.Create(_textValue), "Tabella database");
             OnPropertyChanged();
         }
     }
@@ -540,7 +540,7 @@ public sealed class RpgMakerDatabaseInspectorFieldViewModel : INotifyPropertyCha
             }
 
             _selectedReferenceOption = value;
-            _editSession.SetValue(_entryId, _definition.Key, JsonValue.Create(value.Value));
+            _editSession.SetValue(_entryId, _definition.Key, JsonValue.Create(value.Value), "Tabella database");
             OnPropertyChanged();
         }
     }

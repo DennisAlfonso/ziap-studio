@@ -18,6 +18,8 @@ public sealed class ProjectWriteCoordinator
     private readonly TimeSpan _leaseTimeout;
     private readonly TimeSpan _leaseRetryDelay;
     private readonly Dictionary<string, DocumentSourceSnapshot> _trackedSnapshots = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, object> _guardedTargets = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly AsyncLocal<object?> CurrentAuthority = new();
     private string? _activeProjectRoot;
     private ProjectSafetyState _safetyState;
 
@@ -45,6 +47,44 @@ public sealed class ProjectWriteCoordinator
     public event EventHandler<ProjectSafetyState>? SafetyStateChanged;
 
     public string? ActiveProjectRoot => _activeProjectRoot;
+
+    /// <summary>
+    /// Difesa in profondità: il file (percorso relativo alla radice del progetto) si scrive solo da chi ha ricevuto
+    /// <paramref name="authority"/> tramite <see cref="Authorize"/>. Qualunque altro servizio che passi dal coordinatore
+    /// riceve <see cref="ProjectWriteFailure.ProtectedTarget"/>, quindi nessun percorso nuovo può aggirare la protezione
+    /// delle baseline.
+    /// </summary>
+    public void GuardTarget(string relativePath, object authority)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
+        _guardedTargets[relativePath.Replace('\\', '/').Trim('/')] = authority ?? throw new ArgumentNullException(nameof(authority));
+    }
+
+    public void ClearGuards() => _guardedTargets.Clear();
+
+    /// <summary>Apre, per il flusso asincrono corrente, la scrittura dei file protetti da <paramref name="authority"/>.</summary>
+    public IDisposable Authorize(object authority)
+    {
+        var previous = CurrentAuthority.Value;
+        CurrentAuthority.Value = authority;
+        return new AuthorityScope(previous);
+    }
+
+    private sealed class AuthorityScope(object? previous) : IDisposable
+    {
+        public void Dispose() => CurrentAuthority.Value = previous;
+    }
+
+    private void EnforceGuards(string root, string target)
+    {
+        if (_guardedTargets.Count == 0) return;
+        var relative = Path.GetRelativePath(root, target).Replace('\\', '/');
+        if (_guardedTargets.TryGetValue(relative, out var authority) && !ReferenceEquals(authority, CurrentAuthority.Value))
+        {
+            throw new ProjectWriteException(ProjectWriteFailure.ProtectedTarget,
+                $"{relative} è protetto: si salva solo dal gestore delle modifiche di combattimento (baseline, Annulla/Ripeti, recupero).");
+        }
+    }
 
     public SelfWriteRegistry SelfWrites => _selfWrites;
 
@@ -140,6 +180,7 @@ public sealed class ProjectWriteCoordinator
         var target = ProjectPathSafety.NormalizeContainedPath(root, request.TargetPath);
         var ownership = _classifier.Classify(root, target);
         EnsureCurrentProject(root);
+        EnforceGuards(root, target);
         _processMonitor.Refresh();
         EnsureCoexistenceAllowsWrite(ownership, target);
         request.BeforeCommitCheck?.Invoke();
@@ -226,6 +267,20 @@ public sealed class ProjectWriteCoordinator
                 $"Il salvataggio atomico di {Path.GetFileName(target)} non è riuscito.",
                 exception);
         }
+    }
+
+    /// <summary>
+    /// Verifica, senza scrivere, che una scrittura sul file sarebbe consentita adesso (progetto corrente, ownership,
+    /// coesistenza con RPG Maker): serve al salvataggio su più file per fallire prima di toccare il primo file.
+    /// </summary>
+    public void EnsureWritable(string targetPath)
+    {
+        var root = ProjectPathSafety.NormalizeProjectRoot(_activeProjectRoot ?? throw new ProjectWriteException(
+            ProjectWriteFailure.InvalidProjectPath, "Nessun progetto è registrato nel coordinatore di scrittura."));
+        var target = ProjectPathSafety.NormalizeContainedPath(root, targetPath);
+        EnforceGuards(root, target);
+        _processMonitor.Refresh();
+        EnsureCoexistenceAllowsWrite(_classifier.Classify(root, target), target);
     }
 
     public bool IsSelfWrite(string path, string actualContentHash) => _selfWrites.IsSelfWrite(path, actualContentHash);

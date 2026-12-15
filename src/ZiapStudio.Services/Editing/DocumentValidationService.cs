@@ -62,6 +62,20 @@ public sealed class DocumentValidationService
             }
         }
 
+        // La protezione vale anche al salvataggio, qualunque strada abbia prodotto la modifica.
+        if (session.Guard is { } guard)
+        {
+            foreach (var change in session.ChangeSet.Changes)
+            {
+                var recordId = int.TryParse(change.Target[(change.Target.LastIndexOf('/') + 1)..], out var parsed) ? parsed : 0;
+                var decision = guard.Evaluate(session, recordId, change.PropertyPath, change.OldValue, change.NewValue);
+                if (!decision.Allowed)
+                {
+                    issues.Add(Error("protected-baseline", decision.Reason, change.Target, change.PropertyPath));
+                }
+            }
+        }
+
         foreach (var change in session.ChangeSet.Changes)
         {
             if (!change.OldValueExists || change.OldValue is null || change.NewValue is null)

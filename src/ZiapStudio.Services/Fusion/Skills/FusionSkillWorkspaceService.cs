@@ -74,10 +74,11 @@ public sealed partial class FusionSkillWorkspaceService
         "FHD_HP_CONVERSION_RATE", "FHD_MP_CONVERSION_RATE", "FHD_RESOURCE_CONVERSION",
     };
 
-    // Sistema Spirito precedente: ZDP_FusionCombat_AlphaABS non li legge più.
+    // Sistema Spirito precedente: ZDP_FusionCombat_AlphaABS non li legge più. FHD_SPIRIT_DURATION invece
+    // è letto (spiritSpecFrom), come provato da Fusion in tools/test_fhd_combat_authoring.js.
     private static readonly HashSet<string> ObsoleteSkillTags = new(StringComparer.OrdinalIgnoreCase)
     {
-        "FHD_SPIRIT_DURATION", "FHD_SPIRIT_RATE", "FHD_SPIRIT_SPLASH_RATE", "FHD_SPIRIT_RADIUS",
+        "FHD_SPIRIT_RATE", "FHD_SPIRIT_SPLASH_RATE", "FHD_SPIRIT_RADIUS",
     };
 
     // Notetag VisuMZ_1_SkillsStatesCore validi solo sugli stati.
@@ -437,6 +438,8 @@ public sealed partial class FusionSkillWorkspaceService
             }
         }
 
+        AddOutdatedInterpretationWarnings(notes, id, name, diagnostics);
+
         foreach (var tag in notes.Inline.Keys.Where(ObsoleteSkillTags.Contains))
         {
             diagnostics.Add(new FusionSkillDiagnostic
@@ -705,6 +708,35 @@ public sealed partial class FusionSkillWorkspaceService
         }
     }
 
+    /// <summary>
+    /// Valori che Arsenale non sa interpretare e che il gioco calcola diversamente: vanno detti, non mostrati
+    /// come buoni. Il workspace Classi li risolve dal contratto di authoring di Fusion.
+    /// </summary>
+    private static void AddOutdatedInterpretationWarnings(ParsedNote notes, int id, string name, List<FusionSkillDiagnostic> diagnostics)
+    {
+        void Warn(string code, string message) => diagnostics.Add(new FusionSkillDiagnostic
+        {
+            Code = code,
+            Severity = FusionSkillDiagnosticSeverity.Warning,
+            SkillId = id,
+            Message = $"{name}: {message}",
+            Details = "Usa Database → Classi. Le baseline di Reuef non sono ancora bloccate in Arsenale (blocco previsto in FCA.2).",
+        });
+
+        if (notes.Has("FHD_B2_STAT"))
+        {
+            Warn("skill.b2-not-interpreted", "Arsenale non interpreta la scala B2: danno periodico e Spirito mostrati qui non sono quelli del gioco.");
+        }
+        if (notes.Has("FHD_DAMAGE_ATK_RATE") || notes.Has("FHD_DAMAGE_MHP_RATE"))
+        {
+            Warn("skill.formula-unused", "il gioco non usa la formula del danno mostrata qui.");
+        }
+        if (notes.Has("fhd_class"))
+        {
+            Warn("skill.checks-outdated", "i controlli di completezza e le precedenze di Arsenale non sono verificati sul gioco attuale.");
+        }
+    }
+
     private static FusionSkillDotSpec? ResolveDot(int stateId, ParsedNote skill, SystemTerms terms)
     {
         if (!terms.StateNotes.TryGetValue(stateId, out var state))
@@ -777,6 +809,9 @@ public sealed partial class FusionSkillWorkspaceService
             Stat = StatText(stat.Trim().ToUpperInvariant()),
             ElementId = elementId,
             ElementName = terms.Element(elementId),
+            Warning = skill.Has("FHD_B2_DOT")
+                ? "Danno periodico: valore non affidabile (l'abilità usa la scala B2). Vedi Database → Classi."
+                : null,
             RateSource = rate.Source,
             DurationSource = durationSource,
             StatSource = statSource,

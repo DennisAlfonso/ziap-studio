@@ -105,9 +105,9 @@ public sealed class FusionSkillDocumentViewModel : INotifyPropertyChanged
 
     public string ModeBadgeText => IsEditable ? "EDITOR" : "READ ONLY";
 
-    public string ModeDescriptionText => IsEditable
+    public string ModeDescriptionText => "In dismissione: per le abilità di classe usa Database → Classi. " + (IsEditable
         ? "Modifica i campi di Skills.json: le modifiche restano in memoria finché non salvi (Ctrl+S); Annulla/Ripeti dalla barra del documento."
-        : "Abilità Hex e di Classe di Yato, armi fisiche e nemici: statistiche RPG Maker MZ e parametri Fusion da Skills.json e States.json.";
+        : "Abilità Hex e di Classe di Yato, armi fisiche e nemici: statistiche RPG Maker MZ e parametri Fusion da Skills.json e States.json.");
 
     public IReadOnlyList<FusionSkillFilterOption> CategoryOptions { get; }
 
@@ -193,7 +193,12 @@ public sealed class FusionSkillDocumentViewModel : INotifyPropertyChanged
             NewTagError = edit.Error!;
             return;
         }
-        _editSession.SetValue(item.Id, edit.PropertyPath, edit.Value);
+        _editSession.SetValue(item.Id, edit.PropertyPath, edit.Value, "Arsenale abilità");
+        if (_editSession.LastRejection is { Allowed: false } rejected)
+        {
+            NewTagError = rejected.Reason;
+            return;
+        }
         NewTagError = string.Empty;
         NewTagName = string.Empty;
         NewTagValue = string.Empty;
@@ -335,8 +340,8 @@ public sealed class FusionSkillDocumentViewModel : INotifyPropertyChanged
         try
         {
             // La sessione notifica il ChangeSet: la ricostruzione parte da EditSession_PropertyChanged.
-            _editSession.SetValue(item.Id, edit.PropertyPath, edit.Value);
-            return null;
+            _editSession.SetValue(item.Id, edit.PropertyPath, edit.Value, "Arsenale abilità");
+            return _editSession.LastRejection is { Allowed: false } rejected ? rejected.Reason : null;
         }
         catch (InvalidOperationException exception)
         {

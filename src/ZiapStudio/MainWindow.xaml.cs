@@ -65,6 +65,7 @@ public sealed partial class MainWindow : Window
         ProjectChangeMonitor projectChangeMonitor,
         FusionSkillWorkspaceService fusionSkillWorkspaceService,
         FusionBossBarPresetService bossBarPresets,
+        ZiapStudio.Services.Fusion.Combat.CombatDocumentStore combatStore,
         GitPanelFactory gitPanelFactory,
         StudioUpdatesViewModel updates,
         StudioUpdateStartup? updateStartup = null)
@@ -107,7 +108,8 @@ public sealed partial class MainWindow : Window
             projectWriteCoordinator,
             projectChangeMonitor,
             fusionSkillWorkspaceService,
-            bossBarPresets);
+            bossBarPresets,
+            combatStore);
         _mainPage = new MainPage(viewModel, layoutSettings, gitPanelFactory, updates);
         updates.InstallRequested = InstallUpdateAsync;
         if (_updateStartup is not null)

@@ -730,7 +730,7 @@ public sealed class WeaponAdvancedEditorViewModel : INotifyPropertyChanged
         _isApplying = true;
         try
         {
-            _session.SetValue(_entryId, "note", JsonValue.Create(updated));
+            _session.SetValue(_entryId, "note", JsonValue.Create(updated), "Editor armi");
         }
         finally
         {

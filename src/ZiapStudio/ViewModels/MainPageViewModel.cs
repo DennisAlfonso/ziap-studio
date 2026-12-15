@@ -40,6 +40,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
     private readonly DocumentEditSessionFactory _editSessionFactory;
     private readonly DocumentSaveService _documentSaveService;
     private readonly FusionSkillWorkspaceService? _fusionSkillWorkspaceService;
+    private readonly ZiapStudio.Services.Fusion.Combat.CombatDocumentStore _combatStore;
     private readonly FusionBossAuthoringService _fusionBossAuthoringService;
     private readonly FusionBossBarPresetService _bossBarPresets;
     private readonly IRecentProjectService _recentProjectService;
@@ -104,8 +105,10 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         ProjectWriteCoordinator? projectWriteCoordinator = null,
         ProjectChangeMonitor? projectChangeMonitor = null,
         FusionSkillWorkspaceService? fusionSkillWorkspaceService = null,
-        FusionBossBarPresetService? bossBarPresets = null)
+        FusionBossBarPresetService? bossBarPresets = null,
+        ZiapStudio.Services.Fusion.Combat.CombatDocumentStore? combatStore = null)
     {
+        _combatStore = combatStore ?? throw new ArgumentNullException(nameof(combatStore));
         _fusionSkillWorkspaceService = fusionSkillWorkspaceService;
         _bossBarPresets = bossBarPresets ?? new FusionBossBarPresetService();
         _projectService = projectService;
@@ -301,6 +304,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(IsPrismaticDocumentSelected));
                 OnPropertyChanged(nameof(IsAppearanceDocumentSelected));
                 OnPropertyChanged(nameof(ActiveAppearanceDocument));
+                OnPropertyChanged(nameof(IsClassDocumentSelected));
+                OnPropertyChanged(nameof(ActiveClassDocument));
                 OnPropertyChanged(nameof(IsDropTablesDocumentSelected));
                 OnPropertyChanged(nameof(ActiveDropTablesDocument));
                 OnPropertyChanged(nameof(ActivePrismaticDocument));
@@ -403,6 +408,9 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
     public bool IsPrismaticDocumentSelected => SelectedDocument?.IsPrismatic == true;
     public bool IsAppearanceDocumentSelected => SelectedDocument?.IsAppearance == true;
     public CharacterAppearanceViewModel? ActiveAppearanceDocument => SelectedDocument?.Appearance;
+
+    public bool IsClassDocumentSelected => SelectedDocument?.IsClasses == true;
+    public ClassWorkspaceViewModel? ActiveClassDocument => SelectedDocument?.Classes;
     public bool IsDropTablesDocumentSelected => SelectedDocument?.IsDropTables == true;
     public DropTablesViewModel? ActiveDropTablesDocument => SelectedDocument?.DropTables;
     public PrismaticConverterViewModel? ActivePrismaticDocument => SelectedDocument?.Prismatic;
@@ -423,7 +431,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         IsFusionAudioDocumentSelected ||
         IsFusionPuzzleDocumentSelected ||
         IsFusionBossDocumentSelected ||
-        IsFusionWorldDocumentSelected || IsMapLinksDocumentSelected || IsLightingDocumentSelected || IsCollisionDocumentSelected || IsMapDrawingDocumentSelected || IsTilesetDocumentSelected || IsPrismaticDocumentSelected || IsDropTablesDocumentSelected || IsAppearanceDocumentSelected ||
+        IsFusionWorldDocumentSelected || IsMapLinksDocumentSelected || IsLightingDocumentSelected || IsCollisionDocumentSelected || IsMapDrawingDocumentSelected || IsTilesetDocumentSelected || IsPrismaticDocumentSelected || IsDropTablesDocumentSelected || IsAppearanceDocumentSelected || IsClassDocumentSelected ||
         IsFusionStoryDocumentSelected ||
         IsFusionSkillDocumentSelected ||
         IsFusionEnemyDocumentSelected;
@@ -449,11 +457,11 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         SelectedDocument?.FusionSkill;
 
     public bool CanSaveDocument => CanInteract && SelectedDocument?.IsDirty == true &&
-        !((SelectedDocument.EditSession is not null || SelectedDocument.Lighting is not null || SelectedDocument.FusionEnemy is not null || SelectedDocument.Prismatic is not null || SelectedDocument.DropTables is not null || SelectedDocument.Appearance is not null) &&
+        !((SelectedDocument.EditSession is not null || SelectedDocument.Classes is not null || SelectedDocument.Lighting is not null || SelectedDocument.FusionEnemy is not null || SelectedDocument.Prismatic is not null || SelectedDocument.DropTables is not null || SelectedDocument.Appearance is not null) &&
           _projectWriteCoordinator?.SafetyState is ProjectSafetyState.ProtectedCoexistence or ProjectSafetyState.RevalidationRequired);
 
     public bool CanSaveAll => CanInteract && OpenDocuments.Any(document => document.IsDirty) &&
-        !OpenDocuments.Any(document => (document.EditSession?.IsDirty == true || document.Lighting?.IsDirty == true || document.FusionEnemy?.IsDirty == true || document.Prismatic?.IsDirty == true || document.DropTables?.IsDirty == true || document.Appearance?.IsDirty == true) &&
+        !OpenDocuments.Any(document => (document.EditSession?.IsDirty == true || document.Classes?.IsDirty == true || document.Lighting?.IsDirty == true || document.FusionEnemy?.IsDirty == true || document.Prismatic?.IsDirty == true || document.DropTables?.IsDirty == true || document.Appearance?.IsDirty == true) &&
             _projectWriteCoordinator?.SafetyState is ProjectSafetyState.ProtectedCoexistence or ProjectSafetyState.RevalidationRequired);
 
     public string ProjectSafetyLabel => _projectWriteCoordinator?.SafetyState switch
@@ -503,6 +511,34 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<DocumentTabViewModel> DirtyDocuments =>
         OpenDocuments.Where(document => document.IsDirty).ToArray();
+
+    /// <summary>
+    /// Sessioni condivise dello store con modifiche non salvate che nessuna scheda aperta possiede (una vista chiusa
+    /// non perde la modifica, quindi la chiusura del progetto o dell'app deve poterla chiedere o scartare).
+    /// </summary>
+    public IReadOnlyList<DocumentEditSession> OrphanCombatChanges =>
+        _combatStore.Sessions.Where(session => session.IsDirty &&
+            !OpenDocuments.Any(document => ReferenceEquals(document.EditSession, session) || document.Classes?.IsDirty == true)).ToArray();
+
+    public async Task<bool> SaveOrphanCombatChangesAsync()
+    {
+        foreach (var session in OrphanCombatChanges)
+        {
+            if (!session.IsDirty) continue;
+            var result = await _combatStore.SaveAsync(session);
+            if (!result.IsSuccess && result.Status != Services.Fusion.Combat.CombatSaveStatus.NoChanges)
+            {
+                StatusMessage = result.Message;
+                return false;
+            }
+        }
+        return OrphanCombatChanges.Count == 0;
+    }
+
+    public void DiscardOrphanCombatChanges()
+    {
+        foreach (var session in OrphanCombatChanges) while (session.IsDirty && session.Undo()) { }
+    }
 
     public bool HasShutdownBlockingOperations => IsBusy || IsAuthenticationBusy || IsRemoteLocalizationChecking || IsPreflightScanning ||
         OpenDocuments.Any(document => document.Git?.IsBusy == true || document.FusionStory?.IsAuthoringBusy == true || document.FusionStory?.Composer.IsBusy == true);
@@ -728,6 +764,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
             var initializedProject = await _projectService.LoadAsync(projectPath);
             CurrentProject = initializedProject;
             RegisterProjectSafety(initializedProject);
+            await OpenCombatStoreAsync(initializedProject);
             ResetDocumentWorkspace(initializedProject);
             await RefreshProjectExplorerAsync(initializedProject);
             StatusMessage = $"{initializedProject.ProjectTypeDisplayName} • {initializedProject.Path}";
@@ -1417,7 +1454,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 var assetPreviews = await _assetPreviewService.CreatePreviewsAsync(
                     CurrentProject,
                     databaseDocument);
-                var databaseEditSession = _editSessionFactory.Create(databaseDocument, assetPreviews);
+                var databaseEditSession = _combatStore.Attach(databaseDocument, _editSessionFactory.Create(databaseDocument, assetPreviews));
                 tab = DocumentTabViewModel.Create(databaseDocument, assetPreviews, databaseEditSession);
                 tab.Database?.ApplyPreflightIssues(_preflightResult.ActiveIssues);
                 if (databaseDocument.Definition.ResourceName == "items") tab.Database?.ConfigureSynthChests(await CreateDropTablesService().ReadBindingIdsAsync(CurrentProject));
@@ -1462,6 +1499,12 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 var model = new DropTablesViewModel(dropDocument, CreateDropTablesService()); model.InitializeSelection();
                 tab = DocumentTabViewModel.CreateDropTables(dropDocument, model);
                 _projectWriteCoordinator?.TrackSnapshot(dropDocument.Snapshot);
+            }
+            else if (document is FusionClassWorkspaceDocument classDocument)
+            {
+                var project = CurrentProject!;
+                tab = DocumentTabViewModel.CreateClasses(classDocument, new ClassWorkspaceViewModel(classDocument,
+                    async () => (FusionClassWorkspaceDocument)await _documentService.OpenAsync(project, item.Document!), _combatStore));
             }
             else if (document is CharacterAppearanceDocument appearanceDocument)
             {
@@ -1529,7 +1572,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
             else if (document is FusionSkillWorkspaceDocument fusionSkillDocument)
             {
                 // Stessa sessione delle tabelle database: salva, annulla e protezione RPG Maker condivisi.
-                var skillEditSession = new DocumentEditSession(fusionSkillDocument.SkillsDatabase);
+                var skillEditSession = _combatStore.Attach(fusionSkillDocument.SkillsDatabase);
                 tab = DocumentTabViewModel.CreateFusionSkill(
                     fusionSkillDocument,
                     new FusionSkillDocumentViewModel(
@@ -1611,6 +1654,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         var wasSelected = ReferenceEquals(document, SelectedDocument);
         OpenDocuments.Remove(document);
         document.PropertyChanged -= DocumentTab_PropertyChanged;
+        if (document.EditSession is { } closedSession) _combatStore.Release(closedSession);
         document.Dispose();
         if (wasSelected)
         {
@@ -1712,9 +1756,24 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
             {
                 result = await lighting.SaveAsync();
             }
-            else if (document.EditSession is { } editSession)
+            else if (document.EditSession is not null || document.Classes is not null)
             {
-                result = await _documentSaveService.SaveAsync(editSession);
+                var combat = document.Classes is { } classes
+                    ? await classes.SaveAsync()
+                    : await _combatStore.SaveAsync(document.EditSession!);
+                result = new DocumentSaveResult
+                {
+                    Status = combat.Status switch
+                    {
+                        Services.Fusion.Combat.CombatSaveStatus.Saved => DocumentSaveStatus.Saved,
+                        Services.Fusion.Combat.CombatSaveStatus.NoChanges => DocumentSaveStatus.NoChanges,
+                        Services.Fusion.Combat.CombatSaveStatus.ValidationFailed => DocumentSaveStatus.ValidationFailed,
+                        Services.Fusion.Combat.CombatSaveStatus.ExternalModification => DocumentSaveStatus.ExternalModification,
+                        _ => DocumentSaveStatus.Failed,
+                    },
+                    Message = combat.Message + (combat.Files.Count > 1 && combat.IsSuccess ? " (" + string.Join(", ", combat.Files) + ")" : string.Empty)
+                        + (combat.ReportPath is null ? string.Empty : " Resoconto: " + combat.ReportPath),
+                };
             }
             else if (document.FusionEnemy is { } fusionEnemy)
             {
@@ -1828,7 +1887,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
 
     public void UndoSelectedDocument()
     {
-        if (SelectedDocument?.EditSession?.Undo() == true ||
+        if (SelectedDocument?.Classes?.Undo() == true || SelectedDocument?.EditSession?.Undo() == true ||
             SelectedDocument?.FusionBossEditSession?.Undo() == true || SelectedDocument?.Tilesets?.Undo()==true || SelectedDocument?.MapDrawing?.Undo()==true || SelectedDocument?.Lighting?.Undo() == true || SelectedDocument?.Collisions?.Undo() == true || SelectedDocument?.Prismatic?.Undo() == true || SelectedDocument?.DropTables?.Undo() == true)
         {
             StatusMessage = $"Annullata l'ultima modifica in {SelectedDocument.DisplayName}.";
@@ -1837,7 +1896,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
 
     public void RedoSelectedDocument()
     {
-        if (SelectedDocument?.EditSession?.Redo() == true ||
+        if (SelectedDocument?.Classes?.Redo() == true || SelectedDocument?.EditSession?.Redo() == true ||
             SelectedDocument?.FusionBossEditSession?.Redo() == true || SelectedDocument?.Tilesets?.Redo()==true || SelectedDocument?.MapDrawing?.Redo()==true || SelectedDocument?.Lighting?.Redo() == true || SelectedDocument?.Collisions?.Redo() == true || SelectedDocument?.Prismatic?.Redo() == true || SelectedDocument?.DropTables?.Redo() == true)
         {
             StatusMessage = $"Ripristinata l'ultima modifica in {SelectedDocument.DisplayName}.";
@@ -1988,6 +2047,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
             var project = await _projectService.LoadAsync(path);
             CurrentProject = project;
             RegisterProjectSafety(project);
+            await OpenCombatStoreAsync(project);
             ResetDocumentWorkspace(project);
             await RefreshProjectExplorerAsync(project);
             StatusMessage = $"{project.ProjectTypeDisplayName} • {project.Path}";
@@ -2294,6 +2354,29 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
             await _projectChangeMonitor.FlushAsync(cancellationToken);
         }
         NotifyProjectSafetyChanged();
+    }
+
+    /// <summary>
+    /// Apre lo store delle sessioni del progetto e chiude i salvataggi interrotti: un journal rimasto si riporta
+    /// agli originali solo per i file ancora come li ha lasciati Studio; gli altri si segnalano come conflitto.
+    /// </summary>
+    private async Task OpenCombatStoreAsync(ZiapProject project)
+    {
+        await _combatStore.OpenProjectAsync(project);
+        try
+        {
+            foreach (var journal in await _combatStore.FindRecoveriesAsync())
+            {
+                var result = await _combatStore.RecoverAsync(journal.OperationId);
+                StatusMessage = result.Complete
+                    ? $"Salvataggio interrotto recuperato: {result.Restored.Count} file riportati agli originali."
+                    : "Salvataggio interrotto: ripristino incompleto (" + string.Join("; ", result.Conflicts) + "). Il journal è in .ziap/recovery/combat.";
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ProjectWriteException)
+        {
+            StatusMessage = "Recupero del salvataggio interrotto non riuscito: " + exception.Message;
+        }
     }
 
     private void RegisterProjectSafety(ZiapProject project)

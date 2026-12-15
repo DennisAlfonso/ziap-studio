@@ -46,13 +46,81 @@ public sealed class DocumentEditSession : INotifyPropertyChanged
 
     public bool IsDirty => !JsonNode.DeepEquals(WorkingState, _originalState);
 
-    public bool CanUndo => _historyIndex > 0;
+    public bool CanUndo => Recorder?.CanUndo(this) ?? _historyIndex > 0;
 
-    public bool CanRedo => _historyIndex < _history.Count;
+    public bool CanRedo => Recorder?.CanRedo(this) ?? _historyIndex < _history.Count;
 
     public DocumentChangeSet ChangeSet => BuildChangeSet();
 
-    public bool SetValue(int recordId, string propertyPath, JsonNode? newValue)
+    /// <summary>Regola applicata a ogni modifica e alla convalida del salvataggio (baseline protette).</summary>
+    public IEditGuard? Guard { get; set; }
+
+    /// <summary>Store condiviso che raccoglie i gesti; senza, la sessione tiene la sua cronologia.</summary>
+    public IEditRecorder? Recorder { get; set; }
+
+    /// <summary>Provenienza predefinita delle modifiche che non ne dichiarano una.</summary>
+    public string Provenance { get; set; } = string.Empty;
+
+    public EditDecision? LastRejection { get; private set; }
+
+    public event EventHandler<EditDecision>? Rejected;
+
+    /// <summary>Segnala un rifiuto deciso da chi coordina le modifiche (per esempio Ripeti su una baseline ribloccata).</summary>
+    public void SetRejection(EditDecision decision)
+    {
+        LastRejection = decision;
+        Rejected?.Invoke(this, decision);
+    }
+
+    public int HistoryIndex => _historyIndex;
+
+    public int HistoryCount => _history.Count;
+
+    /// <summary>Verifica una modifica senza applicarla: esistenza del record e regola di protezione.</summary>
+    public EditDecision Check(int recordId, string propertyPath, JsonNode? newValue)
+    {
+        var record = FindRecord(recordId) ??
+            throw new InvalidOperationException($"Il record #{recordId} non esiste nel documento.");
+        if (!JsonPropertyPath.TryRead(record, propertyPath, out var oldValue, out _))
+        {
+            throw new InvalidOperationException(
+                $"Il percorso JSON '{propertyPath}' non è compatibile con il record #{recordId}.");
+        }
+
+        return Guard?.Evaluate(this, recordId, propertyPath, oldValue, newValue) ?? EditDecision.Allow;
+    }
+
+    public IReadOnlyList<EditCommandInfo> RedoPreview(int count) => _history
+        .Skip(_historyIndex).Take(count)
+        .Select(command => new EditCommandInfo(command.RecordId, command.PropertyPath, command.OldValue?.DeepClone(), command.NewValue?.DeepClone()))
+        .ToArray();
+
+    /// <summary>Annulla l'ultimo comando della cronologia propria, senza passare dallo store.</summary>
+    public bool UndoStep()
+    {
+        if (_historyIndex <= 0)
+        {
+            return false;
+        }
+
+        _history[--_historyIndex].Undo();
+        NotifyStateChanged();
+        return true;
+    }
+
+    public bool RedoStep()
+    {
+        if (_historyIndex >= _history.Count)
+        {
+            return false;
+        }
+
+        _history[_historyIndex++].Execute();
+        NotifyStateChanged();
+        return true;
+    }
+
+    public bool SetValue(int recordId, string propertyPath, JsonNode? newValue, string? provenance = null)
     {
         if (recordId <= 0)
         {
@@ -77,6 +145,16 @@ public sealed class DocumentEditSession : INotifyPropertyChanged
             return false;
         }
 
+        var decision = Guard?.Evaluate(this, recordId, propertyPath, oldValue, newValue) ?? EditDecision.Allow;
+        if (!decision.Allowed)
+        {
+            LastRejection = decision;
+            Rejected?.Invoke(this, decision);
+            return false;
+        }
+
+        LastRejection = null;
+
         if (_historyIndex < _history.Count)
         {
             _history.RemoveRange(_historyIndex, _history.Count - _historyIndex);
@@ -89,25 +167,18 @@ public sealed class DocumentEditSession : INotifyPropertyChanged
             propertyPath,
             oldValue?.DeepClone(),
             newValue?.DeepClone(),
-            existed);
+            existed,
+            recordId,
+            provenance ?? Provenance);
         command.Execute();
         _history.Add(command);
         _historyIndex++;
         NotifyStateChanged();
+        Recorder?.Recorded(this, command.Provenance);
         return true;
     }
 
-    public bool Undo()
-    {
-        if (!CanUndo)
-        {
-            return false;
-        }
-
-        _history[--_historyIndex].Undo();
-        NotifyStateChanged();
-        return true;
-    }
+    public bool Undo() => Recorder is { } recorder ? recorder.Undo(this) : UndoStep();
 
     public JsonNode? GetValue(int recordId, string propertyPath)
     {
@@ -135,17 +206,7 @@ public sealed class DocumentEditSession : INotifyPropertyChanged
         return true;
     }
 
-    public bool Redo()
-    {
-        if (!CanRedo)
-        {
-            return false;
-        }
-
-        _history[_historyIndex++].Execute();
-        NotifyStateChanged();
-        return true;
-    }
+    public bool Redo() => Recorder is { } recorder ? recorder.Redo(this) : RedoStep();
 
     public void AcceptSavedSnapshot(DocumentSourceSnapshot snapshot)
     {
@@ -154,6 +215,7 @@ public sealed class DocumentEditSession : INotifyPropertyChanged
         _originalState = WorkingState.DeepClone();
         _history.Clear();
         _historyIndex = 0;
+        LastRejection = null;
         OnPropertyChanged(nameof(SourceSnapshot));
         OnPropertyChanged(nameof(OriginalState));
         NotifyStateChanged();
@@ -193,6 +255,7 @@ public sealed class DocumentEditSession : INotifyPropertyChanged
                 OldValue = group.First().OldValue?.DeepClone(),
                 OldValueExists = group.First().OldValueExisted,
                 NewValue = group.Last().NewValue?.DeepClone(),
+                Provenance = group.Last().Provenance,
             })
             .Where(change =>
                 change.OldValueExists != change.NewValueExists ||
@@ -225,8 +288,12 @@ public sealed class DocumentEditSession : INotifyPropertyChanged
             string propertyPath,
             JsonNode? oldValue,
             JsonNode? newValue,
-            bool oldValueExisted)
+            bool oldValueExisted,
+            int recordId,
+            string provenance)
         {
+            RecordId = recordId;
+            Provenance = provenance;
             _record = record;
             Target = target;
             PropertyPath = propertyPath;
@@ -234,6 +301,10 @@ public sealed class DocumentEditSession : INotifyPropertyChanged
             NewValue = newValue;
             _oldValueExisted = oldValueExisted;
         }
+
+        public int RecordId { get; }
+
+        public string Provenance { get; }
 
         public string Target { get; }
 

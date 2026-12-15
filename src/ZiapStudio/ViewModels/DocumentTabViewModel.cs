@@ -30,8 +30,11 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         MapDrawingDocumentViewModel? mapDrawing = null,
         TilesetDocumentViewModel? tilesets = null,
         MapLinksDocumentViewModel? mapLinks = null,
-        CharacterAppearanceViewModel? appearance = null)
+        CharacterAppearanceViewModel? appearance = null,
+        ClassWorkspaceViewModel? classes = null)
     {
+        Classes = classes;
+        if (Classes is not null) Classes.PropertyChanged += Lighting_PropertyChanged;
         MapLinks = mapLinks;
         Appearance = appearance;
         if (Appearance is not null) Appearance.PropertyChanged += PrismaticChanged;
@@ -127,6 +130,8 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
     public CollisionDocumentViewModel? Collisions { get; }
     public bool IsPrismatic => Prismatic is not null;
     public bool IsAppearance => Appearance is not null;
+    public bool IsClasses => Classes is not null;
+    public ClassWorkspaceViewModel? Classes { get; }
     public CharacterAppearanceViewModel? Appearance { get; }
     public bool IsDropTables => DropTables is not null;
     public DropTablesViewModel? DropTables { get; }
@@ -166,14 +171,14 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
 
     public bool HasPendingEdits => FusionBoss?.HasPendingEdits == true || FusionEnemy?.HasPendingEdits == true || FusionStory?.Composer.HasUnsavedDraft == true;
 
-    public bool IsDirty => HasPendingEdits || FusionStory?.IsDirty == true || EditSession?.IsDirty == true ||
+    public bool IsDirty => HasPendingEdits || Classes?.IsDirty == true || FusionStory?.IsDirty == true || EditSession?.IsDirty == true ||
         FusionAudio?.IsDirty == true || Tilesets?.IsDirty==true || MapDrawing?.IsDirty==true || Lighting?.IsDirty == true || Collisions?.IsDirty == true || Prismatic?.IsDirty == true || DropTables?.IsDirty == true || Appearance?.IsDirty == true ||
         FusionBossEditSession?.IsDirty == true;
 
-    public bool CanUndo => EditSession?.CanUndo == true || Tilesets?.CanUndo==true || MapDrawing?.CanUndo==true || Lighting?.CanUndo == true || Collisions?.CanUndo == true || Prismatic?.CanUndo == true || DropTables?.CanUndo == true ||
+    public bool CanUndo => Classes?.CanUndo == true || EditSession?.CanUndo == true || Tilesets?.CanUndo==true || MapDrawing?.CanUndo==true || Lighting?.CanUndo == true || Collisions?.CanUndo == true || Prismatic?.CanUndo == true || DropTables?.CanUndo == true ||
         FusionBossEditSession?.CanUndo == true;
 
-    public bool CanRedo => EditSession?.CanRedo == true || Tilesets?.CanRedo==true || MapDrawing?.CanRedo==true || Lighting?.CanRedo == true || Collisions?.CanRedo == true || Prismatic?.CanRedo == true || DropTables?.CanRedo == true ||
+    public bool CanRedo => Classes?.CanRedo == true || EditSession?.CanRedo == true || Tilesets?.CanRedo==true || MapDrawing?.CanRedo==true || Lighting?.CanRedo == true || Collisions?.CanRedo == true || Prismatic?.CanRedo == true || DropTables?.CanRedo == true ||
         FusionBossEditSession?.CanRedo == true;
 
     public static DocumentTabViewModel CreateProjectOverview(string projectId) => new(
@@ -250,6 +255,9 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
     public static DocumentTabViewModel CreateMapLinks(MapLinksWorkspaceDocument document, MapLinksDocumentViewModel model) => new(document.Descriptor, database:null, mapLinks:model);
     public static DocumentTabViewModel CreateMapDrawing(MapDrawingWorkspaceDocument document,MapDrawingDocumentViewModel model)=>new(document.Descriptor,database:null,mapDrawing:model);
     public static DocumentTabViewModel CreateTilesets(TilesetWorkspaceDocument document,TilesetDocumentViewModel model)=>new(document.Descriptor,database:null,tilesets:model);
+
+    public static DocumentTabViewModel CreateClasses(FusionClassWorkspaceDocument document, ClassWorkspaceViewModel model) =>
+        new(document.Descriptor, database: null, classes: model);
 
     public static DocumentTabViewModel CreateAppearance(CharacterAppearanceDocument document, CharacterAppearanceViewModel model) =>
         new(document.Descriptor, database: null, appearance: model);
@@ -367,6 +375,8 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         FusionStory?.Dispose();
         FusionSkill?.Dispose();
         FusionEnemy?.Dispose();
+        if (Classes is not null) Classes.PropertyChanged -= Lighting_PropertyChanged;
+        Classes?.Dispose();
     }
 
     private void StoryChanged(object? sender, PropertyChangedEventArgs args)
