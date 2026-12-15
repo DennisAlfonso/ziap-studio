@@ -22,8 +22,13 @@ public sealed record BaselineStatus
     public required int SkillId { get; init; }
     /// <summary>La protezione è applicata dal servizio di modifica (store); senza, il dato è solo informativo.</summary>
     public bool Enforced { get; init; }
-    /// <summary>Bloccata: le modifiche ai suoi record sono rifiutate. Falso se sbloccata di proposito.</summary>
-    public bool Locked { get; init; } = true;
+    /// <summary>
+    /// D4 rivista: la baseline non blocca nulla da sola. Protetta = il Game Designer ha attivato di proposito la protezione e
+    /// le modifiche ai suoi record (e a quelli condivisi) sono rifiutate finché non la disattiva.
+    /// </summary>
+    public bool Protected { get; init; }
+    /// <summary>Nome mostrato, per esempio «Primo bilanciamento — V1.0».</summary>
+    public string Label { get; init; } = string.Empty;
     /// <summary>Il disco differisce dall'impronta approvata (valore cambiato fuori dalla baseline).</summary>
     public bool Misaligned { get; init; }
     /// <summary>Il contratto porta le impronte approvate; senza, il disallineamento non è verificabile.</summary>

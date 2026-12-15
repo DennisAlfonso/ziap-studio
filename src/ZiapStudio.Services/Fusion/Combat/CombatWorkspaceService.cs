@@ -58,6 +58,14 @@ public sealed partial class CombatWorkspaceService(FileSystemService fileSystem,
             builder.DiskSkills = ParseRecords(await DiskAsync(project, "data/Skills.json", cancellationToken));
             builder.DiskStates = ParseRecords(await DiskAsync(project, "data/States.json", cancellationToken));
         }
+        if (load.Contract?.BaselineSnapshot is { } snapshotRef && Root(await ReadAsync(project, snapshotRef.File, cancellationToken)) is { } snapshot)
+        {
+            var parser = new NotetagParser();
+            var snapshotRecords = (snapshot["records"] as JsonArray ?? []).OfType<JsonObject>()
+                .Select(entry => (File: entry["file"]?.ToString(), Row: JsonNode.Parse(entry["line"]?.ToString() ?? "null") as JsonObject)).Where(entry => entry.Row is not null).ToArray();
+            builder.BaselineSkills = snapshotRecords.Where(entry => entry.File == "Skills").Select(entry => new CombatRecord(entry.Row!, parser)).ToDictionary(record => record.Id);
+            builder.BaselineStates = snapshotRecords.Where(entry => entry.File == "States").Select(entry => new CombatRecord(entry.Row!, parser)).ToDictionary(record => record.Id);
+        }
         builder.Elements = await ReadElementsAsync(project, cancellationToken);
         builder.ReferenceVersion = Root(await ReadAsync(project, "data/FHD_BalanceReference.json", cancellationToken))?["version"]?.ToString() ?? string.Empty;
         builder.FusionCombat = Root(await ReadAsync(project, "data/FusionCombat.json", cancellationToken));
@@ -74,7 +82,7 @@ public sealed partial class CombatWorkspaceService(FileSystemService fileSystem,
         {
             Descriptor = descriptor,
             ProjectPath = project.Path,
-            Workspace = builder.Build(),
+            Workspace = CombatFormulaService.Attach(builder.Build(), load.Contract),
         };
     }
 
@@ -150,10 +158,14 @@ public sealed partial class CombatWorkspaceService(FileSystemService fileSystem,
         /// <summary>I record come sono sul disco, per segnalare le modifiche non salvate. Null: nessuna modifica in sospeso.</summary>
         public Dictionary<int, CombatRecord>? DiskSkills { get; set; }
         public Dictionary<int, CombatRecord>? DiskStates { get; set; }
+        /// <summary>Le righe del «Primo bilanciamento — V1.0», se il contratto le dichiara e il file esiste.</summary>
+        public Dictionary<int, CombatRecord>? BaselineSkills { get; set; }
+        public Dictionary<int, CombatRecord>? BaselineStates { get; set; }
         private CombatBindings? _bindings;
         private CombatBindings Bindings => _bindings ??= new CombatBindings(_contract, Elements,
             States.Values.OrderBy(state => state.Id).Select(state => (state.Id, Name(CombatRecordKind.State, state.Id))).ToArray(),
-            (file, id) => (file == "Skills" ? DiskSkills : DiskStates)?.GetValueOrDefault(id));
+            (file, id) => (file == "Skills" ? DiskSkills : DiskStates)?.GetValueOrDefault(id),
+            (file, id) => (file == "Skills" ? BaselineSkills : BaselineStates)?.GetValueOrDefault(id));
         public IReadOnlyList<string> Elements { get; set; } = [];
         public string ReferenceVersion { get; set; } = string.Empty;
         public JsonObject? FusionCombat { get; set; }
@@ -212,10 +224,10 @@ public sealed partial class CombatWorkspaceService(FileSystemService fileSystem,
         }
 
         /// <summary>Vero solo se la baseline esiste ed è bloccata: sbloccata, i suoi campi tornano modificabili.</summary>
-        private bool Locked(int skillId) => Baseline(skillId) is { Length: > 0 } name && (baselines.FirstOrDefault(status => status.Name == name)?.Locked ?? true);
+        private bool Locked(int skillId) => Baseline(skillId) is { Length: > 0 } name && (baselines.FirstOrDefault(status => status.Name == name)?.Protected ?? false);
 
         private bool StateLocked(int stateId) => _baselineStates.TryGetValue(stateId, out var names)
-            && names.Any(name => baselines.FirstOrDefault(status => status.Name == name)?.Locked ?? true);
+            && names.Any(name => baselines.FirstOrDefault(status => status.Name == name)?.Protected ?? false);
 
         private string Baseline(int skillId) => _contract?.Baselines.FirstOrDefault(entry => entry.SkillId == skillId)?.Name ?? string.Empty;
 

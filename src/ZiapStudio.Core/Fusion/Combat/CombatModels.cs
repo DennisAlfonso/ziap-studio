@@ -44,6 +44,10 @@ public sealed record CombatEditBinding
     /// <summary>Valore sul disco (diverso da Value se la modifica non è salvata).</summary>
     public string Original { get; init; } = string.Empty;
     public bool Modified { get; init; }
+    /// <summary>Valore nel «Primo bilanciamento — V1.0» (come lo vede l'utente); vuoto se il campo non è nello snapshot.</summary>
+    public string Baseline { get; init; } = string.Empty;
+    /// <summary>Il valore corrente (anche non salvato) differisce da quello del primo bilanciamento.</summary>
+    public bool Deviates { get; init; }
     public string Unit { get; init; } = string.Empty;
     public decimal? Min { get; init; }
     public decimal? Max { get; init; }
@@ -203,6 +207,7 @@ public sealed record CombatAbility
     public IReadOnlyList<CombatUse> UsedBy { get; init; } = [];
     public IReadOnlyList<string> Unresolved { get; init; } = [];
     public string RawNote { get; init; } = string.Empty;
+    public IReadOnlyList<CombatFormulaApplication> Formulas { get; init; } = [];
     /// <summary>Recuperi, sacrifici, conversioni, immunità e potenziamenti dell'abilità e degli stati che applica a chi la usa.</summary>
     public IReadOnlyList<CombatSustainItem> Sustain { get; init; } = [];
     /// <summary>L'abilità non ha un colpo offensivo (solo potenziamento o recupero).</summary>
@@ -219,6 +224,7 @@ public sealed record CombatState
     public IReadOnlyList<string> Baselines { get; init; } = [];
     public IReadOnlyList<CombatRule> Rules { get; init; } = [];
     public string RawNote { get; init; } = string.Empty;
+    public IReadOnlyList<CombatFormulaApplication> Formulas { get; init; } = [];
 }
 
 public sealed record CombatCurve(string Label, IReadOnlyList<int> Values);
@@ -250,4 +256,6 @@ public sealed record CombatWorkspace
     public IReadOnlyList<CombatState> States { get; init; } = [];
     public IReadOnlyList<CombatDiagnostic> Diagnostics { get; init; } = [];
     public IReadOnlyList<BaselineStatus> Baselines { get; init; } = [];
+    /// <summary>Catalogo dei modelli di combattimento (contratto 1.3.0), sola lettura.</summary>
+    public CombatFormulaCatalog FormulaCatalog { get; init; } = CombatFormulaCatalog.Absent;
 }

@@ -291,6 +291,7 @@ public sealed class CombatStoreTests : IDisposable
         var store = await OpenAsync();
         var skills = await SessionAsync(store, "skills");
         var states = await SessionAsync(store, "states");
+        store.Baselines.Protect(["PAB.T"]);   // D4 rivista: la protezione è facoltativa, la attiva il Game Designer
 
         Assert.False(skills.SetValue(31, "mpCost", JsonValue.Create(99), "Arsenale abilità"));   // la baseline
         Assert.Contains("PAB.T", skills.LastRejection!.Baselines);
@@ -308,6 +309,7 @@ public sealed class CombatStoreTests : IDisposable
         var store = await OpenAsync();
         var skills = await SessionAsync(store, "skills");
         var states = await SessionAsync(store, "states");
+        store.Baselines.Protect(["PAB.T"]);
 
         var decision = store.Apply(
         [
@@ -328,6 +330,7 @@ public sealed class CombatStoreTests : IDisposable
         var store = await OpenAsync();
         var arsenal = await SessionAsync(store, "skills", "Abilità");
         var generic = await SessionAsync(store, "skills", "Tabella generica");
+        store.Baselines.Protect(["PAB.T"]);
 
         Assert.Same(arsenal, generic);
         Assert.False(generic.SetValue(31, "name", JsonValue.Create("aggiramento"), "Tabella database"));
@@ -340,44 +343,46 @@ public sealed class CombatStoreTests : IDisposable
     {
         var store = await OpenAsync();
         var skills = await SessionAsync(store, "skills");
-        store.Baselines.Unlock(["PAB.T"], confirmed: true);
-        Assert.True(skills.SetValue(31, "mpCost", JsonValue.Create(99), "Classi"));
-        store.Baselines.Relock();
+        Assert.True(skills.SetValue(31, "mpCost", JsonValue.Create(99), "Classi"));   // D4 rivista: nessuno sblocco necessario
+        store.Baselines.Protect(["PAB.T"]);                                            // la protezione attivata dopo vale anche per il salvataggio
 
         var result = await store.SaveAsync(skills);
 
         Assert.Equal(CombatSaveStatus.ValidationFailed, result.Status);
-        Assert.Contains("baseline", result.Message);
-        Assert.False(skills.Redo());   // anche Ripeti ripassa dalla protezione
+        Assert.Contains("protezione", result.Message);
         Assert.Equal(25, ReadRecord("data/Skills.json", 31)["mpCost"]!.GetValue<int>());
+        store.Baselines.Unprotect();
+        Assert.True((await store.SaveAsync(skills)).IsSuccess);
     }
 
     [Fact]
-    public async Task Unlocking_NeedsConfirmation_NamesTheBaselines_AndCanBeRevoked()
+    public async Task Protection_IsOffByDefault_OptIn_NamesTheBaselines_AndCanBeSwitchedOff()
     {
         var store = await OpenAsync();
         var skills = await SessionAsync(store, "skills");
 
-        Assert.Throws<InvalidOperationException>(() => store.Baselines.Unlock(["PAB.T"], confirmed: false));
-        Assert.True(Assert.Single(store.BaselineStatuses).Locked);
+        var initial = Assert.Single(store.BaselineStatuses);
+        Assert.False(initial.Protected);
+        Assert.Equal("PAB.T", initial.Name);
+        Assert.True(skills.SetValue(31, "mpCost", JsonValue.Create(30), "Classi"));      // Reuef modificabile all'apertura
+        Assert.True(Assert.Single(store.BaselineStatuses).UnsavedChanges);
 
-        Assert.Equal(["PAB.T"], store.Baselines.Unlock(["PAB.T"], confirmed: true));
-        Assert.True(skills.SetValue(31, "mpCost", JsonValue.Create(30), "Classi"));
-        var unlocked = Assert.Single(store.BaselineStatuses);
-        Assert.False(unlocked.Locked);
-        Assert.True(unlocked.UnsavedChanges);
-
-        store.Baselines.Relock();
+        Assert.Equal(["PAB.T"], store.Baselines.Protect(["PAB.T"]));
         Assert.False(skills.SetValue(31, "mpCost", JsonValue.Create(31), "Classi"));
-        Assert.True(Assert.Single(store.BaselineStatuses).Locked);
+        Assert.Contains("PAB.T", skills.LastRejection!.Baselines);
+        Assert.True(Assert.Single(store.BaselineStatuses).Protected);
+
+        store.Baselines.Unprotect();
+        Assert.True(skills.SetValue(31, "mpCost", JsonValue.Create(31), "Classi"));
+        Assert.False(Assert.Single(store.BaselineStatuses).Protected);
     }
 
     [Fact]
-    public async Task BaselineStatus_DistinguishesApprovedDiskUnsavedUnlockedAndMisaligned()
+    public async Task BaselineStatus_DistinguishesApprovedDiskUnsavedProtectedAndMisaligned()
     {
         var store = await OpenAsync();
         var aligned = Assert.Single(store.BaselineStatuses);
-        Assert.True(aligned.Enforced && aligned.Locked && aligned.FingerprintsKnown);
+        Assert.True(aligned.Enforced && !aligned.Protected && aligned.FingerprintsKnown);
         Assert.False(aligned.Misaligned || aligned.UnsavedChanges);
 
         // Il disco cambia fuori dalla baseline: disallineamento, non ancora una modifica in memoria.
@@ -405,7 +410,7 @@ public sealed class CombatStoreTests : IDisposable
     [InlineData("missing")]
     [InlineData("incompatible")]
     [InlineData("incomplete")]
-    public async Task UnusableContract_InAFusionProject_RefusesCombatEditsInsteadOfGuessing(string kind)
+    public async Task UnusableContract_OffersNoProtection_ButNeverBlocksEditing_UnlessAProtectionWasChosen(string kind)
     {
         switch (kind)
         {
@@ -416,16 +421,25 @@ public sealed class CombatStoreTests : IDisposable
         var store = await OpenAsync();
         var skills = await SessionAsync(store, "skills");
 
-        // Incompleto significa nessuna baseline dichiarata: niente è protetto, ma niente è «verificato».
-        if (kind == "incomplete")
-        {
-            Assert.True(skills.SetValue(32, "name", JsonValue.Create("ok"), "Test"));
-            Assert.Empty(store.BaselineStatuses);
-            return;
-        }
-        Assert.False(skills.SetValue(32, "name", JsonValue.Create("no"), "Test"));
-        Assert.Contains("contratto", skills.LastRejection!.Reason, StringComparison.OrdinalIgnoreCase);
-        Assert.False(store.Baselines.Scope.Available);
+        // D4 rivista: senza protezioni attive si modifica liberamente; senza contratto non c'è nulla da proteggere.
+        Assert.True(skills.SetValue(32, "name", JsonValue.Create("ok"), "Test"));
+        Assert.Empty(store.Baselines.Protect(["PAB.T"]));
+        Assert.Empty(store.BaselineStatuses);
+    }
+
+    [Fact]
+    public async Task ProtectionChosenBeforeTheContractBecomesUnusable_KeepsRefusingInsteadOfGuessing()
+    {
+        var store = await OpenAsync();
+        var skills = await SessionAsync(store, "skills");
+        store.Baselines.Protect(["PAB.T"]);
+        Assert.True(skills.SetValue(32, "name", JsonValue.Create("Libera"), "Test"));
+        File.Delete(Path(CombatContract.RelativePath));
+
+        var result = await store.SaveAsync(skills);
+
+        Assert.Equal(CombatSaveStatus.ValidationFailed, result.Status);
+        Assert.DoesNotContain("Libera", await File.ReadAllTextAsync(Path("data/Skills.json")));
     }
 
     [Fact]
@@ -447,6 +461,7 @@ public sealed class CombatStoreTests : IDisposable
         await File.WriteAllTextAsync(Path("data/Skills.json"), text.Replace("<FHD_SELF_STATE:115>", "<FHD_SELF_STATE:115,150>"));
         var store = await OpenAsync();
         var skills = await SessionAsync(store, "skills");
+        store.Baselines.Protect(["PAB.T"]);
 
         Assert.NotEmpty(store.Baselines.Scope.Unresolved);
         Assert.False(skills.SetValue(32, "name", JsonValue.Create("x"), "Test"));
@@ -479,27 +494,26 @@ public sealed class CombatStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task Relocking_WithUnsavedChanges_KeepsThemVisibleButNeverSavesThem()
+    public async Task ProtectingAfterUnsavedChanges_KeepsThemVisibleButNeverSavesThem()
     {
         var store = await OpenAsync();
         var skills = await SessionAsync(store, "skills");
-        store.Baselines.Unlock(["PAB.T"], confirmed: true);
         Assert.True(skills.SetValue(31, "mpCost", JsonValue.Create(40), "Classi"));
 
-        store.Baselines.Relock();
+        store.Baselines.Protect(["PAB.T"]);
 
         var status = Assert.Single(store.BaselineStatuses);
-        Assert.True(status.Locked);
+        Assert.True(status.Protected);
         Assert.True(status.UnsavedChanges);
         Assert.True(skills.IsDirty);
         Assert.Equal(CombatSaveStatus.ValidationFailed, (await store.SaveAsync(skills)).Status);
         Assert.Equal(25, ReadRecord("data/Skills.json", 31)["mpCost"]!.GetValue<int>());
-        Assert.True(skills.Undo());                                   // tornare al valore approvato resta sempre possibile
+        Assert.True(skills.Undo());                                   // tornare al valore precedente resta sempre possibile
         Assert.False(skills.IsDirty);
     }
 
     [Fact]
-    public async Task SharedRecord_StaysProtected_UntilEveryBaselineSharingItIsUnlocked()
+    public async Task SharedRecord_StaysProtected_UntilEveryProtectionSharingItIsSwitchedOff()
     {
         // Seconda baseline (skill 33) che applica lo stesso stato 101 della baseline PAB.T.
         var text = await File.ReadAllTextAsync(Path("data/Skills.json"));
@@ -517,12 +531,15 @@ public sealed class CombatStoreTests : IDisposable
 
         var store = await OpenAsync();
         var states = await SessionAsync(store, "states");
-        store.Baselines.Unlock(["PAB.T"], confirmed: true);
+        Assert.True(states.SetValue(101, "maxTurns", JsonValue.Create(8), "Classi"));      // senza protezioni lo stato condiviso si modifica
+        Assert.True(states.Undo());
+        store.Baselines.Protect(["PAB.T", "PAB.U"]);
+        store.Baselines.Unprotect(["PAB.T"]);
 
         Assert.False(states.SetValue(101, "maxTurns", JsonValue.Create(9), "Classi"));
         Assert.Contains("PAB.U", states.LastRejection!.Baselines);
         Assert.DoesNotContain("PAB.T", states.LastRejection.Baselines);
-        store.Baselines.Unlock(["PAB.U"], confirmed: true);
+        store.Baselines.Unprotect(["PAB.U"]);
         Assert.True(states.SetValue(101, "maxTurns", JsonValue.Create(9), "Classi"));
     }
 
@@ -531,32 +548,27 @@ public sealed class CombatStoreTests : IDisposable
     {
         var store = await OpenAsync();
         var skills = await SessionAsync(store, "skills");
-        Assert.True(skills.SetValue(32, "name", JsonValue.Create("Libera"), "Arsenale abilità"));   // oggi non protetta
+        store.Baselines.Protect(["PAB.T"]);
+        Assert.True(skills.SetValue(32, "name", JsonValue.Create("Libera"), "Arsenale abilità"));   // oggi fuori dalla baseline
 
-        // Qualcuno aggiunge una baseline sull'abilità 32.
+        // Qualcuno aggiunge l'abilità 32 alle dipendenze tecniche della baseline protetta.
         var contract = JsonNode.Parse(await File.ReadAllTextAsync(Path(CombatContract.RelativePath)))!.AsObject();
-        contract["baselines"]!.AsArray().Add(new JsonObject { ["skillId"] = 32, ["name"] = "PAB.NUOVA" });
+        contract["baselineDependencies"]!.AsArray().Add(new JsonObject { ["skillId"] = 32, ["reason"] = "nuova", ["consumer"] = "test" });
         _project.WriteFile(CombatContract.RelativePath, contract.ToJsonString());
 
         var result = await store.SaveAsync(skills);
 
         Assert.Equal(CombatSaveStatus.ValidationFailed, result.Status);
-        Assert.Contains("baseline", result.Message);
         Assert.DoesNotContain("Libera", await File.ReadAllTextAsync(Path("data/Skills.json")));
         Assert.True(skills.IsDirty);
-
-        // Contratto sparito: nessuna regola nota, quindi nessun salvataggio su abilità e stati.
-        File.Delete(Path(CombatContract.RelativePath));
-        Assert.Equal(CombatSaveStatus.ValidationFailed, (await store.SaveAsync(skills)).Status);
     }
 
     [Fact]
-    public async Task SavingAnUnlockedBaseline_NeverApprovesItAutomatically()
+    public async Task SavingAChangedBaseline_NeverApprovesItAutomatically()
     {
         var store = await OpenAsync();
         var skills = await SessionAsync(store, "skills");
         var contractBefore = Hash(CombatContract.RelativePath);
-        store.Baselines.Unlock(["PAB.T"], confirmed: true);
         Assert.True(skills.SetValue(31, "mpCost", JsonValue.Create(40), "Classi"));
 
         Assert.True((await store.SaveAsync(skills)).IsSuccess);
@@ -565,7 +577,7 @@ public sealed class CombatStoreTests : IDisposable
         var status = Assert.Single(store.BaselineStatuses);
         Assert.True(status.Misaligned);                                        // il disco ora differisce dall'approvato
         Assert.False(status.UnsavedChanges);
-        Assert.False(status.Locked);                                           // lo sblocco resta finché non lo si toglie
+        Assert.False(status.Protected);                                        // nessuna protezione attivata da sola
         Assert.Empty(Directory.GetFiles(Path(".ziap"), "*.fingerprint", SearchOption.AllDirectories));
     }
 

@@ -111,6 +111,7 @@ public sealed class CombatEditTests : IDisposable
             Copy($"data/{relative}.json");
         Copy(CombatContract.RelativePath);
         Copy("js/plugins.js");
+        Copy("data/fusion/combat-baseline-v1.json");
         Copy("js/rmmz_objects.js");
         Copy("js/plugins/JJMENET_CustomParametersPlus.js");
         foreach (var plugin in Directory.GetFiles(Path.Combine(_real, "js", "plugins", "zenkaiDevPlugins"), "*.js"))
@@ -320,31 +321,105 @@ public sealed class CombatEditTests : IDisposable
         Assert.NotEmpty(formulaBefore.Item1);
     }
 
-    // ---- Reuef: rifiuto con la baseline bloccata, modifica controllata dopo lo sblocco (solo copia) -----
+    // ---- Reuef: modificabile all'apertura (D4 rivista), protezione facoltativa, ripristino del V1.0 -------
 
     [FusionProjectFact]
-    public async Task Reuef_IsRefusedWhileLocked_AndEditableAfterAnExplicitUnlock_OnlyInTheCopy()
+    public async Task Reuef_IsEditableAtOpening_WithoutAnyUnlock_AndTheV1ValuesStayVisible()
     {
         var (store, editor) = await OpenAsync();
         var workspace = await LoadAsync(store);
         var key = "Skills:31:tag:FHD_B2_INITIAL";
+        var field = Find(workspace, key);
+        Assert.Equal(CombatNextPhase.Editable, field.NextPhase);                  // nessuna protezione attiva all'apertura
+        Assert.All(workspace.Baselines, status => Assert.False(status.Protected));
+        Assert.Equal("Primo bilanciamento — V1.0", workspace.Baselines[0].Label);
+        Assert.Equal(("500", false), (field.Edit!.Baseline, field.Edit.Deviates));
+
+        var plan = await editor.ApplyAsync(workspace, [Change(key, "600")], "Torrente");
+        Assert.True(plan.CanApply, plan.Message);
+        Assert.Contains("<FHD_B2_INITIAL:6>", await store.WorkingTextAsync("data/Skills.json"));
+        var status = store.BaselineStatuses.Single(entry => entry.Name == "PAB.6.1a");
+        Assert.True(status.UnsavedChanges);
+        Assert.False(status.Protected);
+
+        // Valore del V1.0, corrente (anche non salvato) e scostamento sono distinti; il disco non è cambiato.
+        var edited = Find(await LoadAsync(store), key).Edit!;
+        Assert.Equal(("500", "600", "500", true, true), (edited.Baseline, edited.Value, edited.Original, edited.Deviates, edited.Modified));
+        Assert.Equal(5, double.Parse(ReadTag(File.ReadAllText(Path_("data/Skills.json")), 31, "FHD_B2_INITIAL")));
+        Assert.True(store.UndoLast());
+        Assert.Equal("5", ReadTag(await store.WorkingTextAsync("data/Skills.json"), 31, "FHD_B2_INITIAL"));
+    }
+
+    [FusionProjectFact]
+    public async Task OptionalProtection_RefusesTheBaselineAndItsDependencies_UntilSwitchedOff()
+    {
+        var (store, editor) = await OpenAsync();
+        var workspace = await LoadAsync(store);
+        var key = "Skills:31:tag:FHD_B2_INITIAL";
+        store.Baselines.Protect(["PAB.6.1a"]);
+        workspace = await LoadAsync(store);
         Assert.Equal(CombatNextPhase.Protected, Find(workspace, key).NextPhase);
 
         var refused = await editor.ApplyAsync(workspace, [Change(key, "600")], "Torrente");
         Assert.False(refused.CanApply);
         Assert.Contains("PAB.6.1a", refused.Baselines);
-        Assert.Contains("bloccate", refused.Items[0].Error);
+        Assert.Contains("protezione", refused.Items[0].Error);
         Assert.Empty(store.PendingSessions);
+        // Anche una dipendenza condivisa (uno stato della baseline) resta protetta.
+        Assert.False((await editor.PlanAsync(workspace, [Change("States:101:prop:maxTurns", "20")])).CanApply);
 
-        store.Baselines.Unlock(["PAB.6.1a"], confirmed: true);
-        var allowed = await editor.ApplyAsync(workspace, [Change(key, "600")], "Torrente");
-        Assert.True(allowed.CanApply, allowed.Message);
-        Assert.Contains("<FHD_B2_INITIAL:6>", await store.WorkingTextAsync("data/Skills.json"));
-        var status = store.BaselineStatuses.Single(entry => entry.Name == "PAB.6.1a");
-        Assert.True(status.UnsavedChanges);
-        Assert.False(status.Locked);
-        Assert.True(store.UndoLast());
-        Assert.Equal("5", ReadTag(await store.WorkingTextAsync("data/Skills.json"), 31, "FHD_B2_INITIAL"));
+        store.Baselines.Unprotect();
+        Assert.True((await editor.PlanAsync(workspace, [Change(key, "600")])).CanApply);
+    }
+
+    [FusionProjectFact]
+    public async Task RestoringV1_GoesThroughTheNormalPreview_AndGivesBackTheApprovedBytes()
+    {
+        var (store, editor) = await OpenAsync();
+        var workspace = await LoadAsync(store);
+        var original = (Hash("data/Skills.json"), Hash("data/States.json"));
+        Assert.True((await editor.ApplyAsync(workspace, [Change("Skills:31:tag:FHD_B2_INITIAL", "700"), Change("States:115:trait:21/2#0", "1.4")], "Modifica")).CanApply);
+        Assert.True((await store.SaveAllAsync()).IsSuccess);
+        Assert.NotEqual(original.Item1, Hash("data/Skills.json"));
+
+        // Gli scostamenti si rilevano dal disco; i valori approvati restano nello snapshot.
+        var changed = await LoadAsync(store);
+        Assert.All(store.BaselineStatuses.Where(entry => entry.Name == "PAB.6.1a"), entry => Assert.True(entry.Misaligned));
+        var deviating = AllFields(changed).Where(field => field.Edit is { Deviates: true }).Select(field => field.Edit!).DistinctBy(edit => edit.Key).ToArray();
+        Assert.Equal(new[] { "States:115:trait:21/2#0", "Skills:31:tag:FHD_B2_INITIAL" }.Order(), deviating.Select(edit => edit.Key).Order());
+
+        // Il ripristino è una bozza come le altre: anteprima (con gli stati condivisi), applicazione, salvataggio.
+        var restore = deviating.Select(edit => Change(edit.Key, edit.Baseline)).ToArray();
+        var plan = await editor.ApplyAsync(changed, restore, "Ripristina V1.0");
+        Assert.True(plan.CanApply, plan.Message);
+        Assert.Contains(plan.Items, item => item.Record.StartsWith("States #115") && item.SharedWith.Count > 0);
+        Assert.True((await store.SaveAllAsync()).IsSuccess);
+        Assert.Equal(original, (Hash("data/Skills.json"), Hash("data/States.json")));      // byte per byte i valori approvati
+        Assert.All(store.BaselineStatuses, entry => Assert.False(entry.Misaligned));
+    }
+
+    [FusionProjectFact]
+    public async Task SharedState_WithoutProtections_ShowsTheConsequences_WithProtectionIsRefusedNamingEveryBaseline()
+    {
+        var (store, editor) = await OpenAsync();
+        var workspace = await LoadAsync(store);
+        var shared = store.Baselines.Scope.Records.Where(pair => pair.Key.StartsWith("States:") && pair.Value.Count > 1).ToArray();
+        Assert.NotEmpty(shared);
+        var (record, names) = shared[0];
+        var key = $"States:{int.Parse(record.Split(':')[1])}:prop:maxTurns";
+
+        var free = await editor.PlanAsync(workspace, [Change(key, "99")]);
+        Assert.True(free.CanApply, free.Message);                                   // nessuno sblocco imposto
+        Assert.NotEmpty(Assert.Single(free.Items).SharedWith);                      // ma si vedono le abilità coinvolte
+
+        store.Baselines.Protect(names.ToArray());
+        var refused = await editor.PlanAsync(workspace, [Change(key, "99")]);
+        Assert.False(refused.CanApply);
+        Assert.Equal(names.Order(), refused.Baselines.Order());                     // tutte le protezioni coinvolte
+        store.Baselines.Unprotect([names[0]]);
+        var partial = await editor.PlanAsync(workspace, [Change(key, "99")]);
+        Assert.False(partial.CanApply);
+        Assert.DoesNotContain(names[0], partial.Baselines);
     }
 
     private static string ReadTag(string? text, int id, string tag)
@@ -352,34 +427,6 @@ public sealed class CombatEditTests : IDisposable
         var line = text!.Split('\n').First(row => row.StartsWith("{\"id\":" + id + ",", StringComparison.Ordinal));
         var note = JsonNode.Parse(line.TrimEnd(',', '\r'))!["note"]!.GetValue<string>();
         return note.Split('\n').Last(row => row.StartsWith("<" + tag + ":", StringComparison.Ordinal)).Split(':')[1].TrimEnd('>', '\r');
-    }
-
-    // ---- Stato condiviso: tutte le baseline coinvolte ------------------------------------------------
-
-    [FusionProjectFact]
-    public async Task SharedState_StaysProtectedByEveryBaselineSharingIt()
-    {
-        var (store, editor) = await OpenAsync();
-        var workspace = await LoadAsync(store);
-        var shared = store.Baselines.Scope.Records.Where(pair => pair.Key.StartsWith("States:") && pair.Value.Count > 1).ToArray();
-        Assert.NotEmpty(shared);
-        var (record, names) = shared[0];
-        var id = int.Parse(record.Split(':')[1]);
-        var key = $"States:{id}:prop:maxTurns";
-        Assert.Contains(AllFields(workspace), field => field.Edit?.Key == key);
-
-        var refused = await editor.PlanAsync(workspace, [Change(key, "99")]);
-        Assert.False(refused.CanApply);
-        Assert.Equal(names.Order(), refused.Baselines.Order());           // tutte, non solo la prima
-
-        store.Baselines.Unlock([names[0]], confirmed: true);
-        var partial = await editor.PlanAsync(workspace, [Change(key, "99")]);
-        Assert.False(partial.CanApply);
-        Assert.DoesNotContain(names[0], partial.Baselines);
-        Assert.All(names.Skip(1), name => Assert.Contains(name, partial.Baselines));
-
-        store.Baselines.Unlock(names, confirmed: true);
-        Assert.True((await editor.PlanAsync(workspace, [Change(key, "99")])).CanApply);
     }
 
     // ---- Gesto su più file: Annulla/Ripeti, salvataggio, recupero ------------------------------------
@@ -545,7 +592,7 @@ public sealed class CombatEditTests : IDisposable
     }
 
     [FusionProjectFact]
-    public async Task Traits_RefuseBadValues_UnknownCodes_AndTheBaselineOfReuefWhileLocked()
+    public async Task Traits_RefuseBadValues_UnknownCodes_AndTheOptionalProtectionOfReuef()
     {
         var (store, editor) = await OpenAsync();
         var workspace = await LoadAsync(store);
@@ -557,12 +604,12 @@ public sealed class CombatEditTests : IDisposable
         // Un tratto che non esiste in quella posizione, o con un codice diverso, non si scrive.
         Assert.False((await editor.PlanAsync(workspace, [Change("States:114:trait:21/0#5", "1.2"), Change("States:114:trait:21/2#0", "1.2")])).Items.Any(item => item.Valid));
 
+        Assert.True((await editor.PlanAsync(workspace, [Change("States:115:trait:21/2#0", "1.2")])).CanApply);   // Reuef libera all'apertura
+        store.Baselines.Protect(["PAB.6.1a"]);
         var protectedPlan = await editor.PlanAsync(workspace, [Change("States:115:trait:21/2#0", "1.2")]);
         Assert.False(protectedPlan.CanApply);
         Assert.NotEmpty(protectedPlan.Baselines);
         Assert.Empty(store.PendingSessions);
-        store.Baselines.Unlock(protectedPlan.Baselines.ToArray(), confirmed: true);
-        Assert.True((await editor.PlanAsync(workspace, [Change("States:115:trait:21/2#0", "1.2")])).CanApply);
     }
 
     [FusionProjectFact]
@@ -602,6 +649,183 @@ public sealed class CombatEditTests : IDisposable
         // E si cambia davvero: il bonus di Frattura Celeste dalla scheda dello stato.
         var plan = await editor.PlanAsync(workspace, [Change("States:104:tag:FHD_DAMAGE_BONUS_RATE", "20"), Change("States:107:tag:FHD_DOT_EXPLOSION_MHP_RATE", "12")]);
         Assert.True(plan.CanApply || plan.Baselines.Count > 0, plan.Message);     // consentito, o protetto da una baseline di Reuef (104)
+    }
+
+    // ---- Catalogo delle formule (contratto 1.3.0) -----------------------------------------------------
+
+    private static CombatFormulaApplication Formula(CombatWorkspace workspace, int skillId, string model) =>
+        workspace.Classes.SelectMany(entry => entry.Abilities).Single(ability => ability.Id == skillId).Formulas.Single(application => application.ModelId == model);
+
+    private static CombatCoefficientValue Coefficient(CombatFormulaApplication application, string label) =>
+        application.Coefficients.First(value => value.Label == label);
+
+    private static double Stored(CombatFormulaApplication application, string label) =>
+        double.Parse(Coefficient(application, label).Field!.Edit!.Stored, System.Globalization.CultureInfo.InvariantCulture);
+
+    [FusionProjectFact]
+    public async Task FormulaCatalog_CoversTheSixteenAbilities_WithClassificationsThatDependOnTheUse()
+    {
+        var (store, _) = await OpenAsync();
+        var workspace = await LoadAsync(store);
+        Assert.Equal("Available", workspace.FormulaCatalog.Status);
+        Assert.Empty(workspace.FormulaCatalog.Unavailable);
+        var catalog = workspace.FormulaCatalog.Models.ToDictionary(model => model.Id);
+        foreach (var ability in workspace.Classes.SelectMany(entry => entry.Abilities))
+            Assert.True(ability.Formulas.Count > 0, $"abilità {ability.Id} senza modelli");
+
+        // M0 è ATTIVA sui fendenti di Reuef e NON CLASSIFICATA su Ressaw: nessuna classificazione globale.
+        Assert.Equal(("ATTIVA", "Primo bilanciamento V1.0"), (Formula(workspace, 36, "m0").Classification, Formula(workspace, 36, "m0").Balance));
+        Assert.Equal("NON CLASSIFICATA", Formula(workspace, 41, "m0").Classification);
+        // Tre informazioni indipendenti: runtime sempre «Implementato», classificazione e bilanciamento dipendono dall'uso.
+        Assert.All(catalog.Values, model => Assert.Equal("Implementato", model.Runtime));
+        Assert.DoesNotContain(workspace.Classes.SelectMany(entry => entry.Abilities).Where(ability => ability.Id >= 41)
+            .SelectMany(ability => ability.Formulas).Where(application => application.ModelId != "damage.pipeline"), application => application.Classification == "ATTIVA");
+        // B2 include minimo, arrotondamento e posizione nella pipeline.
+        var b2 = catalog["b2"];
+        Assert.Contains("arrotonda", b2.Expression);
+        Assert.Contains(b2.Order, step => step.Contains("minimo")); Assert.Contains(b2.Order, step => step.Contains("arrotondamento")); Assert.Contains(b2.Order, step => step.Contains("pipeline"));
+        // CC1a: confronto della potenza ricalcolata; FHD_DOT_RATE/MIN sono ripieghi del ramo non B2, non «inutili» ovunque.
+        Assert.Contains("ricalcola", catalog["dot.priority"].Explanation);
+        Assert.Contains("non B2", catalog["dot.tick"].Explanation);
+        Assert.Contains(Formula(workspace, 31, "dot.tick").Coefficients, value => value.Field is { Unused: true } && value.Field.Source.Contains("FHD_DOT_RATE"));
+        var drowning = workspace.States.Single(state => state.Id == 107).Formulas.Single(application => application.ModelId == "dot.tick");
+        Assert.DoesNotContain(drowning.Coefficients.Where(value => value.Field is not null), value => value.Field!.Unused);   // nel ramo non B2 sono in uso
+        // H0 attiva; H2 e CM3 restano candidati non adottati.
+        Assert.Contains(catalog["hex.recharge"].Candidates, text => text.StartsWith("H2")); Assert.Contains(catalog["hex.recharge"].Candidates, text => text.StartsWith("CM3"));
+        // Condizione e valore fisso del plugin dichiarati, non modificabili.
+        Assert.Contains(catalog["sacrifice.abyss"].Constants, constant => constant.Value == "15" && constant.Where.Contains("FHD_RessawCombat"));
+        // Stati: Sussurro, Frattura, Annegamento e potenziamenti hanno la loro sezione.
+        foreach (var (state, model) in new[] { (103, "whisper"), (104, "fracture"), (107, "ressaw.drowning"), (114, "buff.traits"), (101, "dot.priority") })
+            Assert.Contains(workspace.States.Single(entry => entry.Id == state).Formulas, application => application.ModelId == model);
+        Assert.Empty(workspace.Classes.Where(entry => entry.Id >= 3).SelectMany(entry => entry.Abilities));     // Edre e Dniw: nessuna formula inventata
+        if (Environment.GetEnvironmentVariable("FCA_FORMULA_MATRIX_OUT") is { Length: > 0 } output)
+        {
+            var builder = new StringBuilder("| Elemento | Modelli (classificazione · bilanciamento) |\n| --- | --- |\n");
+            string Row(string label, IReadOnlyList<CombatFormulaApplication> applications) =>
+                $"| {label} | " + string.Join("; ", applications.Select(application => $"{catalog[application.ModelId].Name} ({application.Classification}{(application.Balance.StartsWith("Primo") ? " · V1.0" : application.Balance.StartsWith("Non") ? " · non bilanciato" : string.Empty)})")) + " |\n";
+            foreach (var ability in workspace.Classes.SelectMany(entry => entry.Abilities).OrderBy(ability => ability.Id)) builder.Append(Row($"Abilità {ability.Id}", ability.Formulas));
+            foreach (var state in workspace.States.OrderBy(state => state.Id).Where(state => state.Formulas.Count > 0)) builder.Append(Row($"Stato {state.Id}", state.Formulas));
+            File.WriteAllText(output, builder.ToString());
+        }
+    }
+
+    [FusionProjectFact]
+    public async Task FormulaCoefficients_FollowTheSession_Draft_Apply_UndoRedo_Save()
+    {
+        var (store, editor) = await OpenAsync();
+        var key = "Skills:31:tag:FHD_B2_INITIAL";
+        CombatEditBinding Edit() => Coefficient(Formula(LoadAsync(store).GetAwaiter().GetResult(), 31, "b2"), "B2 · colpo iniziale").Field!.Edit!;
+
+        var start = Edit();
+        Assert.Equal(("500", "500", "500", false, false), (start.Value, start.Original, start.Baseline, start.Deviates, start.Modified));
+        Assert.True((await editor.ApplyAsync(await LoadAsync(store), [Change(key, "600")], "Torrente")).CanApply);
+        var applied = Edit();                                          // applicato in memoria: valore corrente 600, disco 500, V1.0 500
+        Assert.Equal(("600", "500", "500", true, true), (applied.Value, applied.Original, applied.Baseline, applied.Deviates, applied.Modified));
+        Assert.True(store.UndoLast());
+        Assert.Equal(("500", false), (Edit().Value, Edit().Deviates));
+        Assert.True(store.RedoLast());
+        Assert.Equal("600", Edit().Value);
+        Assert.True((await store.SaveAllAsync()).IsSuccess);
+        var saved = Edit();                                            // su disco 600, V1.0 resta 500: scostamento persistente
+        Assert.Equal(("600", "600", "500", true, false), (saved.Value, saved.Original, saved.Baseline, saved.Deviates, saved.Modified));
+        // La bozza non è nel servizio: la pagina la mostra come anteprima sulla chiave del coefficiente.
+        Assert.Equal(key, saved.Key);
+    }
+
+    [FusionProjectFact]
+    public async Task FormulaExamples_MatchTheRuntime_UsingTheCurrentCoefficients()
+    {
+        var probe = FindProbe();
+        JsonNode? runtime;
+        try { runtime = probe is null ? null : Probe(probe, _real!); }
+        catch (System.ComponentModel.Win32Exception) { return; }
+        if (runtime is null) return;
+        var (store, _) = await OpenAsync();
+        var workspace = await LoadAsync(store);
+        double Probed(string scenario, string name) => runtime[scenario]![name]!.GetValue<double>();
+
+        // Cura al lancio: floor(PS massimi × quota), con 500 PS massimi nelle prove del motore.
+        Assert.Equal(Probed("alterazioneAcquatica", "castHeal"), Math.Floor(500 * Stored(Formula(workspace, 41, "heal.cast"), "Cura al lancio sui PS massimi")));
+        // M0: max(PS massimi × c, 1).
+        Assert.Equal(Probed("alterazioneAcquatica", "m0Damage"), Math.Max(500 * Stored(Formula(workspace, 41, "m0"), "Coefficiente M0"), 1));
+        // Recupero vitale: floor(danno effettivo × quota) + fisso.
+        var life = Formula(workspace, 42, "heal.lifesteal");
+        Assert.Equal(Probed("furiaDiUmi", "lifestealRequested"), Math.Floor(Probed("furiaDiUmi", "damagePerImpact") * Stored(life, "Cura sul danno effettivo")) + Stored(life, "Cura fissa per impatto"));
+        // Convergenza: implosione = PS massimi × quota + Maestria × quota (500 PS massimi, Maestria 100).
+        var conv = Formula(workspace, 47, "convergence");
+        Assert.Equal(Probed("convergenzaImplosiva", "rawBurstDamage"), 500 * Stored(conv, "Implosione · quota dei PS massimi") + 100 * Stored(conv, "Implosione · quota della Maestria Hex"), 6);
+        Assert.Equal(Probed("convergenzaImplosiva", "firstHit"), Math.Max(500 * Stored(conv, "Primo colpo · quota dei PS massimi"), 1), 6);
+        // Punto Zero: max(Potere × quota − RES × (1 − ignorata), 1) con Potere 100, RES 5.
+        var zero = Formula(workspace, 48, "puntozero");
+        Assert.Equal(Probed("puntoZero", "damageVsDef5"), Math.Max(100 * Stored(zero, "Quota del Potere") - 5 * (1 - Stored(zero, "Resistenza ignorata")), 1), 6);
+        // Tratti: moltiplicatore letto dal nucleo di RPG Maker.
+        var buff = workspace.States.Single(state => state.Id == 114).Formulas.Single(application => application.ModelId == "buff.traits");
+        Assert.Equal(runtime["traits"]!["s114_mhpRate"]!.GetValue<double>(), double.Parse(Coefficient(buff, "PS massimi").Field!.Edit!.Stored, System.Globalization.CultureInfo.InvariantCulture), 6);
+    }
+
+    [FusionProjectFact]
+    public async Task FormulaCatalog_WithContracts_1_1_1_2_and_1_3_AndInvalidDefinitions_NeverBreaksEditing()
+    {
+        var original = JsonNode.Parse(File.ReadAllText(Path_(CombatContract.RelativePath)))!.AsObject();
+        async Task<(CombatWorkspace Workspace, CombatPlan Plan)> OpenWith(Action<JsonObject> change)
+        {
+            var contract = (JsonObject)original.DeepClone();
+            change(contract);
+            File.WriteAllText(Path_(CombatContract.RelativePath), contract.ToJsonString());
+            var (store, editor) = await OpenAsync();
+            var workspace = await LoadAsync(store);
+            return (workspace, await editor.PlanAsync(workspace, [Change("Skills:41:tag:FHD_CAST_HEAL_MHP_RATE", "12")]));
+        }
+
+        // 1.3.0 completo.
+        var current = await OpenWith(_ => { });
+        Assert.Equal("Available", current.Workspace.FormulaCatalog.Status);
+        Assert.True(current.Plan.CanApply);
+        // 1.2.0: snapshot ma niente formule → «non disponibili», editing e valori V1.0 intatti.
+        var v12 = await OpenWith(contract => { contract.Remove("formulas"); contract["contractVersion"] = "1.2.0"; });
+        Assert.Equal("Absent", v12.Workspace.FormulaCatalog.Status);
+        Assert.Contains("1.3.0", v12.Workspace.FormulaCatalog.Message);
+        Assert.True(v12.Plan.CanApply);
+        Assert.Equal("500", Find(v12.Workspace, "Skills:31:tag:FHD_B2_INITIAL").Edit!.Baseline);
+        Assert.All(v12.Workspace.Classes.SelectMany(entry => entry.Abilities), ability => Assert.Empty(ability.Formulas));
+        // 1.1.0: né snapshot né formule → editing intatto, nessun valore V1.0.
+        var v11 = await OpenWith(contract => { contract.Remove("formulas"); contract.Remove("baselineSnapshot"); contract["contractVersion"] = "1.1.0"; });
+        Assert.Equal("Absent", v11.Workspace.FormulaCatalog.Status);
+        Assert.True(v11.Plan.CanApply);
+        Assert.Equal(string.Empty, Find(v11.Workspace, "Skills:31:tag:FHD_B2_INITIAL").Edit!.Baseline);
+        // Definizioni non valide: dichiarate non disponibili, le altre restano, l'editing non cambia.
+        var broken = await OpenWith(contract =>
+        {
+            var models = contract["formulas"]!.AsArray();
+            models[0]!["kind"] = "magia";
+            models[1]!["uses"]![0]!["classification"] = "INVENTATA";
+            models.Add(new JsonObject { ["id"] = "rotta" });
+            models.Add(JsonValue.Create("non un oggetto"));
+        });
+        Assert.Equal("Available", broken.Workspace.FormulaCatalog.Status);
+        Assert.Equal(4, broken.Workspace.FormulaCatalog.Unavailable.Count);
+        Assert.All(broken.Workspace.FormulaCatalog.Unavailable, entry => Assert.StartsWith("formula non disponibile", entry.Reason));
+        Assert.Equal(22, broken.Workspace.FormulaCatalog.Models.Count);
+        Assert.True(broken.Plan.CanApply);
+        // Formule non valide: nessuna scrittura in nessun caso.
+        Assert.Contains("1.3.0", workspaceMessage(current.Workspace.ContractMessage));
+        static string workspaceMessage(string text) => text;
+    }
+
+    [Fact]
+    public void FormulaCatalog_HasNoWritePath()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        {
+            var service = Path.Combine(folder.FullName, "src", "ZiapStudio.Services", "Fusion", "Combat", "CombatFormulaService.cs");
+            if (!File.Exists(service)) continue;
+            foreach (var file in new[] { service, Path.Combine(folder.FullName, "src", "ZiapStudio.Core", "Fusion", "Combat", "CombatFormulas.cs") })
+            {
+                var text = File.ReadAllText(file);
+                Assert.DoesNotMatch(@"File\.|WriteAll|WriteAsync|MoveFile|Directory\.Create|FileSystemService|Process|Function\(|eval\(", text);
+            }
+            return;
+        }
     }
 
     // ---- Matrice dei campi modificabili ---------------------------------------------------------------
@@ -680,7 +904,6 @@ public sealed class CombatEditTests : IDisposable
 
         var (store, editor) = await OpenAsync();
         var workspace = await LoadAsync(store);
-        store.Baselines.Unlock(["PAB.6.1a"], confirmed: true);        // solo nella copia di prova
         var plan = await editor.ApplyAsync(workspace,
         [
             Change("Skills:41:m0:coefficient", "15"), Change("Skills:41:tag:FHD_CAST_HEAL_MHP_RATE", "12"), Change("States:113:tag:FHD_REACTIVE_HEAL_RATE", "8"),

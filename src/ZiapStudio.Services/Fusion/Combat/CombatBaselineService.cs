@@ -33,7 +33,7 @@ public static class RecordFingerprints
 public sealed class CombatBaselineService : IEditGuard
 {
     private static readonly string[] ReadOnlyClassPaths = ["params", "expParams", "traits", "learnings"];
-    private readonly HashSet<string> _unlocked = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _protected = new(StringComparer.Ordinal);
     private CombatContract? _contract;
     private BaselineScope _scope = BaselineScope.Unavailable("Progetto non aperto.");
     private Dictionary<int, string> _skillPrints = [];
@@ -46,7 +46,7 @@ public sealed class CombatBaselineService : IEditGuard
 
     public CombatContract? Contract => _contract;
 
-    public IReadOnlyCollection<string> Unlocked => _unlocked;
+    public IReadOnlyCollection<string> Protected => _protected;
 
     /// <summary>Ricalcola dai file su disco (all'apertura e dopo ogni salvataggio).</summary>
     public void Refresh(bool fusionProject, string? contractJson, string? skillsText, string? statesText)
@@ -59,7 +59,7 @@ public sealed class CombatBaselineService : IEditGuard
         _scope = !fusionProject ? BaselineScope.Unavailable("Non è un progetto Fusion.")
             : _contract is null ? BaselineScope.Unavailable(load.Message + " Senza il contratto non si sa quali record siano protetti: le modifiche alle abilità e agli stati sono rifiutate.")
             : Build(_contract, ReadRecords(skillsText), ReadRecords(statesText));
-        _unlocked.IntersectWith(_scope.Members.Keys);
+        if (_scope.Available) _protected.IntersectWith(_scope.Members.Keys);   // contratto illeggibile: la protezione scelta resta, e rifiuta tutto
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -128,22 +128,25 @@ public sealed class CombatBaselineService : IEditGuard
         };
     }
 
-    // ---- Sblocco -------------------------------------------------------------------------------------
+    // ---- Protezione facoltativa (D4 rivista) -----------------------------------------------------------
 
-    /// <summary>Sblocca le baseline indicate. Va confermato; vale fino alla chiusura del progetto o al riblocco.</summary>
-    public IReadOnlyList<string> Unlock(IEnumerable<string> baselines, bool confirmed)
+    /// <summary>
+    /// Attiva di proposito la protezione delle baseline indicate: finché è attiva, i loro record e quelli che condividono
+    /// sono rifiutati dal servizio di modifica. Per impostazione predefinita nessuna protezione è attiva. Vale fino alla
+    /// disattivazione o alla chiusura del progetto.
+    /// </summary>
+    public IReadOnlyList<string> Protect(IEnumerable<string> baselines)
     {
-        if (!confirmed) throw new InvalidOperationException("Lo sblocco di una baseline richiede una conferma esplicita.");
         var names = baselines.Where(_scope.Members.ContainsKey).Distinct().ToArray();
-        foreach (var name in names) _unlocked.Add(name);
+        foreach (var name in names) _protected.Add(name);
         Changed?.Invoke(this, EventArgs.Empty);
         return names;
     }
 
-    public void Relock(IEnumerable<string>? baselines = null)
+    public void Unprotect(IEnumerable<string>? baselines = null)
     {
-        if (baselines is null) _unlocked.Clear();
-        else foreach (var name in baselines) _unlocked.Remove(name);
+        if (baselines is null) _protected.Clear();
+        else foreach (var name in baselines) _protected.Remove(name);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -161,20 +164,22 @@ public sealed class CombatBaselineService : IEditGuard
                 : EditDecision.Allow;
         }
         if (resource is not ("skills" or "states")) return EditDecision.Allow;
+        // Nessuna protezione attiva: tutto è modificabile (validazioni semantiche a parte).
+        if (_protected.Count == 0) return EditDecision.Allow;
         if (!_scope.Available) return EditDecision.Deny(_scope.Message);
         var key = (resource == "skills" ? "Skills:" : "States:") + recordId;
         if (_scope.Records.TryGetValue(key, out var names))
         {
-            var locked = names.Where(name => !_unlocked.Contains(name)).ToArray();
-            if (locked.Length > 0)
+            var active = names.Where(_protected.Contains).ToArray();
+            if (active.Length > 0)
             {
-                return EditDecision.Deny($"Il record {key.Replace(':', ' ')} fa parte di baseline approvate e bloccate: {string.Join(", ", locked)}. Sbloccale di proposito per modificarlo.", locked);
+                return EditDecision.Deny($"Il record {key.Replace(':', ' ')} è protetto dalla protezione che hai attivato su: {string.Join(", ", active)}. Disattivala per modificarlo.", active);
             }
         }
-        // Una dipendenza non risolta non si autorizza da sola: lo sblocco di tutte le baseline la supera in modo esplicito.
-        if (_scope.Unresolved.Count > 0 && _unlocked.Count < _scope.Members.Count)
+        // Con una protezione attiva una dipendenza non risolta non si autorizza da sola.
+        if (_scope.Unresolved.Count > 0)
         {
-            return EditDecision.Deny("Alcune dipendenze delle baseline non sono risolte con certezza: " + _scope.Message);
+            return EditDecision.Deny("Alcune dipendenze delle baseline protette non sono risolte con certezza: " + _scope.Message);
         }
         return EditDecision.Allow;
     }
@@ -207,7 +212,8 @@ public sealed class CombatBaselineService : IEditGuard
                 Name = baseline.Name,
                 SkillId = baseline.SkillId,
                 Enforced = enforced,
-                Locked = !_unlocked.Contains(baseline.Name),
+                Protected = _protected.Contains(baseline.Name),
+                Label = _contract.BaselineSnapshot?.Label ?? baseline.Name,
                 Misaligned = misaligned,
                 FingerprintsKnown = known,
                 UnsavedChanges = members.Any(touched.Contains),

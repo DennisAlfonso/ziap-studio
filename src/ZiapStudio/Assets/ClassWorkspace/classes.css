@@ -96,3 +96,14 @@ button:disabled{opacity:.45;cursor:default}
 .mode{display:flex;gap:4px;margin:8px 0}
 .shared{color:#d9c08c;font-size:11px}
 .timing{color:var(--muted);font-size:11px}
+
+.field .note.deviation{color:#f0d195}
+
+details.formulas,details.formula{border:1px solid var(--line);border-radius:6px;background:#1d2229;margin:10px 0;padding:6px 12px}
+details.formula{background:#20262d;margin:8px 0}
+details.formulas>summary,details.formula>summary{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--text);min-height:30px}
+.formula-body{padding:6px 0 10px}
+.expression{margin:6px 0;color:#d6e8f6;background:#14181d}
+.formula tr.unused td{color:var(--muted)}
+.users{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+input[type=search]{font:inherit;color:var(--text);background:#14181d;border:1px solid var(--line);border-radius:4px;padding:4px 8px;min-height:30px;min-width:260px}

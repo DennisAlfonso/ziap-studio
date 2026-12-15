@@ -327,7 +327,7 @@ sui servizi, non si cancellano.
 | D1 | `data/fusion/combat-authoring.json` è il contratto versionato fra Fusion e Studio. Non copia i coefficienti e non è un motore. Con prove di copertura, compatibilità e semantica: il nome di un tag in un plugin non dimostra che Studio lo interpreti |
 | D2 | Anteprime numeriche in FCA.3. FCA.2 accettata basta per riprendere Ressaw |
 | D3 | Stati condivisi modificabili dal contesto delle abilità, con dipendenze, utilizzatori e baseline in evidenza; distinti applicazione, consumo e interazione; dipendenze non risolte dichiarate |
-| D4 | Le otto baseline di Reuef hanno un blocco di authoring revocabile di proposito, anche contro modifiche indirette (stati, parametri condivisi, altre viste, editor avanzati, tabelle generiche). Nessuna restrizione nel gioco |
+| D4 (**rivista il 15 dicembre 2026**) | ~~Blocco automatico delle otto baseline di Reuef~~ → **sostituita**: tutte le abilità sono modificabili per impostazione predefinita; le otto baseline restano registrate come «Primo bilanciamento — V1.0» (riferimento, scostamenti rilevati, ripristino su richiesta); la **protezione è facoltativa**, per baseline, e la attiva il Game Designer. Quando è attiva vale anche per i record condivisi. Il decisione originale (blocco di default con sblocco confermato) è superata |
 | D5 | Elenco tecnico «Abilità non assegnate» in sola lettura, dagli strumenti database; non un nuovo Arsenale. Record tecnici, azioni virtuali, Guardia e Schivata preservati |
 | D6 | Combattimento armi è un workspace a sé, con il modello delle mosse e gli identificativi di Aspetto personaggio; FCA.5 non interferisce con le animazioni |
 | D7 | Curve di classe in sola lettura; riferimento Normale protetto. La progressione si rivede in una fase di bilanciamento dedicata |
@@ -412,3 +412,18 @@ senza collegamento: i campi calcolati o descrittivi sono in sola lettura.
 ## 14. FCA.2c: Class Authoring Readiness (realizzata)
 
 Dettagli nel [report FCA.2c](FusionCombatAuthoringReport_FCA2c.md). `CombatEditBinding` ha un nuovo tipo `trait` (codice, dataId, posizione); `CombatEditService` riscrive l'elenco `traits` con un solo valore cambiato e rifiuta una posizione che non corrisponde più. Il costo Hex (`tpu_cost`) non ha più un collegamento di modifica; le posizioni (`fhd_class_slot`) sono uniche per classe e ≥ 1. `CombatDocumentStore.SaveAllAsync` salva tutti i gesti pendenti. La prova nel motore valuta i tratti con `js/rmmz_objects.js`. Le condizioni e i valori fissati nei plugin (per esempio i 15 s del recupero PT di Prezzo dell'Abisso) sono dichiarati, non modificabili.
+
+## 15. Revisione D4: baseline come riferimento, protezione facoltativa
+
+Decisione del Game Designer (15 dicembre 2026): Reuef Baseline 1.0 è il **primo bilanciamento**, non un bilanciamento definitivo, e va modificato liberamente in vista delle revisioni con il Combat Designer. Dettagli e verifiche nel [report](FusionCombatAuthoringReport_D4Revision.md). Il checkpoint `checkpoint/fca-class-authoring-1` resta com'è.
+
+- **Predefinito:** nessuna protezione attiva; ogni abilità e stato è modificabile nel rispetto delle validazioni semantiche (unità, intervalli, formule non interpretate, curve delle classi e riferimento Normale in sola lettura, una carica per Hex, posizioni uniche).
+- **Primo bilanciamento — V1.0:** conservato integralmente in `data/fusion/combat-baseline-v1.json` (le righe approvate dei 20 record, con le impronte del contratto 1.2.0). Per ogni campo Studio mostra: valore V1.0, valore corrente, valore modificato non salvato (bozza / applicato in memoria), scostamento dal V1.0 (anche per il disco). Una modifica **non** aggiorna la baseline.
+- **Protezione facoltativa** (`CombatBaselineService.Protect/Unprotect`): attivata di proposito per una baseline, rifiuta le modifiche ai suoi record e a quelli che condivide (stati, dipendenze tecniche), anche a Ripeti e al salvataggio; con una protezione attiva e un contratto illeggibile si rifiuta tutto invece di indovinare. Non è persistente: vale fino alla disattivazione o alla chiusura del progetto.
+- **Ripristino:** «Ripristina i valori del V1.0» prepara una bozza con i valori approvati dei campi scostati; passa dalla normale anteprima (con le abilità che condividono lo stato), si applica con un solo Annulla e si salva come ogni altra modifica; il risultato coincide byte per byte con i dati approvati.
+- **Stati condivisi senza protezioni:** l'anteprima mostra le abilità coinvolte e non impone sblocchi.
+- **Invariati:** `CombatDocumentStore`, `ProjectWriteCoordinator` (guardia di scrittura), validazione, Annulla/Ripeti, conflitti, journal e recupero, riferimento Normale e curve di classe.
+
+## 16. Catalogo delle formule (contratto 1.3.0)
+
+Approvato il 15 dicembre 2026; dettagli nel [report](FusionCombatFormulas_Report.md). `CombatFormulaCatalog` legge `formulas` dal contratto con tolleranza (definizione assente o non valida = non disponibile); `CombatFormulaService` aggancia i modelli ai campi correnti del workspace; la pagina mostra la sezione «Formule e meccaniche» nelle schede e la sottoscheda «Formule». Classificazione per uso; runtime, classificazione e bilanciamento sono informazioni indipendenti. La politica D4 è invariata.

@@ -8,7 +8,7 @@ namespace ZiapStudio.Services.Fusion.Combat;
 /// intervalli ammessi. Le unità vengono dal contratto; ciò che il contratto non dichiara con certezza non si modifica.
 /// </summary>
 internal sealed class CombatBindings(CombatContract? contract, IReadOnlyList<string> elements, IReadOnlyList<(int Id, string Name)> states,
-    Func<string, int, CombatRecord?> disk)
+    Func<string, int, CombatRecord?> disk, Func<string, int, CombatRecord?> baseline)
 {
     private static readonly string[] Stats = ["ATK", "MHP", "MSH", "DEF", "MAT"];
 
@@ -53,7 +53,7 @@ internal sealed class CombatBindings(CombatContract? contract, IReadOnlyList<str
     private IReadOnlyList<CombatOption> ElementOptions() => elements.Select((name, index) => new CombatOption(index.ToString(), name))
         .Where(option => option.Label.Length > 0).ToArray();
 
-    private CombatEditBinding Make(string file, int id, string kind, string name, Shape shape, string raw, string original, string reason = "") => new()
+    private CombatEditBinding Make(string file, int id, string kind, string name, Shape shape, string raw, string original, string? baselineRaw = null, string reason = "") => new()
     {
         File = file,
         RecordId = id,
@@ -64,6 +64,8 @@ internal sealed class CombatBindings(CombatContract? contract, IReadOnlyList<str
         Value = CombatEditBinding.ToDisplay(raw, shape.Factor, shape.Control),
         Original = CombatEditBinding.ToDisplay(original, shape.Factor, shape.Control),
         Modified = !string.Equals(raw.Trim(), original.Trim(), StringComparison.Ordinal),
+        Baseline = baselineRaw is null ? string.Empty : CombatEditBinding.ToDisplay(baselineRaw, shape.Factor, shape.Control),
+        Deviates = baselineRaw is not null && !SameValue(raw, baselineRaw),
         Unit = shape.Unit,
         Min = shape.Min,
         Max = shape.Max,
@@ -82,7 +84,7 @@ internal sealed class CombatBindings(CombatContract? contract, IReadOnlyList<str
         if (!tag.On.Contains(file == "Skills" ? "skill" : "state")) return null;
         if (record.Tag(name) is not { } raw || Describe(tag.Unit, tag.Scale, raw) is not { } shape) return null;
         var original = disk(file, record.Id)?.Tag(name) ?? raw;
-        return Make(file, record.Id, "tag", name, shape, raw, original);
+        return Make(file, record.Id, "tag", name, shape, raw, original, baseline(file, record.Id)?.Tag(name));
     }
 
     public CombatEditBinding? Abs(CombatRecord skill, string key)
@@ -102,7 +104,7 @@ internal sealed class CombatBindings(CombatContract? contract, IReadOnlyList<str
         // Le chiavi con valore 0/1 che il motore legge come interruttori restano in sola lettura: non sono quantità da bilanciare.
         if (key is "noContact" or "homingProjectile" or "friendlyEffect" or "opponentsEffect" or "direction") return null;
         var original = disk("Skills", skill.Id)?.Abs.GetValueOrDefault(key) ?? raw;
-        return Make("Skills", skill.Id, "abs", key, shape, raw, original);
+        return Make("Skills", skill.Id, "abs", key, shape, raw, original, baseline("Skills", skill.Id)?.Abs.GetValueOrDefault(key));
     }
 
     /// <summary>Un campo numerico o enumerato del record (costo PT, durata dello stato, tipo di colpo, elemento…).</summary>
@@ -114,7 +116,7 @@ internal sealed class CombatBindings(CombatContract? contract, IReadOnlyList<str
         if (raw.Length == 0) return null;
         var original = Read(disk(file, record.Id)?.Row, path)?.ToString() ?? raw;
         var shape = new Shape(control, 1, unit, min, max, 1, options);
-        return Make(file, record.Id, "prop", path, shape, raw, original);
+        return Make(file, record.Id, "prop", path, shape, raw, original, baseline(file, record.Id) is { } approved ? Read(approved.Row, path)?.ToString() : null);
     }
 
     /// <summary>
@@ -131,7 +133,10 @@ internal sealed class CombatBindings(CombatContract? contract, IReadOnlyList<str
             && before["code"]?.ToString() == code.ToString() && before["dataId"]?.ToString() == dataId.ToString()
             ? before["value"]?.ToString() ?? raw : raw;
         var shape = code == 22 ? new Shape("number", 100, "punti %", -100, 100, 1) : new Shape("number", 1, "×", 0, 10, 0.05m);
-        return Make("States", state.Id, "trait", $"{code}/{dataId}#{index}", shape, raw, original);
+        var approvedTrait = (baseline("States", state.Id)?.Row["traits"] as JsonArray)?.ElementAtOrDefault(index) as JsonObject;
+        var approvedValue = approvedTrait is not null && approvedTrait["code"]?.ToString() == code.ToString() && approvedTrait["dataId"]?.ToString() == dataId.ToString()
+            ? approvedTrait["value"]?.ToString() : null;
+        return Make("States", state.Id, "trait", $"{code}/{dataId}#{index}", shape, raw, original, approvedValue);
     }
 
     public CombatEditBinding? M0(CombatRecord skill, M0Formula formula)
@@ -140,8 +145,15 @@ internal sealed class CombatBindings(CombatContract? contract, IReadOnlyList<str
         var diskFormula = CombatRecord.Text(disk("Skills", skill.Id)?.Row["damage"] as JsonObject, "formula");
         var original = CombatDamageFormulas.RecognizeM0(diskFormula) is { } before
             ? ((decimal)before.Coefficient).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) : raw;
-        return Make("Skills", skill.Id, "m0", "coefficient", new Shape("percent", 100, "%", 0, 100000, 1), raw, original);
+        var approvedFormula = baseline("Skills", skill.Id) is { } approvedSkill ? CombatDamageFormulas.RecognizeM0(CombatRecord.Text(approvedSkill.Row["damage"] as JsonObject, "formula")) : null;
+        return Make("Skills", skill.Id, "m0", "coefficient", new Shape("percent", 100, "%", 0, 100000, 1), raw, original,
+            approvedFormula is null ? null : ((decimal)approvedFormula.Coefficient).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture));
     }
+
+    private static bool SameValue(string a, string b) =>
+        decimal.TryParse(a, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x)
+        && decimal.TryParse(b, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var y)
+            ? x == y : string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private static JsonNode? Read(JsonObject? row, string path)
     {

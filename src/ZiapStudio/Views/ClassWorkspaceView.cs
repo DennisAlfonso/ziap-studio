@@ -105,10 +105,10 @@ public sealed class ClassWorkspaceView : UserControl
             {
                 case "ready": _ready = true; Post(); break;
                 case "reload": await _model.ReloadAsync(); break;
-                case "unlock" when message["confirmed"]?.GetValue<bool>() == true:
-                    _model.Unlock(message["baselines"]!.AsArray().Select(name => name!.GetValue<string>()).ToArray());
+                case "protect":
+                    _model.Protect(message["baselines"]!.AsArray().Select(name => name!.GetValue<string>()).ToArray());
                     break;
-                case "relock": _model.Relock(message["baselines"]?.AsArray().Select(name => name!.GetValue<string>()).ToArray()); break;
+                case "unprotect": _model.Unprotect(message["baselines"]?.AsArray().Select(name => name!.GetValue<string>()).ToArray()); break;
                 case "plan":
                     Reply("plan", await _model.PlanAsync(Changes(message)));
                     break;

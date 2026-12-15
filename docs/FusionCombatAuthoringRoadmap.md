@@ -104,3 +104,11 @@ Resta il punto di partenza per riprendere Ressaw: FCA.2b accettata dal Game Desi
 ## FCA.2c (15 dicembre 2026)
 
 Traits degli stati modificabili per significato (21/23/24 moltiplicatori, 22 punti percentuali), copertura numerica verificata da un test su tutte le note delle 16 abilità e dei loro stati, costo Hex non più modificabile (una carica per Hex), posizioni uniche per classe, `SaveAll`, rifiniture UI, validazione nell'app su copia con round trip identico byte per byte. Dopo la revisione: checkpoint Git dei due repository, poi (se autorizzato) ripresa di Ressaw. Report: `FusionCombatAuthoringReport_FCA2c.md`.
+
+## Revisione D4 (15 dicembre 2026)
+
+Correzione circoscritta dopo il checkpoint: le baseline non bloccano più; protezione facoltativa, valori V1.0 visibili, ripristino su richiesta. Non è una nuova fase FCA. Vedi `FusionCombatAuthoringReport_D4Revision.md`; il checkpoint `checkpoint/fca-class-authoring-1` è preservato (la revisione è una modifica successiva, non committata prima della revisione).
+
+## Catalogo delle formule (15 dicembre 2026)
+
+Consultazione semantica delle formule (contratto 1.3.0, sezione «Formule e meccaniche», sottoscheda «Formule»): realizzata, non committata, in revisione. Non è FCA.3. Report: `FusionCombatFormulas_Report.md`.

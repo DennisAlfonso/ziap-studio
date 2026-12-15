@@ -28,6 +28,9 @@ public sealed record CombatUnresolvedLink(int SkillId, string Note);
 
 public sealed record CombatBaseline(int SkillId, string Name);
 
+/// <summary>Dove sta lo snapshot del «Primo bilanciamento» (righe dei record come furono approvate) e come si chiama.</summary>
+public sealed record CombatBaselineSnapshotRef(string File, string Label);
+
 public sealed record CombatBaselineDependency(int SkillId, string Reason, string Consumer);
 
 /// <summary>Un record protetto da una o più baseline, con l'impronta approvata (SHA-256 della sua riga nel file).</summary>
@@ -62,6 +65,9 @@ public sealed record CombatContract
     public IReadOnlyList<CombatBaseline> Baselines { get; init; } = [];
     public IReadOnlyList<CombatBaselineDependency> BaselineDependencies { get; init; } = [];
     public IReadOnlyList<CombatBaselineRecord> BaselineRecords { get; init; } = [];
+    public CombatBaselineSnapshotRef? BaselineSnapshot { get; init; }
+    /// <summary>Contratto 1.3.0: modelli di combattimento descrittivi. Grezzi: si leggono con <see cref="CombatFormulaCatalog.Parse"/>, che tollera definizioni non valide.</summary>
+    public System.Text.Json.JsonElement? Formulas { get; init; }
     public IReadOnlyList<CombatConformanceCase> Conformance { get; init; } = [];
 
     /// <summary>Il tag dichiarato, anche con il suffisso <c>_&lt;id&gt;</c> dove il contratto lo prevede.</summary>

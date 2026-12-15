@@ -61,10 +61,10 @@ public sealed class ClassWorkspaceViewModel : INotifyPropertyChanged, IDisposabl
     /// <summary>Salva tutte le sessioni con modifiche, con il salvataggio coordinato dello store. Non c'è salvataggio automatico.</summary>
     public Task<CombatSaveResult> SaveAsync() => _store.SaveAllAsync();
 
-    /// <summary>Sblocco intenzionale, già confermato dall'utente nella pagina. Vale fino al riblocco o alla chiusura del progetto.</summary>
-    public void Unlock(IEnumerable<string> baselines) => _store.Baselines.Unlock(baselines, confirmed: true);
+    /// <summary>Protezione facoltativa scelta dal Game Designer. Vale fino alla disattivazione o alla chiusura del progetto.</summary>
+    public void Protect(IEnumerable<string> baselines) => _store.Baselines.Protect(baselines);
 
-    public void Relock(IEnumerable<string>? baselines = null) => _store.Baselines.Relock(baselines);
+    public void Unprotect(IEnumerable<string>? baselines = null) => _store.Baselines.Unprotect(baselines);
 
     public async Task ReloadAsync()
     {

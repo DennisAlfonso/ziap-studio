@@ -210,8 +210,10 @@ public sealed partial class CombatWorkspaceTests
         // La correzione della mira di Ustione presente nel repository.
         Assert.Contains(reuef.Abilities[1].Sections.SelectMany(section => section.Fields), field => field.Label == "Mira · portata" && field.Value == "10 caselle");
         Assert.Contains(reuef.Abilities[1].Sections.SelectMany(section => section.Fields), field => field.Label == "Mira · cono" && field.Value == "90°");
-        // Baseline: i campi modificabili di Reuef e dei loro stati risultano protetti, mai «modificabili».
+        // D4 rivista: all'apertura nessuna protezione è attiva, quindi i campi con un collegamento sono modificabili, mai «protetti».
         Assert.DoesNotContain(reuef.Abilities.SelectMany(ability => ability.Sections).SelectMany(section => section.Fields),
+            field => field.NextPhase == CombatNextPhase.Protected);
+        Assert.Contains(reuef.Abilities.SelectMany(ability => ability.Sections).SelectMany(section => section.Fields),
             field => field.NextPhase == CombatNextPhase.Editable);
     }
 
@@ -236,7 +238,8 @@ public sealed partial class CombatWorkspaceTests
         var drowned = workspace.States.Single(state => state.Id == 101);
         Assert.NotEmpty(drowned.Baselines);
         Assert.Contains(drowned.UsedBy, use => use.Kind == "Abilità" && use.Id == 37 && use.Relation == "consuma");
-        Assert.DoesNotContain(drowned.Fields, field => field.NextPhase == CombatNextPhase.Editable);
+        Assert.DoesNotContain(drowned.Fields, field => field.NextPhase == CombatNextPhase.Protected);
+        Assert.Contains(drowned.Fields, field => field.NextPhase == CombatNextPhase.Editable);
     }
 
     [FusionProjectFact]

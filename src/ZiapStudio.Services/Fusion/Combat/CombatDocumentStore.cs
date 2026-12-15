@@ -104,7 +104,7 @@ public sealed class CombatDocumentStore(
         _root = null;
         _fusion = false;
         coordinator.ClearGuards();
-        Baselines.Relock();
+        Baselines.Unprotect();
     }
 
     /// <summary>Ricalcola i record protetti e le impronte dai file su disco.</summary>
@@ -518,7 +518,7 @@ public sealed class CombatDocumentStore(
             ["savedAt"] = DateTimeOffset.UtcNow.ToString("O"),
             ["files"] = files,
             ["gestures"] = gestures,
-            ["unlockedBaselines"] = new JsonArray(Baselines.Unlocked.Order(StringComparer.Ordinal).Select(name => (JsonNode)JsonValue.Create(name)!).ToArray()),
+            ["protectedBaselines"] = new JsonArray(Baselines.Protected.Order(StringComparer.Ordinal).Select(name => (JsonNode)JsonValue.Create(name)!).ToArray()),
         };
     }
 

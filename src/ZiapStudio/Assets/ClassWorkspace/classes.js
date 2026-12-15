@@ -1,14 +1,14 @@
 'use strict';
 // La pagina riceve l'istantanea già risolta e la disegna. Tutto il testo del progetto passa da textContent.
 const TABS = [['general', 'Generale'], ['progression', 'Progressione'], ['hex', 'Hex'], ['skills', 'Abilità di classe'],
-    ['states', 'Stati associati'], ['balance', 'Bilanciamento']];
+    ['states', 'Stati associati'], ['balance', 'Bilanciamento'], ['formulas', 'Formule']];
 const PROVENANCE = { data: 'Dati', param: 'Parametro plugin', derived: 'Derivato', code: 'Codice', descriptive: 'Descrittivo',
     obsolete: 'Obsoleto', unverified: 'Non certo' };
-const NEXT = { editable: 'Modificabile', protected: 'Baseline bloccata', readOnly: 'Sola lettura' };
+const NEXT = { editable: 'Modificabile', protected: 'Protezione attiva', readOnly: 'Sola lettura' };
 const MODEL = { M0: 'M0', B2: 'B2', Plugin: 'Plugin', Formula: 'Formula', None: 'Nessun colpo' };
 
 const host = window.chrome?.webview;
-const ui = { workspace: null, classId: 0, tab: 'general', ability: {}, draft: new Map(), plan: null, editor: { dirty: false, files: [], canUndo: false, canRedo: false }, mode: 'offense', timer: 0 };
+const ui = { workspace: null, classId: 0, tab: 'general', ability: {}, draft: new Map(), plan: null, editor: { dirty: false, files: [], canUndo: false, canRedo: false }, mode: 'offense', timer: 0, openFormulas: new Set(), fsearch: '', ffilter: '' };
 const $ = id => document.getElementById(id);
 
 function el(tag, attributes, ...children) {
@@ -24,15 +24,15 @@ function el(tag, attributes, ...children) {
     return node;
 }
 const chip = (kind, text) => el('span', { class: 'chip ' + kind, text });
-// Stato di una baseline: ciò che il servizio applica davvero, non una promessa.
+// D4 rivista: la baseline («Primo bilanciamento — V1.0») non blocca nulla. La protezione è facoltativa e la attiva il Game Designer.
 function baselineChips(name) {
     const status = ui.workspace.baselines.find(entry => entry.name === name);
-    if (!status) return [chip('protected', `Baseline ${name}`)];
+    if (!status) return [chip('data', 'Primo bilanciamento — V1.0')];
     return [
-        chip(status.locked ? 'protected' : 'unverified', `Baseline ${name} · ${status.locked ? 'bloccata' : 'SBLOCCATA'}`),
-        chip(status.enforced ? 'data' : 'unverified', status.enforced ? 'Protezione applicata dal servizio' : 'Protezione solo informativa'),
-        status.misaligned ? chip('unverified', 'Disco diverso dalla baseline approvata') : status.fingerprintsKnown ? chip('data', 'Disco = baseline approvata') : chip('descriptive', 'Allineamento non verificabile'),
-        status.unsavedChanges ? chip('unverified', 'Modifica non salvata') : null,
+        chip('data', status.label || 'Primo bilanciamento — V1.0'),
+        chip(status.protected ? 'protected' : 'descriptive', status.protected ? 'Protezione ATTIVA' : 'Protezione disattiva'),
+        status.misaligned ? chip('unverified', 'Scostamento dal V1.0 (disco)') : status.fingerprintsKnown ? chip('data', 'Disco = V1.0') : chip('descriptive', 'Allineamento non verificabile'),
+        status.unsavedChanges ? chip('modified', 'Modifica non salvata') : null,
     ];
 }
 const cls = () => ui.workspace.classes.find(entry => entry.id === ui.classId) || ui.workspace.classes[0];
@@ -57,6 +57,7 @@ function control(f) {
     const changed = ui.draft.has(e.key);
     return el('div', { class: 'edit' + (changed ? ' changed' : '') }, input, e.unit ? el('span', { class: 'unit', text: e.unit }) : null,
         changed ? chip('modified', 'Bozza (non applicata)') : null,
+        e.deviates ? chip('unverified', 'Scostamento dal V1.0') : null,
         e.modified ? chip('modified', 'Applicato in memoria, non salvato') : null,
         e.modified ? el('span', { class: 'unit', text: `su disco: ${e.original}${e.unit ? ' ' + e.unit : ''}` }) : null,
         el('span', { class: 'error', 'data-err': e.key, hidden: true }));
@@ -93,10 +94,10 @@ function renderDraft() {
             el('tbody', {}, plan.items.map(item => el('tr', { class: item.valid ? null : 'row-error' },
                 el('td', { text: item.label }), el('td', { text: item.record }), el('td', { text: item.before }), el('td', { text: item.after }),
                 el('td', {}, item.valid ? null : item.error,
-                    item.baselines.length ? ` Baseline: ${item.baselines.join(', ')}.` : null,
+                    item.baselines.length ? ` Protezione attiva su: ${item.baselines.join(', ')}.` : null,
                     item.sharedWith.length ? el('span', { class: 'shared', text: `Stato condiviso: vale anche per ${item.sharedWith.join('; ')}.` }) : null)))))),
             el('p', { class: 'muted', text: `File coinvolti: ${plan.files.join(', ') || '—'} · Record: ${plan.records.join('; ') || '—'}` +
-                (plan.baselines.length ? ` · Baseline coinvolte: ${plan.baselines.join(', ')}` : '') + ` · ${plan.message}` })]
+                (plan.baselines.length ? ` · Protezioni attive coinvolte: ${plan.baselines.join(', ')}` : '') + ` · ${plan.message}` })]
             : el('p', { class: 'muted', text: 'Verifica in corso…' }),
         el('div', { class: 'actions' },
             el('button', { class: 'primary', text: 'Applica (un solo Annulla)', disabled: !plan?.canApply, onclick: applyDraft }),
@@ -104,6 +105,7 @@ function renderDraft() {
     const apply = panel.querySelector('button.primary');
     if (apply) apply.disabled = !plan?.canApply;
     showErrors();
+    refreshFormulaDrafts();
 }
 function applyDraft() {
     const label = ui.draft.size === 1 ? 'Modifica di ' + (ui.plan?.items[0]?.label || 'un campo') : `Modifica di ${ui.draft.size} campi`;
@@ -121,7 +123,10 @@ function editorBar() {
 
 function field(f) {
     const value = el('div', { class: 'value' }, f.edit ? control(f) : (f.value === '' ? '—' : f.value));
-    if (f.edit) value.append(el('span', { class: 'note', text: `Valore attuale: ${f.value}` }));
+    if (f.edit) {
+        value.append(el('span', { class: 'note', text: `Valore corrente: ${f.value}` }));
+        if (f.edit.baseline !== '') value.append(el('span', { class: f.edit.deviates ? 'note deviation' : 'note', text: `Primo bilanciamento — V1.0: ${f.edit.baseline}${f.edit.unit ? ' ' + f.edit.unit : ''}` + (f.edit.deviates ? ' · scostamento' : ' · invariato') }));
+    }
     if (f.source) value.append(el('span', { class: 'source', text: f.source }));
     if (f.note) value.append(el('span', { class: 'note', text: f.note }));
     if (f.precedence.length > 1) {
@@ -164,22 +169,132 @@ function description(text) {
         parts.length > 1 ? el('p', { class: 'muted', text: 'Le etichette tratteggiate sono macro {{fhd:…}}: il gioco le sostituisce con i valori, Studio non esegue il plugin.' }) : null];
 }
 
-// Sblocco intenzionale: elenca i record e le altre baseline che li condividono, poi chiede conferma nella pagina.
-function unlockPanel(name) {
+// Protezione facoltativa + ripristino del primo bilanciamento (passa dalla normale anteprima).
+function abilityFields(a) {
+    return [a.sections.flatMap(section => section.fields), a.effects.flatMap(effect => effect.fields), a.sustain.map(item => item.field)].flat();
+}
+function restoreV1(a) {
+    const seen = new Set();
+    for (const f of abilityFields(a)) {
+        const e = f.edit;
+        if (!e || !e.deviates || seen.has(e.key) || f.nextPhase === 'readOnly') continue;
+        seen.add(e.key);
+        ui.draft.set(e.key, e.baseline);
+    }
+    clearTimeout(ui.timer);
+    requestPlan();
+    renderDraft();
+}
+function protectionPanel(name, a) {
     const status = ui.workspace.baselines.find(entry => entry.name === name);
     if (!status) return null;
-    if (!status.locked) {
-        return el('div', { class: 'card' }, el('header', {}, el('strong', { text: `Baseline ${name} sbloccata` }),
-            el('button', { text: 'Ribloccala', onclick: () => host?.postMessage({ type: 'relock', baselines: [name] }) })),
-            el('p', { class: 'muted', text: 'Lo sblocco vale fino al riblocco o alla chiusura del progetto. Per modificare un record condiviso vanno sbloccate tutte le baseline che lo proteggono.' }));
+    const deviating = abilityFields(a).some(f => f.edit?.deviates);
+    return el('div', { class: 'card' }, el('header', {}, el('strong', { text: status.label || 'Primo bilanciamento — V1.0' }),
+        chip(status.protected ? 'protected' : 'descriptive', status.protected ? 'Protezione ATTIVA' : 'Protezione disattiva'),
+        el('button', { text: status.protected ? 'Disattiva la protezione' : 'Attiva la protezione', onclick: () => host?.postMessage({ type: status.protected ? 'unprotect' : 'protect', baselines: [name] }) }),
+        el('button', { text: 'Ripristina i valori del V1.0', disabled: !deviating, title: deviating ? 'Prepara in bozza i valori approvati: li vedi nell\'anteprima prima di applicarli' : 'Nessuno scostamento da ripristinare', onclick: () => restoreV1(a) })),
+        el('p', { class: 'muted', text: 'La baseline approvata non blocca nulla: puoi modificare ogni valore. Modificare i valori correnti non cambia il primo bilanciamento, che resta registrato e rilevato come riferimento. La protezione, se la attivi, rifiuta le modifiche ai record della baseline e a quelli che condivide.' }),
+        status.members.length ? el('p', { class: 'muted', text: 'Record della baseline: ' + status.members.map(key => key.replace(':', ' ')).join(', ') + '.' }) : null);
+}
+
+// ---- Formule e meccaniche (sola lettura) -----------------------------------------------------------
+// I modelli vengono dal contratto; i coefficienti sono i valori correnti della sessione. La pagina non contiene formule né le esegue.
+const CLASS_CHIP = { 'ATTIVA': 'editable', 'CANDIDATA': 'derived', 'SPERIMENTALE': 'unverified', 'SOSTITUITA': 'descriptive', 'NON CLASSIFICATA': 'protected' };
+const KIND = { formula: 'Formula matematica', procedure: 'Regola procedurale', code: 'Comportamento nel codice' };
+const modelOf = id => (ui.workspace.formulaCatalog?.models || []).find(m => m.id === id);
+const withUnit = (v, unit) => (v === '' || v === undefined || v === null) ? '—' : v + (unit ? ' ' + unit : '');
+const list = (items, ordered) => items && items.length ? el(ordered ? 'ol' : 'ul', { class: 'uses' }, items.map(text => el('li', { text }))) : null;
+function coefRows(app) {
+    return (app?.coefficients || []).map(c => {
+        const f = c.field, e = f?.edit;
+        return el('tr', { class: f?.unused ? 'unused' : null },
+            el('td', { text: c.symbol }), el('td', { text: c.label }),
+            el('td', { text: e ? withUnit(e.baseline, e.unit) : '—' }),
+            el('td', { text: e ? withUnit(e.original, e.unit) : '—' }),
+            el('td', { text: f ? (e ? withUnit(e.value, e.unit) : f.value) : 'assente nei dati' }),
+            el('td', { 'data-fdraft': e ? e.key : null, text: e && ui.draft.has(e.key) ? withUnit(ui.draft.get(e.key), e.unit) + ' (anteprima)' : '—' }),
+            el('td', {}, f ? [chip(f.provenance, PROVENANCE[f.provenance] || f.provenance), f.unused ? chip('unverified', 'ignorato dal gioco (ripiego)') : null, e?.deviates ? chip('unverified', 'scostamento dal V1.0') : null, e?.modified ? chip('modified', 'applicato in memoria') : null,
+                el('span', { class: 'source', text: f.source })] : chip('descriptive', 'valore predefinito del plugin')));
+    });
+}
+function modelBlock(m, app, scope) {
+    const key = scope + ':' + m.id;
+    const details = el('details', { class: 'formula' });
+    details.open = ui.openFormulas.has(key);
+    details.addEventListener('toggle', () => { if (details.open) ui.openFormulas.add(key); else ui.openFormulas.delete(key); });
+    const classes = app ? [app.classification] : [...new Set(m.uses.map(u => u.classification))];
+    details.append(el('summary', {}, el('strong', { text: m.name }), el('span', { class: 'muted', text: ` · ${m.id}` }),
+        ...classes.map(c => chip(CLASS_CHIP[c] || 'descriptive', c)), chip('derived', KIND[m.kind] || m.kind), chip('data', m.valueKind === 'nominale' ? 'valore nominale' : m.valueKind === 'effettivo' ? 'valore effettivo' : 'valore')),
+        el('div', { class: 'formula-body' },
+            el('div', { class: 'chips', 'aria-label': 'Tre informazioni indipendenti' }, chip('data', 'Runtime: ' + m.runtime.toLowerCase() + ' nel gioco'),
+                app ? chip(CLASS_CHIP[app.classification] || 'descriptive', 'Classificazione: ' + app.classification) : null, app ? chip('descriptive', 'Bilanciamento: ' + app.balance) : null),
+            app?.note ? el('p', { class: 'muted', text: app.note }) : null,
+            el('pre', { class: 'expression', text: m.expression }), el('p', { class: 'description', text: m.explanation }),
+            m.variables.length ? [el('h3', { text: 'Variabili' }), el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Simbolo', 'Significato', 'Origine', 'Unità'].map(t => el('th', { text: t })))),
+                el('tbody', {}, m.variables.map(v => el('tr', {}, el('td', { text: v.symbol }), el('td', { text: v.meaning }), el('td', { text: v.origin.name ? `${v.origin.type}: ${v.origin.name}` : v.origin.type }), el('td', { text: v.unit || '—' }))))))] : null,
+            m.coefficients.length ? [el('h3', { text: app ? 'Coefficienti del contesto' : 'Coefficienti (nomi)' }),
+                app ? el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Simbolo', 'Coefficiente', 'Primo bilanciamento V1.0', 'Su disco', 'In memoria', 'Bozza', 'Origine'].map(t => el('th', { text: t })))), el('tbody', {}, coefRows(app))))
+                    : list(m.coefficients.map(c => `${c.symbol} = ${c.label} (${c.ref})`))] : null,
+            m.constants.length ? [el('h3', { text: 'Valori fissati nel runtime (non modificabili)' }), list(m.constants.map(k => `${k.symbol}: ${k.value}${k.unit ? ' ' + k.unit : ''} · ${k.where}${k.meaning ? ' — ' + k.meaning : ''}`))] : null,
+            m.order.length ? [el('h3', { text: 'Ordine di applicazione' }), list(m.order, true)] : null,
+            m.conditions.length ? [el('h3', { text: 'Condizioni e precedenze' }), list(m.conditions)] : null,
+            m.exceptions.length ? [el('h3', { text: 'Eccezioni' }), list(m.exceptions)] : null,
+            m.interactions.length ? [el('h3', { text: 'Interazioni' }), el('ul', { class: 'uses' }, m.interactions.map(l => el('li', {}, modelOf(l.with) ? el('button', { text: modelOf(l.with).name, onclick: () => openFormula(l.with) }) : l.with, ' — ' + l.note)))] : null,
+            m.candidates?.length ? [el('h3', { text: 'Candidati e varianti non adottati' }), list(m.candidates)] : null,
+            el('h3', { text: 'Riferimenti' }),
+            list([...m.sources.map(r => r.kind === 'formulaBook' ? `FormulaBook ${r.ref}` : r.kind === 'skillBook' ? `SkillBook ${r.ref}` : r.ref), ...m.consumers.map(c => 'Runtime: ' + c.reference)])));
+    return details;
+}
+function formulasSection(apps, scope) {
+    const catalog = ui.workspace.formulaCatalog;
+    if (!catalog || catalog.status !== 'Available') return el('details', { class: 'formula' }, el('summary', { text: 'Formule e meccaniche — non disponibili' }), el('p', { class: 'muted', text: catalog?.message || 'Il contratto non contiene le formule.' }));
+    const shown = (apps || []).map(app => [modelOf(app.modelId), app]).filter(([m]) => m);
+    const open = ui.openFormulas.has(scope + ':*');
+    const section = el('details', { class: 'formulas' }, el('summary', {}, el('strong', { text: 'Formule e meccaniche' }), el('span', { class: 'muted', text: ` (${shown.length})` })),
+        shown.length === 0 ? el('p', { class: 'muted', text: 'Nessun modello pertinente descritto nel contratto per questo elemento.' }) : shown.map(([m, app]) => modelBlock(m, app, scope)),
+        catalog.unavailable.length ? el('p', { class: 'muted', text: 'Non disponibili: ' + catalog.unavailable.map(u => `${u.id} (${u.reason})`).join('; ') }) : null,
+        el('p', { class: 'muted', text: 'Descrizione, non calcolo: Studio non esegue le formule e non somma valori teorici. Il danno nominale non è il danno effettivo dopo mitigazioni e regole del runtime.' }));
+    section.open = open;
+    section.addEventListener('toggle', event => { if (event.target !== section) return; if (section.open) ui.openFormulas.add(scope + ':*'); else ui.openFormulas.delete(scope + ':*'); });
+    return section;
+}
+function openFormula(id) { ui.tab = 'formulas'; ui.fsearch = ''; ui.ffilter = ''; ui.openFormulas.add('catalogo:' + id); render(); $('formula-' + id)?.scrollIntoView(); }
+function usersOf(m) {
+    const names = [];
+    const all = ui.workspace.classes.flatMap(c => c.abilities);
+    for (const u of m.uses) {
+        for (const id of u.skills || []) { const a = all.find(x => x.id === id); if (a) names.push({ label: a.name, go: () => open(a), cls: u.classification }); }
+        for (const id of u.states || []) { const st = ui.workspace.states.find(x => x.id === id); if (st) names.push({ label: 'stato ' + st.name, go: () => showState(id), cls: u.classification }); }
+        if (u.damageModel) names.push({ label: u.damageModel === 'Qualsiasi' ? 'ogni abilità con un colpo' : 'abilità con modello ' + u.damageModel, go: null, cls: u.classification });
     }
-    const shared = status.members.map(key => ({ key, others: ui.workspace.baselines.filter(other => other.name !== name && other.members.includes(key)).map(other => other.name) }));
-    return el('details', { class: 'card' }, el('summary', { text: 'Sblocca la baseline…' }),
-        el('p', { class: 'rule', text: `Sbloccare ${name} consente di modificare questi record: ${status.members.map(key => key.replace(':', ' ')).join(', ')}.` }),
-        shared.some(entry => entry.others.length) ? el('p', { class: 'rule', text: 'Alcuni sono protetti anche da altre baseline, che restano bloccate: ' +
-            shared.filter(entry => entry.others.length).map(entry => `${entry.key.replace(':', ' ')} (${entry.others.join(', ')})`).join('; ') + '.' }) : null,
-        el('p', { class: 'rule', text: 'Il valore approvato non cambia da solo: dopo la modifica la baseline risulterà disallineata finché non viene approvata di nuovo.' }),
-        el('button', { class: 'primary', text: `Confermo: sblocca ${name}`, onclick: () => host?.postMessage({ type: 'unlock', baselines: [name], confirmed: true }) }));
+    return names;
+}
+function formulasTab(current) {
+    const catalog = ui.workspace.formulaCatalog;
+    if (!catalog || catalog.status !== 'Available') return [heading(current, 'Formule'), el('p', { class: 'empty', text: catalog?.message || 'Il contratto non contiene le formule.' }),
+        catalog?.unavailable?.length ? list(catalog.unavailable.map(u => `${u.id}: ${u.reason}`)) : null];
+    const needle = ui.fsearch.trim().toLowerCase();
+    const models = catalog.models.filter(m => (!needle || m.name.toLowerCase().includes(needle) || m.id.toLowerCase().includes(needle))
+        && (!ui.ffilter || m.uses.some(u => u.classification === ui.ffilter)));
+    const search = el('input', { type: 'search', placeholder: 'Cerca per nome o identificativo', value: ui.fsearch, 'aria-label': 'Cerca una formula' });
+    search.addEventListener('input', event => { ui.fsearch = event.target.value; render(); const box = document.querySelector('#content input[type=search]'); box?.focus(); box?.setSelectionRange(box.value.length, box.value.length); });
+    return [heading(current, 'Formule e meccaniche'),
+        el('p', { class: 'muted', text: 'Catalogo dei modelli di combattimento (contratto ' + (ui.workspace.contractMessage.replace('Contratto ', '')) + '). Sola consultazione: la classificazione è quella del FormulaBook e dipende dall\'uso; i modelli senza scheda sono «NON CLASSIFICATA».' }),
+        el('div', { class: 'edit' }, search, ['', ...Object.keys(CLASS_CHIP)].map(c => el('button', { 'aria-pressed': String(ui.ffilter === c), text: c === '' ? 'Tutte' : c, onclick: () => { ui.ffilter = c; render(); } }))),
+        models.length === 0 ? el('p', { class: 'empty', text: 'Nessun modello corrisponde alla ricerca.' }) : models.map(m => {
+            const users = usersOf(m);
+            const block = modelBlock(m, null, 'catalogo');
+            block.id = 'formula-' + m.id;
+            block.querySelector('.formula-body').prepend(el('div', { class: 'users' }, el('strong', { text: 'Usato da: ' }), users.map(u => u.go ? el('button', { text: u.label, onclick: u.go, title: u.cls }) : el('span', { class: 'chip data', text: u.label }))));
+            return block;
+        }),
+        catalog.unavailable.length ? el('p', { class: 'muted', text: 'Non disponibili: ' + catalog.unavailable.map(u => `${u.id} (${u.reason})`).join('; ') }) : null];
+}
+function refreshFormulaDrafts() {
+    document.querySelectorAll('[data-fdraft]').forEach(cell => {
+        const key = cell.getAttribute('data-fdraft');
+        cell.textContent = ui.draft.has(key) ? ui.draft.get(key) + ' (anteprima)' : '—';
+    });
 }
 
 function ability(current, a) {
@@ -189,9 +304,10 @@ function ability(current, a) {
         el('div', { class: 'lead' }, el('h1', { text: a.name }),
             el('span', { class: 'muted', text: `#${a.id} · ${a.isHex ? 'Hex' : 'Classe'} · slot ${a.slot}` }),
             a.baseline ? baselineChips(a.baseline) : null),
-        a.baseline ? unlockPanel(a.baseline) : null,
+        a.baseline ? protectionPanel(a.baseline, a) : null,
         a.description ? description(a.description) : null,
         el('div', { class: 'summary' }, summary.concat([['Impatti configurati', a.impactSummary]]).map(([label, value]) => el('div', {}, el('span', { text: label }), el('strong', { text: value })))),
+        formulasSection(a.formulas, 'a' + a.id),
         a.sections.map(section => [el('h3', { text: section.title }), section.fields.map(field)]),
         el('h3', { text: 'Effetti e stati' }),
         a.effects.length === 0 ? el('p', { class: 'muted', text: 'Nessuno stato collegato nei dati o nel contratto.' }) : a.effects.map(effectCard),
@@ -223,8 +339,9 @@ function states(current) {
         linked.length === 0 ? el('p', { class: 'empty', text: 'Nessuna abilità di questa classe è collegata a uno stato.' }) : null,
         linked.map(state => el('div', { class: 'card', id: 'state-' + state.id },
             el('header', {}, el('strong', { text: `${state.name} (${state.id})` }),
-                state.baselines.length ? chip('protected', 'Baseline: ' + state.baselines.join(', ')) : null,
-                state.baselines.length && ui.workspace.baselines.some(b => state.baselines.includes(b.name) && !b.locked) ? chip('unverified', 'almeno una sbloccata') : null),
+                state.baselines.length ? chip('data', 'Primo bilanciamento V1.0: ' + state.baselines.join(', ')) : null,
+                state.baselines.length && ui.workspace.baselines.some(b => state.baselines.includes(b.name) && b.protected) ? chip('protected', 'protezione attiva') : null),
+            formulasSection(state.formulas, 's' + state.id),
             state.fields.map(field),
             state.rules.length ? [el('h3', { text: 'Regole nel codice' }), rules(state.rules)] : null,
             el('h3', { text: 'Usato da' }), uses(state.usedBy),
@@ -269,13 +386,13 @@ function sustain(current) {
 function baselineLabel(name) {
     const status = ui.workspace.baselines.find(entry => entry.name === name);
     if (!name) return '—';
-    if (!status) return name;
-    return [name, status.locked ? 'bloccata' : 'SBLOCCATA', status.misaligned ? 'disallineata' : null, status.unsavedChanges ? 'modifica non salvata' : null].filter(Boolean).join(' · ');
+    if (!status) return 'V1.0';
+    return ['V1.0', status.protected ? 'protezione attiva' : null, status.misaligned ? 'scostamento' : null, status.unsavedChanges ? 'modifica non salvata' : null].filter(Boolean).join(' · ');
 }
 
 function baselineStateWord(name) {
     const status = ui.workspace.baselines.find(entry => entry.name === name);
-    return status && !status.locked ? 'sbloccata' : 'bloccata';
+    return status && status.protected ? 'protetta' : 'V1.0';
 }
 
 function open(a) {
@@ -333,7 +450,7 @@ function render() {
         return button;
     }));
     const master = renderAbilities(current);
-    const body = master || ({ general, progression, states, balance })[ui.tab](current);
+    const body = master || ({ general, progression, states, balance, formulas: formulasTab })[ui.tab](current);
     $('content').replaceChildren(...[body].flat(Infinity).filter(Boolean));
     const list = ui.workspace.diagnostics;
     $('diagnostics-toggle').textContent = `Diagnostica (${list.length})`;
