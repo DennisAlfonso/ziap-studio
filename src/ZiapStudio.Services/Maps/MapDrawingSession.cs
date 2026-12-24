@@ -117,7 +117,7 @@ public sealed class MapDrawingSession(JsonObject root,string? draftHash,string? 
         m.Native=native;m.Cells=next;m.Entry=compiled;m.Error=null;m.History.Clear();m.Cursor=0;m.WasPresent=true;
         Working["maps"]![id.ToString()]=compiled.DeepClone();Revision++;return dropped;
     }
-    public void Apply(int id,IReadOnlyList<FusionMapCell> cells,JsonArray tilesets,int tileSize,int revision)
+    public void Apply(int id,IReadOnlyList<FusionMapCell> cells,JsonArray tilesets,int tileSize,int revision,object? attached=null)
     {
         Safety.AssertEditable();
         if(Saving||revision!=Revision)throw new InvalidOperationException("Il disegno è cambiato: ripeti il tratto.");
@@ -133,10 +133,10 @@ public sealed class MapDrawingSession(JsonObject root,string? draftHash,string? 
             FusionMapCell? value=source.TileId==m.Native["data"]![index]!.GetValue<int>()&&(source.TileId==0||source.TilesetId==m.Native["tilesetId"]!.GetValue<int>())?null:source;
             if(old==value)continue;before[index]=old;after[index]=value;if(value is null)next.Remove(index);else next[index]=value;
         }
-        if(before.Count==0)return;
+        if(before.Count==0&&attached is null)return;
         var compiled=FusionMapRuntimeService.Compile(m.Native,tilesets,tileSize,next.Values.ToArray());
         Safety.AssertEditable();
-        m.Cells=next;m.Entry=compiled;m.History.RemoveRange(m.Cursor,m.History.Count-m.Cursor);m.History.Add(new(before,after));m.Cursor++;
+        m.Cells=next;m.Entry=compiled;m.History.RemoveRange(m.Cursor,m.History.Count-m.Cursor);m.History.Add(new(before,after){Attached=attached});m.Cursor++;
         while(m.History.Count>100||m.History.Sum(h=>h.Before.Count)>1_000_000){m.History.RemoveAt(0);m.Cursor--;}
         UpdateWorking(id,m);Revision++;
     }
@@ -152,11 +152,14 @@ public sealed class MapDrawingSession(JsonObject root,string? draftHash,string? 
         Apply(id,cells,tilesets,tileSize,revision);
     }
     public bool Redo(int id,JsonArray tilesets,int tileSize)=>Move(id,true,tilesets,tileSize);
+    /// <summary>Ciò che accompagnava il tratto appena annullato o ripetuto (le quote di uno stampo).</summary>
+    public object? LastMoved {get;private set;}
     private bool Move(int id,bool redo,JsonArray tilesets,int tileSize)
     {
         Safety.AssertEditable();
         if(Saving||!_maps.TryGetValue(id,out var m)||m.Error is not null||!(redo?CanRedo(id):CanUndo(id)))return false;
         var operation=m.History[redo?m.Cursor++:--m.Cursor];
+        LastMoved=operation.Attached;
         foreach(var (index,value) in redo?operation.After:operation.Before)if(value is null)m.Cells.Remove(index);else m.Cells[index]=value;
         m.Entry=FusionMapRuntimeService.Compile(m.Native,tilesets,tileSize,m.Cells.Values.ToArray());UpdateWorking(id,m);Revision++;return true;
     }
@@ -172,5 +175,5 @@ public sealed class MapDrawingSession(JsonObject root,string? draftHash,string? 
         public Dictionary<int,FusionMapCell> Cells {get;set;}=cells;public string? Error {get;set;}=error;
         public List<Operation> History {get;}=[];public int Cursor {get;set;}
     }
-    private sealed record Operation(Dictionary<int,FusionMapCell?> Before,Dictionary<int,FusionMapCell?> After);
+    private sealed record Operation(Dictionary<int,FusionMapCell?> Before,Dictionary<int,FusionMapCell?> After){public object? Attached {get;init;}}
 }

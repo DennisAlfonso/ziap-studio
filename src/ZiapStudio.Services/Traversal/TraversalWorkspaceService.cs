@@ -53,6 +53,35 @@ public sealed class TraversalWorkspaceService(FileSystemService files, AtomicJso
         return map;
     }
 
+    /// <summary>Cambia le quote di una mappa direttamente nel file (per Disegno). Restituisce il file prima e dopo.</summary>
+    public async Task<(string? Before, string After)> ChangeAsync(string projectPath, int id, Func<JsonObject?, JsonObject?> change, CancellationToken token = default)
+    {
+        if (writer is null) throw new InvalidOperationException("Scrittura del Traversal non configurata.");
+        var path = Path.Combine(projectPath, TraversalFile.RelativePath);
+        var bytes = files.FileExists(path) ? await files.ReadAllBytesAsync(path, token) : null;
+        var root = bytes is null ? TraversalFile.Empty() : TraversalFile.Parse(bytes);
+        var maps = root["maps"]!.AsObject(); var key = id.ToString();
+        var next = change(maps[key]?.DeepClone() as JsonObject);
+        if (JsonNode.DeepEquals(next, maps[key])) return (bytes is null ? null : Hash(bytes), bytes is null ? "" : Hash(bytes));
+        if (next is null) maps.Remove(key);
+        else
+        {
+            var map = Parse(await files.ReadAllBytesAsync(MapPath(projectPath, id), token)).AsObject();
+            TraversalFile.ValidateEntry(next, map["width"]!.GetValue<int>(), map["height"]!.GetValue<int>());
+            maps[key] = next;
+        }
+        var output = TraversalFile.Serialize(root);
+        if (bytes is not null) await writer.WriteAsync(path, output, Hash(bytes), token);
+        else { Directory.CreateDirectory(Path.GetDirectoryName(path)!); await writer.WriteNewAsync(path, output, token); }
+        return (bytes is null ? null : Hash(bytes), Hash(output));
+    }
+
+    public async Task<JsonObject?> EntryAsync(string projectPath, int id, CancellationToken token = default)
+    {
+        var path = Path.Combine(projectPath, TraversalFile.RelativePath);
+        return files.FileExists(path) ? TraversalFile.Parse(await files.ReadAllBytesAsync(path, token))["maps"]![id.ToString()]?.DeepClone() as JsonObject : null;
+    }
+
     /// <summary>I tile di Disegno per una mappa: la bozza se c'è, altrimenti ciò che è applicato nel gioco.
     /// Un file illeggibile non impedisce di lavorare sulle quote.</summary>
     public async Task<JsonObject?> DrawingAsync(TraversalWorkspaceDocument document, int id, CancellationToken token = default)

@@ -35,6 +35,55 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
         ExternalSurfacesCloseRequested?.Invoke(this,EventArgs.Empty);
     }
     public bool IsDirty=>_session?.IsDirty==true;
+    /// <summary>Le quote del Traversal di una mappa: le collega la finestra principale (scheda Quote aperta, altrimenti il file).</summary>
+    public Func<int,Task<JsonObject?>>? ReadQuotes {get;set;}
+    public Func<int,Func<JsonObject?,JsonObject?>,Task>? ChangeQuotes {get;set;}
+    /// <summary>La scrittura delle quote in corso e ciò che va detto a chi disegna.</summary>
+    public Task<string?> QuoteWork {get;private set;}=Task.FromResult<string?>(null);
+    private sealed class StampQuotes(int mapId,JsonObject quotes,int x,int y,int width,int height)
+    {
+        public int MapId=>mapId;
+        public ZiapStudio.Services.Traversal.TraversalPlacement? Plan;
+        private bool _existed;
+        // La posa si decide una volta, sulle quote che si vedono: poi file e scheda aperta aggiungono le stesse righe.
+        public void Decide(JsonObject? current){_existed=current is not null;Plan=ZiapStudio.Services.Traversal.TraversalStamp.Plan(current,quotes,x,y,width,height);}
+        public JsonObject? Add(JsonObject? entry)=>ZiapStudio.Services.Traversal.TraversalStamp.Add(entry,Plan!,width,height);
+        public JsonObject? Remove(JsonObject? entry)=>Plan is null?entry:ZiapStudio.Services.Traversal.TraversalStamp.Remove(entry,Plan,_existed,width,height);
+    }
+    private void MoveQuotes(StampQuotes stamp,bool add)
+    {
+        var previous=QuoteWork;
+        QuoteWork=Run();
+        async Task<string?> Run()
+        {
+            await previous;
+            if(ChangeQuotes is null)return null;
+            try
+            {
+                if(!add){await ChangeQuotes(stamp.MapId,stamp.Remove);return "Tolte anche le quote dello stampo.";}
+                if(stamp.Plan is null)stamp.Decide(ReadQuotes is null?null:await ReadQuotes(stamp.MapId));
+                var placed=stamp.Plan!;
+                if(placed.Count>0)await ChangeQuotes(stamp.MapId,stamp.Add);
+                return $"Quote salvate (piattaforme: {placed.Surfaces.Count}, pareti: {placed.Walls.Count})"+(placed.Skipped>0?$" · {placed.Skipped} fuori mappa, saltate":"")+".";
+            }
+            catch(Exception e){return "Disegno fatto, ma le quote no: "+e.Message;}
+        }
+    }
+    /// <summary>Incolla con le quote: quelle dello stampo, o quelle dell'area da cui si è copiato.</summary>
+    public async Task PasteAsync(int id,IReadOnlyList<FusionMapCell> cells,int revision,JsonObject stamp)
+    {
+        var quotes=stamp["quotes"] as JsonObject??await QuotesAsync(stamp["origin"] as JsonObject);
+        if(quotes is null){Apply(id,cells,revision);return;}
+        if(id!=_mapId||_session is null)throw new InvalidOperationException("Mappa non più selezionata.");
+        ZiapStudio.Services.Traversal.TraversalFile.ValidateEntry(quotes.DeepClone().AsObject(),256,256);
+        var native=_session.Native(id);
+        var attached=new StampQuotes(id,quotes.DeepClone().AsObject(),stamp["x"]!.GetValue<int>(),stamp["y"]!.GetValue<int>(),native["width"]!.GetValue<int>(),native["height"]!.GetValue<int>());
+        _session.Apply(id,cells,document.Tilesets,document.TileSize,revision,attached);Changed();
+        MoveQuotes(attached,true);
+    }
+    private async Task<JsonObject?> QuotesAsync(JsonObject? origin)=>origin is null||ReadQuotes is null?null:
+        ZiapStudio.Services.Traversal.TraversalStamp.Extract(await ReadQuotes(origin["mapId"]!.GetValue<int>()),
+            origin["x"]!.GetValue<int>(),origin["y"]!.GetValue<int>(),origin["width"]!.GetValue<int>(),origin["height"]!.GetValue<int>());
     public JsonObject? DrawingEntry(int id)=>_session?.LoadedMaps.Contains(id)==true?_session.Entry(id).DeepClone().AsObject():null;
     public bool CanUndo=>_session?.CanUndo(_mapId)==true;
     public bool CanRedo=>_session?.CanRedo(_mapId)==true;
@@ -52,6 +101,12 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
     public async Task<object> MutateLibraryAsync(JsonObject request)
     {
         if(_library is null)throw new InvalidOperationException("Ricarica la biblioteca prima di modificarla.");
+        if(request["payload"] is JsonObject payload&&payload["origin"] is JsonObject origin)
+        {
+            var copy=request.DeepClone().AsObject();var content=copy["payload"]!.AsObject();content.Remove("origin");content.Remove("quotes");
+            if(await QuotesAsync(origin) is { } quotes)content["quotes"]=quotes;
+            request=copy;
+        }
         await service.Library.MutateAsync(document.ProjectPath,_library,request,document.Tilesets);
         return service.Library.State(document.ProjectPath,_library,document.Tilesets);
     }
@@ -108,7 +163,7 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
     public bool Redo()=>MoveHistory(true);
     private bool MoveHistory(bool redo)
     {
-        try{var changed=_session is not null&&(redo?_session.Redo(_mapId,document.Tilesets,document.TileSize):_session.Undo(_mapId,document.Tilesets,document.TileSize));if(changed)Changed();return changed;}
+        try{var changed=_session is not null&&(redo?_session.Redo(_mapId,document.Tilesets,document.TileSize):_session.Undo(_mapId,document.Tilesets,document.TileSize));if(changed){Changed();if(_session!.LastMoved is StampQuotes stamp)MoveQuotes(stamp,redo);}return changed;}
         catch(ProjectWriteException){RefreshSafety();return false;}
     }
     public async Task<DocumentSaveResult> SaveAsync()

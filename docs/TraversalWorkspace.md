@@ -35,6 +35,12 @@ Le altre mappe e i campi sconosciuti sono conservati; un elemento per riga.
 **Con Disegno:** la pagina mostra i tile disegnati (bozza o applicati, anche non salvati se la scheda Disegno è aperta),
 «Continua in…» passa dall'uno all'altro sulla stessa mappa, punto e zoom, e «Prova da qui» porta con sé il disegno.
 
+**Stampi con le quote:** uno stampo salvato in Disegno da un’area porta le superfici e le pareti che stanno
+**per intero** nell’area (non il terreno più grande, né cadute, eventi o punto sicuro). Posandolo, le quote si
+aggiungono subito a `traversal.json` con nomi liberi (Annulla e Ripeti valgono anche per loro); vale pure per
+copia e incolla. Il disegno resta una bozza: scartandola, le quote restano e vanno tolte da Quote. La mappa va
+comunque accesa da Quote.
+
 **Semplificazioni:** «＋ Piattaforma» in alto nasce con la parete sotto, che la segue (casella «Chiusa sotto»); la rampa
 prende le altezze da ciò che collega; ogni altezza ha le scorciatoie 0/48/96/144 e dice come ci si sale; «Dettagli» ed
 «Elementi» sono chiusi finché non servono; «Accendi il Traversal su questa mappa» scrive la nota (se RPG Maker è aperto,

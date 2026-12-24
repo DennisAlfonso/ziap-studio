@@ -81,6 +81,38 @@ public sealed class TraversalDocumentViewModel : INotifyPropertyChanged
         finally { _saving = false; Changed(); }
     }
 
+    /// <summary>Le quote come si vedono ora nella scheda, anche non salvate.</summary>
+    public JsonObject? CurrentEntry(int mapId) => Entry(mapId) as JsonObject;
+
+    /// <summary>Uno stampo posato da Disegno: va subito nel file e nella scheda, senza salvare le altre modifiche in sospeso.</summary>
+    public async Task ChangeFromDrawingAsync(int mapId, Func<JsonObject?, JsonObject?> change)
+    {
+        if (_saving) throw new InvalidOperationException("Attendi il salvataggio delle quote.");
+        _saving = true;
+        try
+        {
+            var (before, after) = await _service.ChangeAsync(Document.ProjectPath, mapId, change);
+            // Un file cambiato altrove resta un conflitto: la nuova impronta si accetta solo se si partiva da quella letta.
+            if (before == _hash) _hash = after.Length == 0 ? _hash : after;
+            var key = mapId.ToString();
+            foreach (var (text, apply) in new[] { (_saved, (Action<string>)(s => _saved = s)), (_working.ToJsonString(), s => _working = JsonNode.Parse(s)!.AsObject()) })
+            {
+                var root = JsonNode.Parse(text)!.AsObject(); var maps = root["maps"]!.AsObject();
+                var next = change(maps[key]?.DeepClone() as JsonObject);
+                if (JsonNode.DeepEquals(next, maps[key])) continue;
+                if (next is null) maps.Remove(key); else maps[key] = next;
+                apply(root.ToJsonString());
+            }
+            // I passi di Annulla di questa mappa sono precedenti allo stampo: ripristinarli lo cancellerebbe.
+            foreach (var stack in new[] { _undo, _redo })
+            {
+                var keep = stack.Where(s => s.Map != key).Reverse().ToList();
+                stack.Clear(); foreach (var step in keep) stack.Push(step);
+            }
+        }
+        finally { _saving = false; Changed(); }
+    }
+
     /// <summary>La prova usa il file su disco: prima va salvato.</summary>
     public async Task<MapPlaytestScene> PlaytestSceneAsync(int mapId)
     {

@@ -44,7 +44,7 @@
                 const canvas = node('canvas'); canvas.width = 128; canvas.height = 96; canvas.setAttribute('aria-hidden', 'true');
                 button.dataset.libraryId = entry.id; button.dataset.issue = String(!!data.issues?.[entry.id]);
                 button.title = data.issues?.[entry.id] || (entry.kind === 'stamp' ? 'Posiziona lo stampo sulla mappa' : 'Usa questo materiale come pennello');
-                button.append(canvas, node('strong', entry.name), node('span', entry.kind === 'stamp' ? `${entry.payload.width} × ${entry.payload.height} · livelli ${entry.payload.layers.map(l => l.z + 1).join(', ')}` : `${entry.payload.brush[0].length} × ${entry.payload.brush.length} · materiale`, 'muted'));
+                button.append(canvas, node('strong', entry.name), node('span', entry.kind === 'stamp' ? `${entry.payload.width} × ${entry.payload.height} · livelli ${entry.payload.layers.map(l => l.z + 1).join(', ')}${entry.payload.quotes ? ' · con quote' : ''}` : `${entry.payload.brush[0].length} × ${entry.payload.brush.length} · materiale`, 'muted'));
                 button.onclick = async () => {
                     if (busy || blocked || button.dataset.issue === 'true') return;
                     busy = true; controls();

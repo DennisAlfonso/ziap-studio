@@ -83,6 +83,12 @@ public sealed class MapDrawingEditorView : UserControl
         if(e.PropertyName==nameof(MapDrawingDocumentViewModel.IsDetached))Post(new{type="windowState",detached=_model?.IsDetached==true});
         else Post(new{type="editing",state=_model?.EditingState()});
     }
+    private async Task QuoteNoticeAsync(int generation)
+    {
+        var work=_model!.QuoteWork;if(work.IsCompletedSuccessfully&&work.Result is null)return;
+        var message=await work;
+        if(generation==_generation&&message is not null)Post(new{type="quotes",message});
+    }
     private async void Message(object? sender,CoreWebView2WebMessageReceivedEventArgs args)
     {
         if(_model is null||_closed)return;var generation=_generation;int? request=null;
@@ -109,8 +115,11 @@ public sealed class MapDrawingEditorView : UserControl
                 case "loadMap":var data=await _model.LoadMapAsync(m["mapId"]!.GetValue<int>());if(generation==_generation)Post(new{type="map",requestId=request,data,state=_model.EditingState()});break;
                 case "edit":
                     var cells=m["cells"]!.AsArray().Select(c=>new FusionMapCell(c![0]!.GetValue<int>(),c[1]!.GetValue<int>(),c[2]!.GetValue<int>(),c[3]!.GetValue<int>(),c[4]!.GetValue<int>())).ToArray();
-                    _model.Apply(m["mapId"]!.GetValue<int>(),cells,m["revision"]!.GetValue<int>());Post(new{type="ack",requestId=request,state=_model.EditingState()});break;
-                case "undo":if(!_model.Undo())Post(new{type="editing",state=_model.EditingState()});break;
+                    if(m["stamp"] is JsonObject stamp)await _model.PasteAsync(m["mapId"]!.GetValue<int>(),cells,m["revision"]!.GetValue<int>(),stamp);
+                    else _model.Apply(m["mapId"]!.GetValue<int>(),cells,m["revision"]!.GetValue<int>());
+                    if(generation!=_generation)break;
+                    Post(new{type="ack",requestId=request,state=_model.EditingState()});await QuoteNoticeAsync(generation);break;
+                case "undo":if(!_model.Undo())Post(new{type="editing",state=_model.EditingState()});else await QuoteNoticeAsync(generation);break;
                 case "realign":
                     var realigned=await _model.RealignAsync(m["mapId"]!.GetValue<int>(),m["keep"]!.GetValue<bool>());
                     if(generation==_generation)Post(new{type="realigned",requestId=request,message=realigned,state=_model.EditingState()});break;
@@ -118,7 +127,7 @@ public sealed class MapDrawingEditorView : UserControl
                     var area=m["area"]!.AsObject();
                     _model.RestoreOriginal(m["mapId"]!.GetValue<int>(),area["x"]!.GetValue<int>(),area["y"]!.GetValue<int>(),area["width"]!.GetValue<int>(),area["height"]!.GetValue<int>(),m["layers"]!.AsArray().Select(n=>n!.GetValue<int>()).ToArray(),m["revision"]!.GetValue<int>());
                     Post(new{type="ack",requestId=request,state=_model.EditingState()});break;
-                case "redo":if(!_model.Redo())Post(new{type="editing",state=_model.EditingState()});break;
+                case "redo":if(!_model.Redo())Post(new{type="editing",state=_model.EditingState()});else await QuoteNoticeAsync(generation);break;
                 case "save":var saved=await _model.SaveFromUiAsync();if(generation==_generation)Post(new{type="result",message=saved?.Message??"Bozza salvata.",state=_model.EditingState()});break;
                 case "publish":var result=await _model.PublishAsync();if(generation==_generation)Post(new{type="result",message=result.Message??"Pubblicazione non completata.",status=result.Status.ToString(),state=_model.EditingState(),comparison=_model.ComparisonState()});break;
                 case "revalidate":await _model.RevalidateAsync();if(generation==_generation)Post(new{type="revalidated",state=_model.EditingState()});break;

@@ -118,6 +118,7 @@
         if(sharedContext.receive(message))return;
         try{
             if(message.type==='library'||message.type==='libraryError'){library.receive(message);return;}
+            if(message.type==='quotes'){notice(message.message);return;}
             if(mapPlaytest.receive(message))return;
             if(message.type==='bootstrap'){await initialize(message);return;}
             if(message.type==='realigned'){state.pending=false;state.afterLoad=message.message;state.error=null;loadMap(state.mapId);return;}
@@ -317,7 +318,9 @@
         else{state.model.paint(author.line(stroke.last,point),b,state.layer,{erase:stroke.tool==='erase',fixed});}
         stroke.last=point;rebuild();
     }
-    function commit(before){const cells=state.model.changesFrom(before);if(!cells.length)return;state.pending=true;controls();post({type:'edit',mapId:state.mapId,revision:state.revision,cells,requestId:++serial});}
+    function commit(before,stamp){const cells=state.model.changesFrom(before);if(!cells.length&&!stamp)return;state.pending=true;controls();post({type:'edit',mapId:state.mapId,revision:state.revision,cells,stamp,requestId:++serial});}
+    // Da dove viene un'area copiata: lo Studio ne ricava le quote del Traversal.
+    const copied=(area,layers)=>({...displayModel().copyArea(area,layers),origin:{mapId:state.mapId,x:area.x,y:area.y,width:area.width,height:area.height}});
     function cancelStroke(){if(state.stroke?.select)state.area=state.stroke.beforeArea;else if(state.stroke&&!state.stroke.pan){state.model=state.stroke.before;rebuild();}state.stroke=null;$('viewport').classList.remove('dragging');drawArea();}
     function areaLayers(){return state.copyLayers.map((on,z)=>on&&state.visible[z]?z:-1).filter(z=>z>=0);}
     function areaReady(){return !!state.model&&!state.pending&&!state.loading&&!state.safety.blocked&&!state.error&&!state.stroke;}
@@ -339,11 +342,11 @@
     }
     async function refreshAreaPreview(){try{await rebuild();}catch(error){if(state.tool==='paste')setTool('select');notice(error.message);}}
     function copyArea(){if(!areaReady()||!state.area||!areaLayers().length||state.tool==='paste')return;
-        state.clipboard=displayModel().copyArea(state.area,areaLayers());post({type:'clipboard',clipboard:state.clipboard});
+        state.clipboard=copied(state.area,areaLayers());post({type:'clipboard',clipboard:state.clipboard});
         notice(`Area copiata: ${state.clipboard.width} × ${state.clipboard.height} tile · livelli ${state.clipboard.layers.map(l=>l.z+1).join(', ')}.`);controls();remember();
     }
     function libraryStamp(){
-        if(state.tool!=='paste'&&state.area&&areaLayers().length)return state.model.copyArea(state.area,areaLayers());
+        if(state.tool!=='paste'&&state.area&&areaLayers().length)return copied(state.area,areaLayers());
         return state.clipboard&&structuredClone(state.clipboard);
     }
     async function useLibrary(entry){
@@ -376,7 +379,7 @@
     }
     function pasteArea(point){if(!areaReady()||!state.clipboard||!state.clipboard.layers.some(l=>areaLayers().includes(l.z)))return;const clip=state.clipboard,box=author.area(point,{x:point.x+clip.width-1,y:point.y+clip.height-1},state.map.width,state.map.height);if(!box)return;
         try{const before=state.model,next=before.fork().pasteArea(clip,point.x,point.y,{layers:areaLayers(),ignoreEmpty:state.ignoreEmpty});
-            state.model=next;state.area=box;setTool('select');notice();rebuild();commit(before);remember();
+            state.model=next;state.area=box;setTool('select');notice();rebuild();commit(before,clip.quotes||clip.origin?{x:point.x,y:point.y,quotes:clip.quotes,origin:clip.origin}:undefined);remember();
         }catch(error){notice(error.message);}
     }
     function clearArea(){if(state.pending||state.loading)return;const wasPaste=state.tool==='paste';cancelStroke();if(wasPaste){setTool('select');notice();}else state.area=null;controls();drawArea();remember();}

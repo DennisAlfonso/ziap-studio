@@ -465,6 +465,16 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         !((SelectedDocument.EditSession is not null || SelectedDocument.Classes is not null || SelectedDocument.Lighting is not null || SelectedDocument.FusionEnemy is not null || SelectedDocument.Prismatic is not null || SelectedDocument.DropTables is not null || SelectedDocument.Appearance is not null) &&
           _projectWriteCoordinator?.SafetyState is ProjectSafetyState.ProtectedCoexistence or ProjectSafetyState.RevalidationRequired);
 
+    /// <summary>Le quote che Disegno porta con gli stampi: passano dalla scheda Quote se è aperta, altrimenti dal file.</summary>
+    private void ConnectQuotes(MapDrawingDocumentViewModel drawing, string projectPath)
+    {
+        var files = new FileSystemService();
+        var service = new ZiapStudio.Services.Traversal.TraversalWorkspaceService(files, new AtomicJsonFileWriter(files, _projectWriteCoordinator));
+        TraversalDocumentViewModel? Open() => OpenDocuments.Select(d => d.Traversal).FirstOrDefault(t => t?.Document.ProjectPath == projectPath);
+        drawing.ReadQuotes = async id => Open() is { } tab ? tab.CurrentEntry(id) : await service.EntryAsync(projectPath, id);
+        drawing.ChangeQuotes = async (id, change) => { if (Open() is { } tab) await tab.ChangeFromDrawingAsync(id, change); else await service.ChangeAsync(projectPath, id, change); };
+    }
+
     public bool CanSaveAll => CanInteract && OpenDocuments.Any(document => document.IsDirty) &&
         !OpenDocuments.Any(document => (document.EditSession?.IsDirty == true || document.Classes?.IsDirty == true || document.Lighting?.IsDirty == true || document.FusionEnemy?.IsDirty == true || document.Prismatic?.IsDirty == true || document.DropTables?.IsDirty == true || document.Appearance?.IsDirty == true) &&
             _projectWriteCoordinator?.SafetyState is ProjectSafetyState.ProtectedCoexistence or ProjectSafetyState.RevalidationRequired);
@@ -1557,6 +1567,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 tab=DocumentTabViewModel.CreateMapDrawing(mapDrawingDocument,new MapDrawingDocumentViewModel(mapDrawingDocument,
                     new ZiapStudio.Services.Maps.MapDrawingWorkspaceService(files,new AtomicJsonFileWriter(files,_projectWriteCoordinator),_projectWriteCoordinator)));
                 tab.MapDrawing!.SaveHandler=()=>SaveDocumentAsync(tab);
+                ConnectQuotes(tab.MapDrawing!, mapDrawingDocument.ProjectPath);
             }
             else if (document is CollisionWorkspaceDocument collisionDocument)
             {

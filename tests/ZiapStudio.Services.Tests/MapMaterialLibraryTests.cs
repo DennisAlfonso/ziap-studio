@@ -48,6 +48,18 @@ public sealed class MapMaterialLibraryTests
         Assert.Equal("{\"events\":[null],\"note\":\"keep\"}", File.ReadAllText(Path.Combine(w.RootPath, "data/Map001.json")));
     }
 
+    [Fact]
+    public async Task StampsKeepTheirTraversalQuotesAndRejectOnesOutsideTheStamp()
+    {
+        using var w = new TestWorkspace(); var (service, tilesets, _) = Setup(w); var s = await service.LoadAsync(w.RootPath);
+        var request = Add(s);
+        request["payload"]!["quotes"] = JsonNode.Parse("{\"surfaces\":[{\"id\":\"piano-1\",\"z\":48,\"x\":0,\"y\":0,\"w\":2,\"h\":1}],\"walls\":[]}");
+        await service.MutateAsync(w.RootPath, s, request, tilesets);
+        Assert.NotNull((await service.LoadAsync(w.RootPath)).Data["entries"]![0]!["payload"]!["quotes"]);
+        var outside = Add(s); outside["payload"]!["quotes"] = JsonNode.Parse("{\"surfaces\":[{\"id\":\"a\",\"z\":0,\"x\":1,\"y\":0,\"w\":2,\"h\":1}]}");
+        await Assert.ThrowsAnyAsync<Exception>(() => service.MutateAsync(w.RootPath, s, outside, tilesets));
+    }
+
     [Theory]
     [InlineData("duplicateLayer")][InlineData("badShape")][InlineData("unknownSource")][InlineData("name")][InlineData("raggedBrush")]
     public async Task InvalidRequestsNeverPartiallyMutateLibrary(string fault)

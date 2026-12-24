@@ -162,6 +162,9 @@ public sealed class MapMaterialLibraryService(FileSystemService files, AtomicJso
             }
         }
         else throw new JsonException("Tipo di elemento non supportato.");
+        // Le quote del Traversal che accompagnano uno stampo: stesse regole del file di gioco, dentro l'area.
+        if (payload["quotes"] is { } quotes)
+            ZiapStudio.Services.Traversal.TraversalFile.ValidateEntry(quotes.DeepClone() as JsonObject ?? throw new JsonException("Quote dello stampo non valide."), width, height);
         return (width, height, cells);
     }
 
