@@ -1,0 +1,72 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using ZiapStudio.Core.Documents;
+using ZiapStudio.Core.Models;
+using ZiapStudio.Services.Editing;
+using ZiapStudio.Services.ProjectSafety;
+
+namespace ZiapStudio.Services.Traversal;
+
+public sealed class TraversalWorkspaceService(FileSystemService files, AtomicJsonFileWriter? writer = null)
+{
+    private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    private static string MapPath(string root, int id) => Path.Combine(root, "data", $"Map{id:000}.json");
+    private static JsonNode Parse(byte[] bytes) => JsonNode.Parse(bytes.AsSpan().StartsWith(System.Text.Encoding.UTF8.Preamble) ? bytes.AsSpan(3) : bytes.AsSpan())!;
+    private static bool Enabled(JsonObject map) => map["note"]?.GetValue<string>().Contains("<fusionTraversal:on>", StringComparison.OrdinalIgnoreCase) == true;
+
+    public async Task<TraversalWorkspaceDocument> LoadAsync(ZiapProject project, DocumentDescriptor descriptor, CancellationToken token = default)
+    {
+        var path = Path.Combine(project.Path, TraversalFile.RelativePath);
+        var bytes = files.FileExists(path) ? await files.ReadAllBytesAsync(path, token) : null;
+        var infos = Parse(await files.ReadAllBytesAsync(Path.Combine(project.Path, "data", "MapInfos.json"), token)).AsArray();
+        var maps = new List<TraversalMapInfo>();
+        foreach (var info in infos.OfType<JsonObject>().OrderBy(m => m["order"]?.GetValue<int>() ?? 0))
+        {
+            var id = info["id"]?.GetValue<int>() ?? 0;
+            if (id <= 0 || !files.FileExists(MapPath(project.Path, id))) continue;
+            var map = Parse(await files.ReadAllBytesAsync(MapPath(project.Path, id), token)).AsObject();
+            maps.Add(new(id, info["name"]?.GetValue<string>() ?? $"Mappa {id:000}", Enabled(map)));
+        }
+        var registry = Path.Combine(project.Path, "js", "plugins.js");
+        return new()
+        {
+            Descriptor = descriptor, ProjectPath = project.Path, Maps = maps,
+            Root = bytes is null ? TraversalFile.Empty() : TraversalFile.Parse(bytes),
+            ContentHash = bytes is null ? null : Hash(bytes),
+            RuntimeInstalled = files.FileExists(registry) && System.Text.RegularExpressions.Regex.IsMatch(
+                System.Text.Encoding.UTF8.GetString(await files.ReadAllBytesAsync(registry, token)),
+                "FHD_TraversalMaps\"\\s*,\\s*\"status\"\\s*:\\s*true"),
+        };
+    }
+
+    /// <summary>La mappa RPG Maker (in sola lettura) con i nomi dei fogli del suo tileset.</summary>
+    public async Task<JsonObject> MapAsync(TraversalWorkspaceDocument document, int id, CancellationToken token = default)
+    {
+        if (!document.Maps.Any(m => m.Id == id)) throw new InvalidOperationException("Mappa non disponibile nel progetto.");
+        var map = Parse(await files.ReadAllBytesAsync(MapPath(document.ProjectPath, id), token)).AsObject();
+        if ((map["width"]?.GetValue<int>() ?? 0) <= 0 || (map["height"]?.GetValue<int>() ?? 0) <= 0 || map["data"] is not JsonArray || map["events"] is not JsonArray)
+            throw new JsonException("Dati della mappa incompleti.");
+        return map;
+    }
+
+    /// <summary>Scrive il file solo se sul disco è ancora quello letto. Restituisce l'impronta nuova.</summary>
+    public async Task<string> SaveAsync(TraversalWorkspaceDocument document, JsonObject root, string? expectedHash)
+    {
+        if (writer is null) throw new InvalidOperationException("Scrittura del Traversal non configurata.");
+        foreach (var (key, node) in root["maps"]!.AsObject())
+        {
+            var map = await MapAsync(document, int.Parse(key));
+            TraversalFile.ValidateEntry(node!.AsObject(), map["width"]!.GetValue<int>(), map["height"]!.GetValue<int>());
+        }
+        var bytes = TraversalFile.Serialize(root);
+        var path = Path.Combine(document.ProjectPath, TraversalFile.RelativePath);
+        if (expectedHash is not null) await writer.WriteAsync(path, bytes, expectedHash);
+        else
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await writer.WriteNewAsync(path, bytes);
+        }
+        return Hash(bytes);
+    }
+}

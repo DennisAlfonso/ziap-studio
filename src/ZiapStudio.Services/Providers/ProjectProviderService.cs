@@ -32,6 +32,7 @@ public sealed class ProjectProviderService
             new CollisionIntegrationProvider(fileSystem),
             new MapDrawingIntegrationProvider(fileSystem),
             new MapLinksIntegrationProvider(fileSystem),
+            new TraversalIntegrationProvider(fileSystem),
         ]);
     }
 

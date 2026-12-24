@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://project.ziap https://studio.ziap; script-src 'self' https://project.ziap https://studio.ziap 'unsafe-eval'; style-src 'self' https://studio.ziap; img-src 'self' https://project.ziap https://studio.ziap blob: data:; connect-src https://project.ziap; worker-src blob:">
+<title>Quote · ZIAP Studio</title><link rel="stylesheet" href="https://studio.ziap/EditorUi/editor-ui.css"><link rel="stylesheet" href="traversal.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/map-playtest.css"></head>
+<body>
+<header><span class="brand-mark">Z</span><strong>Quote</strong><span id="identity"></span><span class="grow"></span>
+<div class="document-actions"><button id="undo" title="Annulla (Ctrl+Z)">↶ Annulla</button><button id="redo" title="Ripeti (Ctrl+Y)">↷ Ripeti</button><button id="save" class="primary">Salva</button></div></header>
+<div id="notice" role="status" hidden></div>
+<main>
+<aside class="maps"><input id="map-search" type="search" placeholder="Cerca mappa…" aria-label="Cerca mappa"><div id="maps"></div></aside>
+<section class="workspace">
+<div class="tools">
+<button data-tool="select" title="Seleziona, sposta, ridimensiona (V)">Seleziona</button>
+<button data-tool="surface" title="Dove si cammina (S)">＋ Superficie</button>
+<button data-tool="ramp" title="Superficie inclinata (R)">＋ Rampa</button>
+<button data-tool="wall" title="Ostacolo per quota (P)">＋ Parete</button>
+<button data-tool="event" title="Quota di un evento (E)">Eventi</button>
+<span class="grow"></span>
+<label>Quota nuova <input id="new-z" type="number" step="12" value="96"></label>
+<label><input id="show-art" type="checkbox" checked> Dove disegnare</label>
+<button id="zoom-out" title="Riduci">−</button><span id="zoom"></span><button id="zoom-in" title="Ingrandisci">＋</button><button id="fit">Adatta</button>
+</div>
+<div id="viewport" tabindex="0"><canvas id="canvas" aria-label="Mappa con superfici e quote"></canvas>
+<div id="start" hidden><p>Questa mappa non ha ancora quote.</p><button id="enable" class="primary">Comincia: tutta la mappa a quota 0</button></div></div>
+<footer><span id="cursor"></span><span class="grow"></span><span>Trascina per disegnare · Maiusc: mezze caselle · rotellina: zoom · tasto centrale: sposta · Canc: elimina</span></footer>
+</section>
+<aside class="inspector">
+<div id="warnings"></div>
+<fieldset id="selection" hidden><legend id="selection-title"></legend><div id="fields"></div><div id="selection-actions"></div></fieldset>
+<fieldset id="map-settings" hidden><legend>Mappa</legend>
+<label><input id="tile-collision" type="checkbox"> Vale anche la passabilità dei tile</label>
+<label>Caduta nel vuoto sotto <input id="fall-limit" type="number" step="24"></label>
+<button id="disable">Togli tutte le quote di questa mappa</button></fieldset>
+<h3 id="list-title" hidden>Elementi</h3><div id="items"></div>
+</aside>
+</main>
+<script src="https://studio.ziap/EditorUi/editor-icons.js"></script><script src="https://studio.ziap/EditorUi/map-playtest.js"></script><script src="map-render.js"></script><script src="traversal.js"></script>
+</body></html>

@@ -1,0 +1,79 @@
+using System.ComponentModel;
+using System.Text.Json.Nodes;
+using ZiapStudio.Core.Documents;
+using ZiapStudio.Services.Editing;
+using ZiapStudio.Services.Maps;
+using ZiapStudio.Services.Traversal;
+
+namespace ZiapStudio.ViewModels;
+
+public sealed class TraversalDocumentViewModel : INotifyPropertyChanged
+{
+    private readonly TraversalWorkspaceService _service;
+    private readonly Stack<(string Map, JsonNode? Before, JsonNode? After)> _undo = new(), _redo = new();
+    private JsonObject _working;
+    private string _saved;
+    private string? _hash;
+    private bool _saving;
+
+    public TraversalDocumentViewModel(TraversalWorkspaceDocument document, TraversalWorkspaceService service)
+    {
+        Document = document; _service = service; _hash = document.ContentHash;
+        _working = document.Root.DeepClone().AsObject(); _saved = _working.ToJsonString();
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public TraversalWorkspaceDocument Document { get; }
+    public JsonObject? ViewState { get; set; }
+    public bool IsDirty => _working.ToJsonString() != _saved;
+    public bool CanUndo => _undo.Count > 0;
+    public bool CanRedo => _redo.Count > 0;
+    public Func<Task<DocumentSaveResult?>>? SaveHandler { get; set; }
+
+    private JsonObject Maps => _working["maps"]!.AsObject();
+    public JsonNode? Entry(int mapId) => Maps[mapId.ToString()]?.DeepClone();
+    public Task<JsonObject> MapAsync(int mapId) => _service.MapAsync(Document, mapId);
+    public object EditingState() => new { entries = _working["maps"]!.DeepClone(), dirty = IsDirty, canUndo = CanUndo, canRedo = CanRedo, saving = _saving };
+
+    /// <summary>Sostituisce (o toglie, con null) le quote di una mappa: un passo di Annulla.</summary>
+    public void Apply(int mapId, JsonObject? entry)
+    {
+        if (!Document.Maps.Any(m => m.Id == mapId)) throw new InvalidOperationException("Mappa non disponibile nel progetto.");
+        var key = mapId.ToString(); var before = Maps[key]?.DeepClone();
+        if (before?.ToJsonString() == entry?.ToJsonString()) return;
+        _undo.Push((key, before, entry?.DeepClone())); _redo.Clear(); Set(key, entry);
+    }
+    private void Set(string key, JsonNode? value)
+    {
+        if (value is null) Maps.Remove(key); else Maps[key] = value.DeepClone();
+        Changed();
+    }
+    public bool Undo() { if (!_undo.TryPop(out var step)) return false; _redo.Push(step); Set(step.Map, step.Before); return true; }
+    public bool Redo() { if (!_redo.TryPop(out var step)) return false; _undo.Push(step); Set(step.Map, step.After); return true; }
+
+    public async Task<DocumentSaveResult?> SaveFromUiAsync() => SaveHandler is not null ? await SaveHandler() : await SaveAsync();
+    public async Task<DocumentSaveResult> SaveAsync()
+    {
+        if (!IsDirty) return new() { Status = DocumentSaveStatus.NoChanges };
+        if (_saving) return new() { Status = DocumentSaveStatus.Failed, Message = "Salvataggio già in corso." };
+        _saving = true; Changed();
+        try
+        {
+            var snapshot = _working.DeepClone().AsObject();
+            _hash = await _service.SaveAsync(Document, snapshot, _hash); _saved = snapshot.ToJsonString();
+            return new() { Status = DocumentSaveStatus.Saved };
+        }
+        catch (ExternalDocumentModificationException e) { return new() { Status = DocumentSaveStatus.ExternalModification, Message = e.Message, Exception = e }; }
+        catch (Exception e) { return new() { Status = DocumentSaveStatus.Failed, Message = e.Message, Exception = e }; }
+        finally { _saving = false; Changed(); }
+    }
+
+    /// <summary>La prova usa il file su disco: prima va salvato.</summary>
+    public async Task<MapPlaytestScene> PlaytestSceneAsync(int mapId)
+    {
+        if (IsDirty) throw new InvalidOperationException("Salva le quote prima di provare: il gioco legge il file.");
+        return new(mapId, await MapAsync(mapId));
+    }
+
+    private void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+}

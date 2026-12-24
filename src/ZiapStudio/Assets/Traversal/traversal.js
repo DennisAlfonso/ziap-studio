@@ -1,0 +1,327 @@
+(() => {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const post = message => window.chrome.webview.postMessage(message);
+    const canvas = $('canvas'), ctx = canvas.getContext('2d'), viewport = $('viewport');
+    const state = {maps: [], mapId: 0, map: null, picture: null, entries: {}, tool: 'select', selected: null, drag: null,
+        view: {x: 0, y: 0, scale: 1}, dirty: false, canUndo: false, canRedo: false, saving: false, installed: true, pan: null};
+    const clone = value => value === undefined || value === null ? value : JSON.parse(JSON.stringify(value));
+    const entry = () => state.entries[state.mapId] || null;
+    const round = v => Math.round(v * 1000) / 1000;
+    let noticeTimer = 0;
+    function notice(text, error) {
+        clearTimeout(noticeTimer); const box = $('notice'); box.hidden = !text; box.textContent = text || ''; box.classList.toggle('error', !!error);
+        if (text) noticeTimer = setTimeout(() => { box.hidden = true; }, error ? 8000 : 3000);
+    }
+
+    // ---------------------------------------------------------------- modifiche
+    function commit(next) {
+        if (next === null) delete state.entries[state.mapId]; else state.entries[state.mapId] = next;
+        post({type: 'edit', mapId: state.mapId, entry: next});
+        refresh();
+    }
+    function change(mutate) { const next = clone(entry()); if (!next) return; mutate(next); commit(next); }
+    const list = (data, kind) => data[kind === 'surface' ? 'surfaces' : 'walls'] ||= [];
+    function element(data = entry(), selection = state.selected) {
+        if (!data || !selection) return null;
+        if (selection.kind === 'event') return data.events?.[selection.id] || null;
+        return list(data, selection.kind)[selection.index] || null;
+    }
+    function freeName(data, kind, base) {
+        const used = new Set(list(data, kind).map(o => o.id));
+        for (let i = 1; ; i++) if (!used.has(base + '-' + i)) return base + '-' + i;
+    }
+    function remove() {
+        const s = state.selected; if (!s) return;
+        change(data => { if (s.kind === 'event') delete data.events[s.id]; else list(data, s.kind).splice(s.index, 1); });
+        state.selected = null; refresh();
+    }
+
+    // ---------------------------------------------------------------- disegno
+    const color = (z, ramp) => ramp ? '#ffb95e' : z < 0 ? '#c99bff' : z === 0 ? '#7fa8c9' : z < 96 ? '#8fd59a' : z < 192 ? '#ffe27a' : '#ff9d8a';
+    const artRect = s => s.art || {x: s.x, y: s.y - (s.z || 0) / 48, w: s.w, h: s.h + (s.z || 0) / 48};
+    function draw() {
+        const ratio = window.devicePixelRatio || 1, w = viewport.clientWidth, h = viewport.clientHeight;
+        if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); }
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.clearRect(0, 0, w, h);
+        if (!state.map) return;
+        const {x: ox, y: oy, scale} = state.view, t = 48 * scale;
+        ctx.translate(ox, oy); ctx.imageSmoothingEnabled = false;
+        if (state.picture) ctx.drawImage(state.picture, 0, 0, state.map.width * t, state.map.height * t);
+        if (t >= 14) {
+            ctx.strokeStyle = '#ffffff22'; ctx.lineWidth = 1; ctx.beginPath();
+            for (let x = 0; x <= state.map.width; x++) { ctx.moveTo(x * t, 0); ctx.lineTo(x * t, state.map.height * t); }
+            for (let y = 0; y <= state.map.height; y++) { ctx.moveTo(0, y * t); ctx.lineTo(state.map.width * t, y * t); }
+            ctx.stroke();
+        }
+        const data = entry(), selected = state.selected;
+        const box = (r, stroke, fill, dash, width) => {
+            ctx.setLineDash(dash || []); ctx.lineWidth = width || 2; ctx.strokeStyle = stroke;
+            if (fill) { ctx.fillStyle = fill; ctx.fillRect(r.x * t, r.y * t, r.w * t, r.h * t); }
+            ctx.strokeRect(r.x * t + 1, r.y * t + 1, r.w * t - 2, r.h * t - 2); ctx.setLineDash([]);
+        };
+        const label = (text, x, y, c) => {
+            ctx.font = '12px Segoe UI'; const width = ctx.measureText(text).width;
+            ctx.fillStyle = '#080d16cc'; ctx.fillRect(x, y, width + 8, 16); ctx.fillStyle = c; ctx.fillText(text, x + 4, y + 12);
+        };
+        (data?.surfaces || []).forEach((s, i) => {
+            const on = selected?.kind === 'surface' && selected.index === i, c = color(s.z || 0, s.ramp);
+            box(s, c, c + (on ? '40' : (s.z || 0) === 0 && !s.ramp ? '0c' : '26'), null, on ? 3 : 1.5);
+            if ((s.z || 0) > 0 && !s.ramp && ($('show-art').checked || on)) box(artRect(s), c, null, [5, 4], 1);
+            label(s.ramp ? `rampa ${s.ramp.from}→${s.ramp.to}` : `z ${s.z || 0}`, s.x * t + 3, s.y * t + 3 + (on ? 0 : 0), c);
+        });
+        (data?.walls || []).forEach((wall, i) => {
+            const on = selected?.kind === 'wall' && selected.index === i;
+            box(wall, wall.wallJump ? '#5ee6e6' : '#ff6f7d', on ? '#ff6f7d55' : '#ff6f7d22', [3, 2], on ? 3 : 1.5);
+            if (t >= 20 && wall.w >= 1) label(`${wall.wallJump ? 'wall jump' : 'parete'} ${wall.minZ || 0}–${wall.maxZ}`, wall.x * t + 3, (wall.y + wall.h) * t - 19, wall.wallJump ? '#8ff2f2' : '#ffb0b8');
+        });
+        for (const event of state.map.events.filter(Boolean)) {
+            const plane = data?.events?.[event.id], on = selected?.kind === 'event' && selected.id === String(event.id);
+            const cx = (event.x + .5) * t, cy = (event.y + .5) * t;
+            ctx.beginPath(); ctx.arc(cx, cy, Math.max(4, t * .22), 0, Math.PI * 2);
+            ctx.fillStyle = plane ? color(plane.z || 0) : '#79bfff'; ctx.fill(); ctx.lineWidth = on ? 3 : 1; ctx.strokeStyle = on ? '#fff' : '#080d16'; ctx.stroke();
+            if (plane && t >= 20) label(`z ${plane.z || 0}`, cx + t * .25, cy - 8, color(plane.z || 0));
+        }
+        const current = selected && selected.kind !== 'event' && element();
+        if (current) { ctx.fillStyle = '#fff'; ctx.fillRect((current.x + current.w) * t - 6, (current.y + current.h) * t - 6, 12, 12); }
+        if (state.drag?.mode === 'create' && state.drag.rect) box(state.drag.rect, '#fff', '#ffffff22', [4, 3], 2);
+    }
+    function fit() {
+        if (!state.map) return;
+        const scale = Math.min((viewport.clientWidth - 40) / (state.map.width * 48), (viewport.clientHeight - 40) / (state.map.height * 48));
+        state.view = {scale, x: (viewport.clientWidth - state.map.width * 48 * scale) / 2, y: (viewport.clientHeight - state.map.height * 48 * scale) / 2};
+        zoomLabel(); draw();
+    }
+    const zoomLabel = () => { $('zoom').textContent = Math.round(state.view.scale * 100) + '%'; };
+    function zoom(factor, cx = viewport.clientWidth / 2, cy = viewport.clientHeight / 2) {
+        const v = state.view, scale = Math.max(.08, Math.min(4, v.scale * factor));
+        v.x = cx - (cx - v.x) * scale / v.scale; v.y = cy - (cy - v.y) * scale / v.scale; v.scale = scale; zoomLabel(); draw();
+    }
+
+    // ---------------------------------------------------------------- pannelli
+    function warnings(data) {
+        const out = [], info = state.maps.find(m => m.id === state.mapId);
+        if (!state.installed) out.push('Il plugin FHD_TraversalMaps non è attivo nel progetto: il gioco non leggerà queste quote.');
+        if (data && info && !info.enabled) out.push('La mappa non ha la nota <fusionTraversal:on>: aggiungila in RPG Maker (Proprietà mappa → Nota), altrimenti il Traversal resta spento.');
+        if (!data) return out;
+        const raised = data.surfaces.filter(s => (s.z || 0) > 0 && !s.ramp);
+        const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+        for (let i = 0; i < raised.length; i++) for (let j = i + 1; j < raised.length; j++)
+            if (overlap(artRect(raised[i]), artRect(raised[j]))) out.push(`${raised[i].id} e ${raised[j].id}: i disegni si sovrappongono a schermo; per casella si può disegnare un solo piano alto.`);
+        if (!data.surfaces.some(s => (s.z || 0) === 0)) out.push('Nessuna superficie a quota 0: fuori dalle superfici c\'è il vuoto.');
+        return out;
+    }
+    function field(label, value, apply, options = {}) {
+        const row = document.createElement('label'), name = document.createElement('span'); name.textContent = label;
+        let input;
+        if (options.choices) { input = document.createElement('select'); for (const c of options.choices) input.add(new Option(c, c)); input.value = value; }
+        else { input = document.createElement('input'); input.type = options.type || 'number'; if (input.type === 'checkbox') input.checked = !!value; else { input.value = value; input.step = options.step || 'any'; } }
+        input.onchange = () => {
+            if (input.type === 'number' && (input.value === '' || !Number.isFinite(+input.value))) { refresh(); return; }
+            apply(input.type === 'checkbox' ? input.checked : input.type === 'number' ? +input.value : input.value);
+        };
+        row.append(name, input); return row;
+    }
+    function action(text, run) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = run; return b; }
+    function inspector(data) {
+        const current = element(), s = state.selected, box = $('selection'), fields = $('fields'), actions = $('selection-actions');
+        box.hidden = !current; fields.replaceChildren(); actions.replaceChildren();
+        if (!current) return;
+        const edit = mutate => change(d => mutate(element(d, s)));
+        if (s.kind === 'event') {
+            const event = state.map.events[+s.id];
+            $('selection-title').textContent = `Evento ${s.id} · ${event?.name || ''}`;
+            fields.append(field('Quota (z)', current.z || 0, v => edit(o => { o.z = v; }), {step: 12}),
+                field('Si muove fra i piani', current.mobile, v => edit(o => { if (v) o.mobile = true; else delete o.mobile; }), {type: 'checkbox'}));
+            actions.append(action('Togli la quota', remove)); return;
+        }
+        $('selection-title').textContent = s.kind === 'wall' ? 'Parete' : current.ramp ? 'Rampa' : 'Superficie';
+        fields.append(field('Nome', current.id, v => { if (v && !list(data, s.kind).some(o => o !== current && o.id === v)) edit(o => { o.id = v; }); else { notice('Il nome deve essere unico.', true); refresh(); } }, {type: 'text'}));
+        for (const [key, label] of [['x', 'X'], ['y', 'Y'], ['w', 'Larghezza'], ['h', 'Profondità']])
+            fields.append(field(label + ' (caselle)', current[key], v => { if ((key === 'w' || key === 'h') && v <= 0) refresh(); else edit(o => { o[key] = v; }); }));
+        if (s.kind === 'wall') {
+            fields.append(field('Base (z)', current.minZ || 0, v => edit(o => { o.minZ = v; }), {step: 12}),
+                field('Cima (z)', current.maxZ, v => edit(o => { o.maxZ = v; }), {step: 12}),
+                field('Si può fare wall jump', current.wallJump, v => edit(o => { if (v) o.wallJump = true; else delete o.wallJump; }), {type: 'checkbox'}));
+        } else if (current.ramp) {
+            fields.append(field('Sale lungo', current.ramp.axis, v => edit(o => { o.ramp.axis = v; }), {choices: ['x', 'y']}),
+                field(`Quota al bordo ${current.ramp.axis === 'x' ? 'sinistro' : 'alto'}`, current.ramp.from, v => edit(o => { o.ramp.from = v; }), {step: 12}),
+                field(`Quota al bordo ${current.ramp.axis === 'x' ? 'destro' : 'basso'}`, current.ramp.to, v => edit(o => { o.ramp.to = v; }), {step: 12}));
+        } else {
+            fields.append(field('Quota (z)', current.z || 0, v => edit(o => { o.z = v; }), {step: 12}));
+            if ((current.z || 0) > 0) actions.append(action('Parete sotto', () => change(d => {
+                const o = element(d, s); list(d, 'wall').push({id: freeName(d, 'wall', o.id + '-sotto'), x: o.x, y: o.y, w: o.w, h: o.h, minZ: 0, maxZ: o.z});
+            })));
+        }
+        actions.append(action('Duplica', () => { change(d => { const copy = clone(element(d, s)); copy.id = freeName(d, s.kind, copy.id);
+            copy.x = Math.min(state.map.width - copy.w, copy.x + 1); delete copy.art; list(d, s.kind).push(copy); }); state.selected = {kind: s.kind, index: list(entry(), s.kind).length - 1}; refresh(); }),
+            action('Elimina', remove));
+    }
+    function items(data) {
+        const box = $('items'); box.replaceChildren(); $('list-title').hidden = !data;
+        if (!data) return;
+        const add = (text, selection, on) => { const b = action(text, () => { state.selected = selection; refresh(); }); b.setAttribute('aria-current', on); box.append(b); };
+        const s = state.selected;
+        data.surfaces.forEach((o, i) => add(`${o.ramp ? '◢' : '▭'} ${o.id} · ${o.ramp ? o.ramp.from + '→' + o.ramp.to : 'z ' + (o.z || 0)}`, {kind: 'surface', index: i}, s?.kind === 'surface' && s.index === i));
+        (data.walls || []).forEach((o, i) => add(`▮ ${o.id} · ${o.minZ || 0}–${o.maxZ}`, {kind: 'wall', index: i}, s?.kind === 'wall' && s.index === i));
+        for (const [id, plane] of Object.entries(data.events || {})) add(`● evento ${id} · z ${plane.z || 0}`, {kind: 'event', id}, s?.kind === 'event' && s.id === id);
+    }
+    function mapList() {
+        const box = $('maps'), search = $('map-search').value.trim().toLowerCase(); box.replaceChildren();
+        for (const m of state.maps.filter(m => `${m.id} ${m.name}`.toLowerCase().includes(search))) {
+            const b = action(`${String(m.id).padStart(3, '0')} · ${m.name}`, () => load(m.id));
+            b.title = b.textContent; b.setAttribute('aria-current', m.id === state.mapId); if (state.entries[m.id]) b.classList.add('has-data'); box.append(b);
+        }
+    }
+    function refresh() {
+        if (state.selected && !element()) state.selected = null;
+        const data = entry();
+        $('start').hidden = !state.map || !!data; $('map-settings').hidden = !data;
+        if (data) { $('tile-collision').checked = data.tileCollision !== false; $('fall-limit').value = data.fallLimitZ ?? -288; }
+        $('undo').disabled = !state.canUndo; $('redo').disabled = !state.canRedo; $('save').disabled = !state.dirty || state.saving;
+        $('identity').textContent = (state.map ? `Mappa ${state.mapId} · ${state.map.width}×${state.map.height}` : '') + (state.dirty ? ' · modifiche non salvate' : '');
+        const box = $('warnings'); box.replaceChildren(...(state.map ? warnings(data) : []).map(text => Object.assign(document.createElement('p'), {textContent: text})));
+        for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === state.tool);
+        inspector(data); items(data); mapList(); draw();
+    }
+
+    // ---------------------------------------------------------------- puntatore
+    const local = e => { const r = canvas.getBoundingClientRect(); return {px: e.clientX - r.left, py: e.clientY - r.top}; };
+    const tile = e => { const {px, py} = local(e), t = 48 * state.view.scale; return {x: (px - state.view.x) / t, y: (py - state.view.y) / t}; };
+    const snap = (value, e, floor) => { const step = e.shiftKey ? .5 : 1; return (floor === undefined ? Math.round : floor ? Math.floor : Math.ceil)(value / step) * step; };
+    const inside = (r, p) => p.x >= r.x && p.y >= r.y && p.x <= r.x + r.w && p.y <= r.y + r.h;
+    function hit(p) {
+        const data = entry(); if (!data) return null;
+        const event = state.map.events.filter(Boolean).find(v => data.events?.[v.id] && p.x >= v.x && p.y >= v.y && p.x < v.x + 1 && p.y < v.y + 1);
+        if (event) return {kind: 'event', id: String(event.id)};
+        // il più piccolo sotto il puntatore: il suolo a tutta mappa non copre gli altri
+        const found = [];
+        data.surfaces.forEach((o, index) => { if (inside(o, p)) found.push({kind: 'surface', index, area: o.w * o.h}); });
+        (data.walls || []).forEach((o, index) => { if (inside(o, p)) found.push({kind: 'wall', index, area: o.w * o.h - .001}); });
+        if (state.selected && found.some(f => f.kind === state.selected.kind && f.index === state.selected.index)) return state.selected;
+        found.sort((a, b) => a.area - b.area);
+        return found.length ? {kind: found[0].kind, index: found[0].index} : null;
+    }
+    canvas.addEventListener('pointerdown', e => {
+        if (!state.map) return;
+        viewport.focus(); canvas.setPointerCapture(e.pointerId);
+        if (e.button === 1 || e.button === 2) { state.pan = {x: e.clientX - state.view.x, y: e.clientY - state.view.y}; e.preventDefault(); return; }
+        const p = tile(e), data = entry(); if (!data || e.button !== 0) return;
+        if (state.tool === 'event') {
+            const event = state.map.events.filter(Boolean).find(v => Math.floor(p.x) === v.x && Math.floor(p.y) === v.y);
+            if (!event) { state.selected = null; refresh(); return; }
+            state.selected = {kind: 'event', id: String(event.id)};
+            if (!data.events?.[event.id]) change(d => { (d.events ||= {})[event.id] = {z: +$('new-z').value || 0}; }); else refresh();
+            return;
+        }
+        if (state.tool !== 'select') {
+            if (p.x < 0 || p.y < 0 || p.x >= state.map.width || p.y >= state.map.height) return;
+            state.drag = {mode: 'create', from: p, rect: null}; return;
+        }
+        const current = state.selected && state.selected.kind !== 'event' && element(), grab = 9 / (48 * state.view.scale);
+        if (current && Math.abs(p.x - current.x - current.w) < grab && Math.abs(p.y - current.y - current.h) < grab) { state.drag = {mode: 'resize', original: clone(current)}; return; }
+        state.selected = hit(p);
+        const picked = state.selected && state.selected.kind !== 'event' && element();
+        state.drag = picked ? {mode: 'move', from: p, original: clone(picked)} : null;
+        refresh();
+    });
+    canvas.addEventListener('pointermove', e => {
+        if (state.pan) { state.view.x = e.clientX - state.pan.x; state.view.y = e.clientY - state.pan.y; draw(); return; }
+        if (!state.map) return;
+        const p = tile(e), over = p.x >= 0 && p.y >= 0 && p.x < state.map.width && p.y < state.map.height;
+        $('cursor').textContent = over ? `Casella ${Math.floor(p.x)}, ${Math.floor(p.y)}` : '';
+        const drag = state.drag; if (!drag) return;
+        const limit = (v, max) => Math.max(0, Math.min(max, v));
+        if (drag.mode === 'create') {
+            const ax = snap(Math.min(drag.from.x, p.x), e, true), ay = snap(Math.min(drag.from.y, p.y), e, true);
+            const bx = snap(Math.max(drag.from.x, p.x), e, false), by = snap(Math.max(drag.from.y, p.y), e, false);
+            const x = limit(ax, state.map.width), y = limit(ay, state.map.height);
+            drag.rect = {x, y, w: limit(bx, state.map.width) - x, h: limit(by, state.map.height) - y};
+        } else {
+            const o = element(); if (!o) return;
+            const original = drag.original;
+            if (drag.mode === 'move') {
+                o.x = round(limit(original.x + snap(p.x - drag.from.x, e), state.map.width - o.w));
+                o.y = round(limit(original.y + snap(p.y - drag.from.y, e), state.map.height - o.h));
+            } else {
+                o.w = round(Math.max(.5, limit(snap(p.x, e), state.map.width) - o.x));
+                o.h = round(Math.max(.5, limit(snap(p.y, e), state.map.height) - o.y));
+            }
+            drag.moved = o.x !== original.x || o.y !== original.y || o.w !== original.w || o.h !== original.h;
+        }
+        draw();
+    });
+    canvas.addEventListener('pointerup', () => {
+        state.pan = null; const drag = state.drag; state.drag = null; if (!drag) return;
+        if (drag.mode === 'create') {
+            const r = drag.rect; if (!r || r.w <= 0 || r.h <= 0) { draw(); return; }
+            const kind = state.tool === 'wall' ? 'wall' : 'surface', z = +$('new-z').value || 0;
+            change(d => {
+                const id = freeName(d, kind, state.tool === 'wall' ? 'parete' : state.tool === 'ramp' ? 'rampa' : 'piano');
+                list(d, kind).push(state.tool === 'wall' ? {id, ...r, minZ: 0, maxZ: z || 96}
+                    : state.tool === 'ramp' ? {id, z: 0, ...r, ramp: r.h >= r.w ? {axis: 'y', from: z || 96, to: 0} : {axis: 'x', from: 0, to: z || 96}}
+                    : {id, z, ...r});
+            });
+            state.selected = {kind, index: list(entry(), kind).length - 1}; state.tool = 'select'; refresh();
+        } else if (drag.moved) commit(clone(entry()));
+    });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('wheel', e => { e.preventDefault(); const {px, py} = local(e); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, px, py); }, {passive: false});
+
+    // ---------------------------------------------------------------- comandi
+    for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => { state.tool = b.dataset.tool; refresh(); };
+    $('undo').onclick = () => post({type: 'undo'});
+    $('redo').onclick = () => post({type: 'redo'});
+    $('save').onclick = () => post({type: 'save'});
+    $('enable').onclick = () => commit({tileCollision: false, fallLimitZ: -288,
+        surfaces: [{id: 'suolo', z: 0, x: 0, y: 0, w: state.map.width, h: state.map.height}], walls: [], events: {}});
+    let armed = 0;
+    $('disable').onclick = () => {
+        if (Date.now() - armed > 4000) { armed = Date.now(); notice('Premi di nuovo per togliere tutte le quote di questa mappa (si può annullare).'); return; }
+        armed = 0; state.selected = null; commit(null);
+    };
+    $('tile-collision').onchange = () => change(d => { d.tileCollision = $('tile-collision').checked; });
+    $('fall-limit').onchange = () => { const v = +$('fall-limit').value; if ($('fall-limit').value !== '' && Number.isFinite(v)) change(d => { d.fallLimitZ = v; }); else refresh(); };
+    $('show-art').onchange = draw;
+    $('zoom-in').onclick = () => zoom(1.25); $('zoom-out').onclick = () => zoom(.8); $('fit').onclick = fit;
+    $('map-search').oninput = mapList;
+    window.addEventListener('resize', draw);
+    window.addEventListener('keydown', e => {
+        if (e.target.matches('input,select,textarea') || document.querySelector('dialog[open]')) return;
+        const key = e.key.toLowerCase();
+        if (e.ctrlKey && key === 'z') { e.preventDefault(); post({type: 'undo'}); }
+        else if (e.ctrlKey && key === 'y') { e.preventDefault(); post({type: 'redo'}); }
+        else if (e.ctrlKey && key === 's') { e.preventDefault(); post({type: 'save'}); }
+        else if (key === 'delete') remove();
+        else if (key === 'escape') { state.drag = null; state.selected = null; state.tool = 'select'; refresh(); }
+        else if ({v: 'select', s: 'surface', r: 'ramp', p: 'wall', e: 'event'}[key] && !e.ctrlKey) { state.tool = {v: 'select', s: 'surface', r: 'ramp', p: 'wall', e: 'event'}[key]; refresh(); }
+    });
+
+    let playtest = null;
+    function ensurePlaytest() {
+        playtest ??= window.ZiapMapPlaytest.create({post, notice, viewport, point: e => { const p = tile(e); return {x: Math.floor(p.x), y: Math.floor(p.y)}; },
+            context: () => state.map ? {mapId: state.mapId, width: state.map.width, height: state.map.height, x: 0, y: 0, busy: state.saving || state.dirty} : null});
+    }
+    let requested = 0;
+    function load(id) { requested = id; post({type: 'loadMap', mapId: id}); }
+    function apply(editing) {
+        state.entries = editing.entries; state.dirty = editing.dirty; state.canUndo = editing.canUndo; state.canRedo = editing.canRedo; state.saving = editing.saving;
+    }
+    window.chrome.webview.addEventListener('message', async event => {
+        const m = event.data;
+        if (m.type === 'mapPlaytest') { playtest?.receive(m); return; }
+        if (m.type === 'catalog') {
+            state.maps = m.maps; state.installed = m.runtimeInstalled; apply(m.state); ensurePlaytest(); refresh();
+            const first = m.viewState?.mapId || Number(Object.keys(state.entries)[0]) || state.maps[0]?.id; if (first) load(first);
+        } else if (m.type === 'map') {
+            if (m.mapId !== requested) return;
+            const picture = await window.ZiapTraversalRender(m.map); if (m.mapId !== requested) return;
+            state.mapId = m.mapId; state.map = m.map; state.picture = picture.canvas; state.selected = null; state.drag = null;
+            if (picture.issues.length) notice(picture.issues.join(' · '), true);
+            post({type: 'viewState', state: {mapId: m.mapId}}); refresh(); fit();
+        } else if (m.type === 'editing') { apply(m.state); if (!state.drag) refresh(); }
+        else if (m.type === 'saved') { apply(m.state); notice(m.success ? 'Quote salvate.' : m.message || 'Salvataggio non riuscito.', !m.success); refresh(); }
+        else if (m.type === 'error') { notice(m.message, true); if (m.state) apply(m.state); refresh(); }
+    });
+    post({type: 'ready'});
+})();

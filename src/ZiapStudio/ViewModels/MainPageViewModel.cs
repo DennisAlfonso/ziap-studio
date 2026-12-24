@@ -296,6 +296,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(IsCollisionDocumentSelected));
                 OnPropertyChanged(nameof(IsMapDrawingDocumentSelected));
                 OnPropertyChanged(nameof(IsMapLinksDocumentSelected));
+                OnPropertyChanged(nameof(IsTraversalDocumentSelected));
+                OnPropertyChanged(nameof(ActiveTraversalDocument));
                 OnPropertyChanged(nameof(ActiveMapLinksDocument));
                 OnPropertyChanged(nameof(IsTilesetDocumentSelected));
                 OnPropertyChanged(nameof(ActiveTilesetDocument));
@@ -398,6 +400,8 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
 
     public bool IsLightingDocumentSelected => SelectedDocument?.IsLighting == true;
     public bool IsCollisionDocumentSelected => SelectedDocument?.IsCollisions == true;
+    public bool IsTraversalDocumentSelected => SelectedDocument?.IsTraversal == true;
+    public TraversalDocumentViewModel? ActiveTraversalDocument => SelectedDocument?.Traversal;
     public bool IsMapLinksDocumentSelected => SelectedDocument?.IsMapLinks == true;
     public MapLinksDocumentViewModel? ActiveMapLinksDocument => SelectedDocument?.MapLinks;
     public bool IsMapDrawingDocumentSelected=>SelectedDocument?.IsMapDrawing==true;
@@ -431,7 +435,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         IsFusionAudioDocumentSelected ||
         IsFusionPuzzleDocumentSelected ||
         IsFusionBossDocumentSelected ||
-        IsFusionWorldDocumentSelected || IsMapLinksDocumentSelected || IsLightingDocumentSelected || IsCollisionDocumentSelected || IsMapDrawingDocumentSelected || IsTilesetDocumentSelected || IsPrismaticDocumentSelected || IsDropTablesDocumentSelected || IsAppearanceDocumentSelected || IsClassDocumentSelected ||
+        IsFusionWorldDocumentSelected || IsTraversalDocumentSelected || IsMapLinksDocumentSelected || IsLightingDocumentSelected || IsCollisionDocumentSelected || IsMapDrawingDocumentSelected || IsTilesetDocumentSelected || IsPrismaticDocumentSelected || IsDropTablesDocumentSelected || IsAppearanceDocumentSelected || IsClassDocumentSelected ||
         IsFusionStoryDocumentSelected ||
         IsFusionSkillDocumentSelected ||
         IsFusionEnemyDocumentSelected;
@@ -1532,6 +1536,13 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                     new ZiapStudio.Services.Tilesets.TilesetWorkspaceService(files,new AtomicJsonFileWriter(files,_projectWriteCoordinator),_projectWriteCoordinator)));
                 tab.Tilesets!.SaveHandler=()=>SaveDocumentAsync(tab);
             }
+            else if (document is TraversalWorkspaceDocument traversalDocument)
+            {
+                var fileSystem = new FileSystemService();
+                tab = DocumentTabViewModel.CreateTraversal(traversalDocument, new TraversalDocumentViewModel(traversalDocument,
+                    new ZiapStudio.Services.Traversal.TraversalWorkspaceService(fileSystem, new AtomicJsonFileWriter(fileSystem, _projectWriteCoordinator))));
+                tab.Traversal!.SaveHandler = () => SaveDocumentAsync(tab);
+            }
             else if(document is MapLinksWorkspaceDocument linksDocument)
             {
                 var model = new MapLinksDocumentViewModel(linksDocument, new ZiapStudio.Services.Maps.MapLinksService(new FileSystemService(), _projectWriteCoordinator));
@@ -1748,6 +1759,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
             }
             else if(document.Tilesets is{} tilesets){result=await tilesets.SaveAsync();}
             else if(document.MapDrawing is{} drawing){result=await drawing.SaveAsync();}
+            else if (document.Traversal is { } traversal) { result = await traversal.SaveAsync(); }
             else if (document.Collisions is { } collisions)
             {
                 result = await collisions.SaveAsync();
@@ -1888,7 +1900,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
     public void UndoSelectedDocument()
     {
         if (SelectedDocument?.Classes?.Undo() == true || SelectedDocument?.EditSession?.Undo() == true ||
-            SelectedDocument?.FusionBossEditSession?.Undo() == true || SelectedDocument?.Tilesets?.Undo()==true || SelectedDocument?.MapDrawing?.Undo()==true || SelectedDocument?.Lighting?.Undo() == true || SelectedDocument?.Collisions?.Undo() == true || SelectedDocument?.Prismatic?.Undo() == true || SelectedDocument?.DropTables?.Undo() == true)
+            SelectedDocument?.FusionBossEditSession?.Undo() == true || SelectedDocument?.Tilesets?.Undo()==true || SelectedDocument?.MapDrawing?.Undo()==true || SelectedDocument?.Lighting?.Undo() == true || SelectedDocument?.Collisions?.Undo() == true || SelectedDocument?.Traversal?.Undo() == true || SelectedDocument?.Prismatic?.Undo() == true || SelectedDocument?.DropTables?.Undo() == true)
         {
             StatusMessage = $"Annullata l'ultima modifica in {SelectedDocument.DisplayName}.";
         }
@@ -1897,7 +1909,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
     public void RedoSelectedDocument()
     {
         if (SelectedDocument?.Classes?.Redo() == true || SelectedDocument?.EditSession?.Redo() == true ||
-            SelectedDocument?.FusionBossEditSession?.Redo() == true || SelectedDocument?.Tilesets?.Redo()==true || SelectedDocument?.MapDrawing?.Redo()==true || SelectedDocument?.Lighting?.Redo() == true || SelectedDocument?.Collisions?.Redo() == true || SelectedDocument?.Prismatic?.Redo() == true || SelectedDocument?.DropTables?.Redo() == true)
+            SelectedDocument?.FusionBossEditSession?.Redo() == true || SelectedDocument?.Tilesets?.Redo()==true || SelectedDocument?.MapDrawing?.Redo()==true || SelectedDocument?.Lighting?.Redo() == true || SelectedDocument?.Collisions?.Redo() == true || SelectedDocument?.Traversal?.Redo() == true || SelectedDocument?.Prismatic?.Redo() == true || SelectedDocument?.DropTables?.Redo() == true)
         {
             StatusMessage = $"Ripristinata l'ultima modifica in {SelectedDocument.DisplayName}.";
         }

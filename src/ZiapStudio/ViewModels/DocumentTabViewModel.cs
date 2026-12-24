@@ -31,8 +31,11 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         TilesetDocumentViewModel? tilesets = null,
         MapLinksDocumentViewModel? mapLinks = null,
         CharacterAppearanceViewModel? appearance = null,
-        ClassWorkspaceViewModel? classes = null)
+        ClassWorkspaceViewModel? classes = null,
+        TraversalDocumentViewModel? traversal = null)
     {
+        Traversal = traversal;
+        if (Traversal is not null) Traversal.PropertyChanged += Lighting_PropertyChanged;
         Classes = classes;
         if (Classes is not null) Classes.PropertyChanged += Lighting_PropertyChanged;
         MapLinks = mapLinks;
@@ -121,6 +124,8 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
 
     public bool IsLighting => Lighting is not null;
     public bool IsCollisions => Collisions is not null;
+    public TraversalDocumentViewModel? Traversal { get; }
+    public bool IsTraversal => Traversal is not null;
     public MapLinksDocumentViewModel? MapLinks {get;}
     public bool IsMapLinks => MapLinks is not null;
     public bool IsMapDrawing=>MapDrawing is not null;
@@ -172,13 +177,13 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
     public bool HasPendingEdits => FusionBoss?.HasPendingEdits == true || FusionEnemy?.HasPendingEdits == true || FusionStory?.Composer.HasUnsavedDraft == true;
 
     public bool IsDirty => HasPendingEdits || Classes?.IsDirty == true || FusionStory?.IsDirty == true || EditSession?.IsDirty == true ||
-        FusionAudio?.IsDirty == true || Tilesets?.IsDirty==true || MapDrawing?.IsDirty==true || Lighting?.IsDirty == true || Collisions?.IsDirty == true || Prismatic?.IsDirty == true || DropTables?.IsDirty == true || Appearance?.IsDirty == true ||
+        FusionAudio?.IsDirty == true || Tilesets?.IsDirty==true || MapDrawing?.IsDirty==true || Lighting?.IsDirty == true || Collisions?.IsDirty == true || Traversal?.IsDirty == true || Prismatic?.IsDirty == true || DropTables?.IsDirty == true || Appearance?.IsDirty == true ||
         FusionBossEditSession?.IsDirty == true;
 
-    public bool CanUndo => Classes?.CanUndo == true || EditSession?.CanUndo == true || Tilesets?.CanUndo==true || MapDrawing?.CanUndo==true || Lighting?.CanUndo == true || Collisions?.CanUndo == true || Prismatic?.CanUndo == true || DropTables?.CanUndo == true ||
+    public bool CanUndo => Classes?.CanUndo == true || EditSession?.CanUndo == true || Tilesets?.CanUndo==true || MapDrawing?.CanUndo==true || Lighting?.CanUndo == true || Collisions?.CanUndo == true || Traversal?.CanUndo == true || Prismatic?.CanUndo == true || DropTables?.CanUndo == true ||
         FusionBossEditSession?.CanUndo == true;
 
-    public bool CanRedo => Classes?.CanRedo == true || EditSession?.CanRedo == true || Tilesets?.CanRedo==true || MapDrawing?.CanRedo==true || Lighting?.CanRedo == true || Collisions?.CanRedo == true || Prismatic?.CanRedo == true || DropTables?.CanRedo == true ||
+    public bool CanRedo => Classes?.CanRedo == true || EditSession?.CanRedo == true || Tilesets?.CanRedo==true || MapDrawing?.CanRedo==true || Lighting?.CanRedo == true || Collisions?.CanRedo == true || Traversal?.CanRedo == true || Prismatic?.CanRedo == true || DropTables?.CanRedo == true ||
         FusionBossEditSession?.CanRedo == true;
 
     public static DocumentTabViewModel CreateProjectOverview(string projectId) => new(
@@ -252,6 +257,7 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
 
     public static DocumentTabViewModel CreateCollisions(CollisionWorkspaceDocument document, CollisionDocumentViewModel collisions) =>
         new(document.Descriptor, database: null, collisions: collisions);
+    public static DocumentTabViewModel CreateTraversal(TraversalWorkspaceDocument document, TraversalDocumentViewModel model) => new(document.Descriptor, database:null, traversal:model);
     public static DocumentTabViewModel CreateMapLinks(MapLinksWorkspaceDocument document, MapLinksDocumentViewModel model) => new(document.Descriptor, database:null, mapLinks:model);
     public static DocumentTabViewModel CreateMapDrawing(MapDrawingWorkspaceDocument document,MapDrawingDocumentViewModel model)=>new(document.Descriptor,database:null,mapDrawing:model);
     public static DocumentTabViewModel CreateTilesets(TilesetWorkspaceDocument document,TilesetDocumentViewModel model)=>new(document.Descriptor,database:null,tilesets:model);
@@ -358,6 +364,7 @@ public sealed class DocumentTabViewModel : INotifyPropertyChanged
         if (Lighting is not null) Lighting.PropertyChanged -= Lighting_PropertyChanged;
         MapDrawing?.CloseExternalSurfaces();
         if (Collisions is not null) Collisions.PropertyChanged -= Lighting_PropertyChanged;
+        if (Traversal is not null) Traversal.PropertyChanged -= Lighting_PropertyChanged;
         if(MapDrawing is not null)MapDrawing.PropertyChanged-=Lighting_PropertyChanged;
         if (EditSession is not null)
         {
