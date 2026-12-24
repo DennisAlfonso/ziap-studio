@@ -86,6 +86,8 @@ public sealed class TraversalTests
     [InlineData("\"falls\":[{\"id\":\"f\",\"x\":0,\"y\":0,\"w\":2,\"h\":2}]")]
     [InlineData("\"falls\":[{\"id\":\"f\",\"x\":0,\"y\":0,\"w\":2,\"h\":2,\"to\":{\"mapId\":2,\"x\":5,\"y\":0,\"w\":2,\"h\":1}}]")]
     [InlineData("\"falls\":[{\"id\":\"f\",\"x\":0,\"y\":0,\"w\":2,\"h\":2,\"to\":{\"mapId\":7,\"x\":0,\"y\":0,\"w\":1,\"h\":1}}]")]
+    [InlineData("\"falls\":[{\"id\":\"f\",\"x\":0,\"y\":0,\"w\":2,\"h\":2,\"theme\":\"lava\",\"to\":{\"mapId\":2,\"x\":0,\"y\":0,\"w\":1,\"h\":1}}]")]
+    [InlineData("\"falls\":[{\"id\":\"f\",\"x\":0,\"y\":0,\"w\":2,\"h\":2,\"image\":\"../x\",\"to\":{\"mapId\":2,\"x\":0,\"y\":0,\"w\":1,\"h\":1}}]")]
     public async Task InvalidFallsAndSafePointsAreNotWritten(string extra)
     {
         using var w = new TestWorkspace(); var (s, p) = Setup(w);

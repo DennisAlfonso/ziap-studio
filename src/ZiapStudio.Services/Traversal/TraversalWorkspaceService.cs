@@ -32,6 +32,9 @@ public sealed class TraversalWorkspaceService(FileSystemService files, AtomicJso
         return new()
         {
             Descriptor = descriptor, ProjectPath = project.Path, Maps = maps,
+            // Nelle immagini cifrate l'estensione è .png_.
+            Parallaxes = Directory.Exists(Path.Combine(project.Path, "img", "parallaxes"))
+                ? Directory.EnumerateFiles(Path.Combine(project.Path, "img", "parallaxes"), "*.png*").Select(Path.GetFileNameWithoutExtension).OfType<string>().Distinct().Order().ToList() : [],
             Root = bytes is null ? TraversalFile.Empty() : TraversalFile.Parse(bytes),
             ContentHash = bytes is null ? null : Hash(bytes),
             RuntimeInstalled = files.FileExists(registry) && System.Text.RegularExpressions.Regex.IsMatch(

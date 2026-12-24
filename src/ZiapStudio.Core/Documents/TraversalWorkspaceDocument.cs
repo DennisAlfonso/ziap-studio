@@ -12,4 +12,6 @@ public sealed record TraversalWorkspaceDocument : StudioDocument
     public required string? ContentHash { get; init; }
     public required bool RuntimeInstalled { get; init; }
     public required IReadOnlyList<TraversalMapInfo> Maps { get; init; }
+    /// <summary>Nomi delle immagini di img/parallaxes, scorribili dietro a chi cade.</summary>
+    public IReadOnlyList<string> Parallaxes { get; init; } = [];
 }

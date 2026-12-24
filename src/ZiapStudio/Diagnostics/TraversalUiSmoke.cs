@@ -74,7 +74,7 @@ internal static class TraversalUiSmoke
                     return web?.CoreWebView2 is not null && await Js("document.querySelectorAll('#items button').length>0") == "true";
                 }, "La pagina Quote non si è aperta.");
                 var count = int.Parse(await Js("document.querySelectorAll('#items button').length"), CultureInfo.InvariantCulture);
-                Check(count == 25, "mappa 900: 9 superfici, 10 pareti, 4 eventi, 1 caduta, 1 punto sicuro (" + count + ")");
+                Check(count == 26, "mappa 900: 9 superfici, 10 pareti, 5 eventi, 1 caduta, 1 punto sicuro (" + count + ")");
                 var message = await Js("document.getElementById('notice').hidden?'':document.getElementById('notice').textContent");
                 Check(message == "\"\"", "nessun errore nel disegno dei tile: " + message);
                 Check(await Js("document.getElementById('save').disabled") == "true" && !model.IsDirty, "appena aperta non ha modifiche");
@@ -116,6 +116,13 @@ internal static class TraversalUiSmoke
                 // L'arrivo di una caduta si disegna sulla mappa di destinazione.
                 await Js("[...document.querySelectorAll('#items button')].find(b=>b.textContent.includes('baratro')).click()");
                 await Shot("fall");
+                Check((await Js("[...document.querySelectorAll('#fields label')].some(l=>l.textContent.includes('Sfondo mentre si cade'))")) == "true", "la caduta ha lo sfondo da scegliere");
+                await Click("#show-reach"); await Task.Delay(300);
+                Check(!(await Js("document.getElementById('warnings').textContent")).Contains("Non ci si arriva"), "sulla 900 si arriva dappertutto");
+                await Js("[...document.querySelectorAll('#items button')].find(b=>b.textContent.includes('ground-west')).click()");
+                await Shot("reach");
+                await Click("#show-reach");
+                await Js("[...document.querySelectorAll('#items button')].find(b=>b.textContent.includes('baratro')).click()");
                 await Js("[...document.querySelectorAll('#selection-actions button')].find(b=>b.textContent.startsWith('Scegli')).click()");
                 await Until(async () => (await Js("document.getElementById('identity').textContent")).Contains("901"), "Non apre la mappa di destinazione.");
                 async Task<(double X, double Y)> Lower(double tileX, double tileY)

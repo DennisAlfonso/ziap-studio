@@ -4,7 +4,7 @@
     const post = message => window.chrome.webview.postMessage(message);
     const canvas = $('canvas'), ctx = canvas.getContext('2d'), viewport = $('viewport');
     const state = {maps: [], mapId: 0, map: null, picture: null, entries: {}, tool: 'select', selected: null, drag: null,
-        landing: null, pick: null, view: {x: 0, y: 0, scale: 1}, dirty: false, canUndo: false, canRedo: false, saving: false, installed: true, pan: null};
+        landing: null, pick: null, parallaxes: [], view: {x: 0, y: 0, scale: 1}, dirty: false, canUndo: false, canRedo: false, saving: false, installed: true, pan: null};
     const clone = value => value === undefined || value === null ? value : JSON.parse(JSON.stringify(value));
     const entry = () => state.entries[state.mapId] || null;
     const round = v => Math.round(v * 1000) / 1000;
@@ -93,6 +93,7 @@
             ctx.beginPath(); ctx.arc(cx, cy, Math.max(6, t * .3), 0, Math.PI * 2); ctx.lineWidth = on ? 4 : 2; ctx.strokeStyle = on ? '#fff' : '#7dffa0'; ctx.stroke();
             ctx.beginPath(); ctx.moveTo(cx - t * .18, cy); ctx.lineTo(cx + t * .18, cy); ctx.moveTo(cx, cy - t * .18); ctx.lineTo(cx, cy + t * .18); ctx.stroke();
         }
+        drawReach(data, t);
         for (const event of state.map.events.filter(Boolean)) {
             const plane = data?.events?.[event.id], on = selected?.kind === 'event' && selected.id === String(event.id);
             const cx = (event.x + .5) * t, cy = (event.y + .5) * t;
@@ -120,6 +121,30 @@
     }
 
     // ---------------------------------------------------------------- pannelli
+    const poles = () => state.map.events.filter(e => e && isPole(e)).map(e => ({x: e.x + .5, y: e.y + .5, z: entry()?.events?.[e.id]?.z || 0}));
+    const arrivals = () => Object.values(state.entries).flatMap(other => (other.falls || []).filter(f => f.to.mapId === state.mapId).map(f => f.to));
+    const reach = data => data && data.surfaces.length ? Reach.analyse(data, poles(), arrivals()) : {unreachable: [], stuck: []};
+    // Anelli attorno alla superficie scelta, raggio dei pali e superfici dove non si arriva.
+    function drawReach(data, t) {
+        if (!data || !$('show-reach').checked) return;
+        ctx.save();
+        for (const i of reach(data).unreachable) {
+            const s = data.surfaces[i];
+            ctx.fillStyle = '#ff405055'; ctx.fillRect(s.x * t, s.y * t, s.w * t, s.h * t);
+            ctx.strokeStyle = '#ff6070'; ctx.lineWidth = 3; ctx.setLineDash([]); ctx.strokeRect(s.x * t, s.y * t, s.w * t, s.h * t);
+        }
+        const around = state.selected?.kind === 'surface' && element();
+        if (around) for (const [twice, color, dash] of [[false, '#ffffff', []], [true, '#ffe066', [8, 6]]]) {
+            const r = Reach.jump(0, Reach.SPEED.run, twice) * t;
+            ctx.beginPath(); ctx.roundRect(around.x * t - r, around.y * t - r, around.w * t + 2 * r, around.h * t + 2 * r, r);
+            ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash(dash); ctx.stroke();
+        }
+        for (const pole of poles()) {
+            ctx.beginPath(); ctx.arc(pole.x * t, pole.y * t, Reach.HOOK * t, 0, Math.PI * 2);
+            ctx.strokeStyle = '#c59bff'; ctx.lineWidth = 2; ctx.setLineDash([3, 7]); ctx.stroke();
+        }
+        ctx.restore();
+    }
     function warnings(data) {
         const out = [], info = state.maps.find(m => m.id === state.mapId);
         if (!state.installed) out.push('Il plugin FHD_TraversalMaps non è attivo nel progetto: il gioco non leggerà queste quote.');
@@ -134,6 +159,9 @@
         }
         if (data.recovery && !data.surfaces.some(s => data.recovery.x >= s.x && data.recovery.x <= s.x + s.w && data.recovery.y >= s.y && data.recovery.y <= s.y + s.h))
             out.push('Il punto sicuro non sta su una superficie: il gioco lo ignora.');
+        const found = reach(data), names = list => list.map(i => data.surfaces[i].id).join(', ');
+        if (found.unreachable.length) out.push(`Non ci si arriva (stima): ${names(found.unreachable)}.`);
+        if (found.stuck.length) out.push(`Si arriva ma non si torna indietro (stima): ${names(found.stuck)}.`);
         for (const event of state.map.events.filter(Boolean)) if (isPole(event) && !data.events?.[event.id]) out.push(`Il palo (evento ${event.id}) non ha una quota: vale 0.`);
         const raised = data.surfaces.filter(s => (s.z || 0) > 0 && !s.ramp);
         const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -173,6 +201,14 @@
             const select = row.querySelector('select');
             for (const m of state.maps) select.add(new Option(`${m.id} · ${m.name}`, m.id));
             select.value = current.to.mapId; fields.append(row);
+            const look = (label, key, options) => {
+                const line = field(label, '', v => edit(o => { if (v) o[key] = v; else delete o[key]; }), {choices: []});
+                const choose = line.querySelector('select');
+                for (const [value, text] of options) choose.add(new Option(text, value));
+                choose.value = current[key] || ''; fields.append(line);
+            };
+            look('Sfondo mentre si cade', 'theme', [['', 'Abisso (blu scuro)'], ['cielo', 'Cielo'], ['grotta', 'Grotta'], ['nebbia', 'Nebbia']]);
+            look('Immagine al posto del tema', 'image', [['', 'Nessuna'], ...state.parallaxes.map(name => [name, name])]);
             for (const [key, label] of [['x', 'Arrivo X'], ['y', 'Arrivo Y'], ['w', 'Arrivo larghezza'], ['h', 'Arrivo profondità']])
                 fields.append(field(label, current.to[key], v => edit(o => { o.to[key] = v; })));
             fields.append(field('Si arriva da (pixel in alto)', current.to.height ?? 420, v => edit(o => { o.to.height = v; }), {step: 24}));
@@ -361,7 +397,7 @@
     };
     $('tile-collision').onchange = () => change(d => { d.tileCollision = $('tile-collision').checked; });
     $('fall-limit').onchange = () => { const v = +$('fall-limit').value; if ($('fall-limit').value !== '' && Number.isFinite(v)) change(d => { d.fallLimitZ = v; }); else refresh(); };
-    $('show-art').onchange = draw;
+    $('show-art').onchange = draw; $('show-reach').onchange = draw;
     $('zoom-in').onclick = () => zoom(1.25); $('zoom-out').onclick = () => zoom(.8); $('fit').onclick = fit;
     $('map-search').oninput = mapList;
     window.addEventListener('resize', draw);
@@ -395,7 +431,7 @@
         const m = event.data;
         if (m.type === 'mapPlaytest') { playtest?.receive(m); return; }
         if (m.type === 'catalog') {
-            state.maps = m.maps; state.installed = m.runtimeInstalled; apply(m.state); ensurePlaytest(); refresh();
+            state.maps = m.maps; state.parallaxes = m.parallaxes || []; state.installed = m.runtimeInstalled; apply(m.state); ensurePlaytest(); refresh();
             const first = m.viewState?.mapId || Number(Object.keys(state.entries)[0]) || state.maps[0]?.id; if (first) load(first);
         } else if (m.type === 'map') {
             if (m.mapId !== requested) return;

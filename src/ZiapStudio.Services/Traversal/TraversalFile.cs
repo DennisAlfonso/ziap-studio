@@ -85,6 +85,10 @@ public static class TraversalFile
             if (id.Length == 0 || !ids.Add(id)) throw new InvalidOperationException($"Caduta \"{id}\": serve un nome unico.");
             var where = $"Caduta {id}";
             Rect(f, where);
+            if (f["theme"] is { } theme && theme.ToString() is not ("cielo" or "grotta" or "nebbia" or "abisso"))
+                throw new InvalidOperationException($"{where}: sfondo sconosciuto.");
+            if (f["image"] is { } image && (image.ToString().Length == 0 || image.ToString().IndexOfAny(['/', '\\', '.']) >= 0))
+                throw new InvalidOperationException($"{where}: l'immagine è il solo nome di un file di img/parallaxes.");
             var to = f["to"] as JsonObject ?? throw new InvalidOperationException($"{where}: manca la destinazione.");
             var map = Number(to, "mapId", where);
             if (map < 1 || map != Math.Floor(map)) throw new InvalidOperationException($"{where}: mappa di destinazione non valida.");

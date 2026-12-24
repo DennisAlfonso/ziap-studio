@@ -32,5 +32,9 @@ Le altre mappe e i campi sconosciuti sono conservati; un elemento per riga.
 
 ## Limiti
 
-Non ci sono ancora le distanze raggiungibili e i temi grafici delle cadute (TR.8d).
+**Portata** (casella nella barra): con una superficie scelta mostra fin dove si salta di corsa (bianco) e col doppio
+salto (giallo), il raggio dei pali (viola) e in rosso dove non si arriva. Gli avvisi elencano ciò che non si raggiunge
+e ciò da cui non si torna. È una stima: non considera le pareti che sbarrano il volo né la velocità dell'equipaggiamento
+(`Assets/Traversal/reach.js`). Ogni caduta può avere un tema (abisso, cielo, grotta, nebbia) o un'immagine di
+`img/parallaxes`.
 L'anteprima non compone i tileset multipli di `maps.json`.
