@@ -201,12 +201,17 @@ public sealed class CombatBaselineService : IEditGuard
         {
             var members = _scope.Members.GetValueOrDefault(baseline.Name) ?? [];
             var known = approved.Count > 0;
-            var misaligned = known && members.Any(key =>
+            // D4: la composizione storica è quella scritta nei record approvati e non cambia; "members" è quella corrente,
+            // calcolata dai dati di oggi e usata dalla protezione facoltativa. Una baseline è disallineata se le due
+            // differiscono o se un record storico non ha più il valore approvato.
+            var historical = _contract.BaselineRecords.Where(record => record.Baselines.Contains(baseline.Name))
+                .Select(record => $"{record.File}:{record.Id}").ToArray();
+            var misaligned = known && (!historical.ToHashSet().SetEquals(members) || historical.Any(key =>
             {
                 var (file, id) = Split(key);
                 var disk = (file == "Skills" ? _skillPrints : _statePrints).GetValueOrDefault(id);
-                return !approved.TryGetValue(key, out var print) || !string.Equals(print, disk, StringComparison.OrdinalIgnoreCase);
-            });
+                return !string.Equals(approved[key], disk, StringComparison.OrdinalIgnoreCase);
+            }));
             return new BaselineStatus
             {
                 Name = baseline.Name,
@@ -218,6 +223,7 @@ public sealed class CombatBaselineService : IEditGuard
                 FingerprintsKnown = known,
                 UnsavedChanges = members.Any(touched.Contains),
                 Members = members,
+                HistoricalMembers = historical,
             };
         }).ToArray();
     }

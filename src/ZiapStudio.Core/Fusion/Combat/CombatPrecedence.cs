@@ -35,7 +35,7 @@ public static class CombatPrecedenceResolver
                 : name == "maxTurns" ? maxTurns?.ToString(CultureInfo.InvariantCulture)
                 : stateTag(name);
             var usable = numeric
-                ? double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && number > 0
+                ? double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && (rule.ZeroWins || number > 0)
                 : !string.IsNullOrWhiteSpace(raw);
             var wins = usable && winner is null;
             if (wins)

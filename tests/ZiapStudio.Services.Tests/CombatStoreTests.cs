@@ -395,6 +395,27 @@ public sealed class CombatStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task BaselineStatus_KeepsHistoricalMembers_WhenTheSkillGainsAState()
+    {
+        var before = Assert.Single((await OpenAsync()).BaselineStatuses);
+        Assert.DoesNotContain("States:103", before.Members);
+        Assert.True(before.HistoricalMembers.ToHashSet().SetEquals(before.Members));
+
+        var lines = (await File.ReadAllTextAsync(Path("data/Skills.json"))).Split('\n');
+        var row = Array.FindIndex(lines, line => line.StartsWith("{\"id\":31,", StringComparison.Ordinal));
+        var changed = JsonNode.Parse(lines[row].TrimEnd('\r', ','))!.AsObject();
+        changed["effects"]!.AsArray().Add(new JsonObject { ["code"] = 21, ["dataId"] = 103, ["value1"] = 1, ["value2"] = 0 });
+        lines[row] = changed.ToJsonString() + ",";
+        await File.WriteAllTextAsync(Path("data/Skills.json"), string.Join('\n', lines));
+
+        var after = Assert.Single((await OpenAsync()).BaselineStatuses);
+        Assert.Contains("States:103", after.Members);                              // protezione: composizione corrente
+        Assert.DoesNotContain("States:103", after.HistoricalMembers);              // storia: invariata
+        Assert.True(after.HistoricalMembers.ToHashSet().SetEquals(before.HistoricalMembers));
+        Assert.True(after.Misaligned);
+    }
+
+    [Fact]
     public async Task ClassCurves_AreReadOnly_ButTheRestOfAClassIsNot()
     {
         var store = await OpenAsync();

@@ -16,7 +16,8 @@ public sealed record CombatTag(
 
 public sealed record CombatAbsKey(string Name, string Label, string Unit);
 
-public sealed record CombatPrecedenceRule(string Id, string Label, IReadOnlyList<string> Chain, JsonElement Default);
+/// <param name="ZeroWins">Un numero dichiarato vince anche se è 0: le voci successive della catena non tornano attive.</param>
+public sealed record CombatPrecedenceRule(string Id, string Label, IReadOnlyList<string> Chain, JsonElement Default, bool ZeroWins = false);
 
 public sealed record CombatDamageOverride(int SkillId, string Field, IReadOnlyList<string> Uses, string Formula, string Consumer);
 

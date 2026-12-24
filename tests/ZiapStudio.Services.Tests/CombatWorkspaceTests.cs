@@ -217,13 +217,18 @@ public sealed partial class CombatWorkspaceTests
             field => field.NextPhase == CombatNextPhase.Editable);
     }
 
+    private static IEnumerable<CombatField> AllFields(CombatWorkspace workspace) =>
+        workspace.Classes.SelectMany(entry => entry.Abilities).SelectMany(ability =>
+                ability.Sections.SelectMany(section => section.Fields).Concat(ability.Effects.SelectMany(effect => effect.Fields)).Concat(ability.Sustain.Select(item => item.Field)))
+            .Concat(workspace.States.SelectMany(state => state.Fields));
+
     [FusionProjectFact]
     public async Task RealProject_PluginCalculatedAbilitiesShowRuntimeCoefficients()
     {
         var workspace = await LoadAsync(FusionProjectFactAttribute.ProjectPath!);
         var ressaw = workspace.Classes[1];
 
-        foreach (var (id, tags) in new (int, string[])[] { (47, ["FHD_DAMAGE_MHP_RATE", "FHD_CONVERGENCE_BURST_MSH_RATE"]), (48, ["FHD_DAMAGE_ATK_RATE", "FHD_DEFENSE_IGNORE_RATE"]) })
+        foreach (var (id, tags) in new (int, string[])[] { (47, ["FHD_DAMAGE_MHP_RATE", "FHD_CONVERGENCE_BURST_MSH_RATE"]) })
         {
             var ability = ressaw.Abilities.Single(entry => entry.Id == id);
             Assert.Equal("Plugin", ability.DamageModel);
@@ -235,6 +240,20 @@ public sealed partial class CombatWorkspaceTests
             Assert.Equal(CombatNextPhase.ReadOnly, formula.NextPhase);
             Assert.All(tags, tag => Assert.Contains(damage, field => field.Source.EndsWith($"<{tag}>", StringComparison.Ordinal)));
         }
+        // PAB.6.16a: Punto Zero non è più calcolato dal plugin con la Resistenza: è un colpo B2 sul Potere, con il critico garantito.
+        var zero = ressaw.Abilities.Single(entry => entry.Id == 48);
+        Assert.Equal("B2", zero.DamageModel);
+        Assert.DoesNotContain("FHD_", zero.DamageSummary, StringComparison.Ordinal);
+        Assert.Contains("Potere", zero.DamageSummary, StringComparison.Ordinal);
+        var zeroDamage = zero.Sections.Single(section => section.Title == "Danno").Fields;
+        Assert.All(new[] { "FHD_B2_INITIAL", "FHD_B2_WEIGHT", "FHD_B2_STAT" },
+            tag => Assert.Contains(zeroDamage, field => field.Source.EndsWith($"<{tag}>", StringComparison.Ordinal)));
+        Assert.Contains(AllFields(workspace), field => field.Source.StartsWith("Skills.json #48", StringComparison.Ordinal) && field.Source.EndsWith("<FHD_GUARANTEED_CRITICAL>", StringComparison.Ordinal));
+        Assert.DoesNotContain(AllFields(workspace), field => field.Source.StartsWith("Skills.json #48", StringComparison.Ordinal)
+            && (field.Source.EndsWith("<FHD_DAMAGE_ATK_RATE>", StringComparison.Ordinal) || field.Source.EndsWith("<FHD_DEFENSE_IGNORE_RATE>", StringComparison.Ordinal)));
+        Assert.Equal("ATTIVA", zero.Formulas.Single(application => application.ModelId == "b2").Classification);
+        foreach (var stateId in new[] { 120, 121 })
+            Assert.Contains(AllFields(workspace), field => field.Source.StartsWith($"States.json #{stateId}", StringComparison.Ordinal) && field.Source.EndsWith("<FHD_CLASS_BOUND>", StringComparison.Ordinal));
         var drowned = workspace.States.Single(state => state.Id == 101);
         Assert.NotEmpty(drowned.Baselines);
         Assert.Contains(drowned.UsedBy, use => use.Kind == "Abilità" && use.Id == 37 && use.Relation == "consuma");

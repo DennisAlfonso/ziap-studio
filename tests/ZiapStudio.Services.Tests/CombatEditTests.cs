@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using ZiapStudio.Core.Documents;
 using ZiapStudio.Core.Fusion.Combat;
 using ZiapStudio.Core.Models;
@@ -132,6 +133,64 @@ public sealed class CombatEditTests : IDisposable
         if (File.Exists(source)) File.Copy(source, target);
     }
 
+    // ---- Fixture stabile ---------------------------------------------------------------------------------
+    // I test funzionali dell'editor (M0, Annulla/Ripeti, salvataggio, motore) non devono dipendere dal bilanciamento corrente di Fusion:
+    // Alterazione Acquatica (41) e Anelli della Risacca (113) vengono riportati, nella COPIA, a un M0 noto (10%, cura 10%, reattiva 10%).
+    // I test di compatibilità con i dati correnti (B2, FACING_POINT) leggono invece i dati veri e ricavano le attese dal contratto.
+    private void UseStableM0Alterazione()
+    {
+        EditRecord("data/Skills.json", 41, row =>
+        {
+            row["damage"]!["formula"] = "Math.max(Number(a.mhp || 0) * 0.1, 1)";
+            var note = Regex.Replace(row["note"]!.GetValue<string>(), @"^<(FHD_B2_[A-Z_]+|FHD_AUTO_TARGET[A-Z_]*):[^>]*>\r?\n?", "", RegexOptions.Multiline);
+            row["note"] = Regex.Replace(note, @"<FHD_CAST_HEAL_MHP_RATE:[^>]*>", "<FHD_CAST_HEAL_MHP_RATE:0.1>").TrimEnd();
+        });
+        UseStableM0Furia();
+        EditRecord("data/States.json", 113, row =>
+        {
+            var note = Regex.Replace(row["note"]!.GetValue<string>(), @"^<FHD_CLASS_BOUND:[^>]*>\r?\n?", "", RegexOptions.Multiline);
+            row["note"] = Regex.Replace(note, @"<FHD_REACTIVE_HEAL_RATE:[^>]*>", "<FHD_REACTIVE_HEAL_RATE:0.1>").TrimEnd();
+        });
+        RememberFixtureLines();
+    }
+
+    /// <summary>Furia di Umi (42) e Custode dei Mari (105) come M0 noto (10% di PS massimi + Maestria, cura 10% + 10, immunità 10 s), nella copia.</summary>
+    private void UseStableM0Furia()
+    {
+        EditRecord("data/Skills.json", 42, row =>
+        {
+            row["damage"]!["formula"] = "Math.max((Number(a.mhp || 0) + Number(a.msh || (a.customParam && a.customParam(1)) || 0)) * 0.1, 1)";
+            var note = Regex.Replace(row["note"]!.GetValue<string>(), @"^<(FHD_B2_[A-Z_]+):[^>]*>\r?\n?", "", RegexOptions.Multiline);
+            note = Regex.Replace(note, @"<FHD_LIFESTEAL_RATE:[^>]*>", "<FHD_LIFESTEAL_RATE:0.1>");
+            note = Regex.Replace(note, @"<FHD_LIFESTEAL_FLAT:[^>]*>", "<FHD_LIFESTEAL_FLAT:10>");
+            note = Regex.Replace(note, @"<FHD_SELF_STATE_DURATION_105:[^>]*>", "<FHD_SELF_STATE_DURATION_105:10>");
+            row["note"] = Regex.Replace(note, @"<SkillDuration:[^>]*>", "<SkillDuration:10>").TrimEnd();
+        });
+        EditRecord("data/States.json", 105, row =>
+        {
+            row["maxTurns"] = 10; row["minTurns"] = 10;
+            row["note"] = Regex.Replace(row["note"]!.GetValue<string>(), @"^<FHD_CLASS_BOUND:[^>]*>\r?\n?", "", RegexOptions.Multiline).TrimEnd();
+        });
+    }
+
+    private void RememberFixtureLines()
+    {
+        foreach (var file in new[] { "Skills", "States" }) _fixtureLines[file] = File.ReadAllLines(Path_($"data/{file}.json"));
+    }
+
+    private void EditRecord(string relative, int id, Action<JsonObject> edit)
+    {
+        var path = Path_(relative);
+        var lines = File.ReadAllLines(path);
+        var index = Array.FindIndex(lines, line => line.StartsWith("{\"id\":" + id + ",", StringComparison.Ordinal));
+        Assert.True(index >= 0, $"{relative} #{id} non trovato");
+        var trailing = lines[index].EndsWith(',') ? "," : string.Empty;
+        var row = JsonNode.Parse(lines[index].TrimEnd(','))!.AsObject();
+        edit(row);
+        lines[index] = row.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + trailing;
+        File.WriteAllLines(path, lines);
+    }
+
     private string Path_(string relative) => Path.Combine(_copy.RootPath, relative.Replace('/', Path.DirectorySeparatorChar));
 
     private string Hash(string relative) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path_(relative))));
@@ -173,8 +232,84 @@ public sealed class CombatEditTests : IDisposable
     // ---- Alterazione Acquatica: coefficiente M0, cura al lancio, cura reattiva -----------------------
 
     [FusionProjectFact]
+    public async Task AlterazioneAcquatica_OnCurrentData_FollowsTheContract_B2_AndTheFreeFrontPoint()
+    {
+        // Compatibilità con i dati correnti: le attese vengono dai dati e dal contratto, non da numeri scritti qui.
+        var (store, editor) = await OpenAsync();
+        var workspace = await LoadAsync(store);
+        var skills = JsonNode.Parse(File.ReadAllText(Path_("data/Skills.json")))!.AsArray();
+        var note = skills[41]!["note"]!.GetValue<string>();
+        string Tag(string name) => Regex.Match(note, "<" + name + @":\s*([^>]*)>").Groups[1].Value.Trim();
+        var contract = JsonNode.Parse(File.ReadAllText(Path_(CombatContract.RelativePath)))!.AsObject();
+        var ability = workspace.Classes.SelectMany(entry => entry.Abilities).Single(candidate => candidate.Id == 41);
+        var usesB2 = Tag("FHD_B2_STAT").Length > 0;
+        Assert.Equal(usesB2 ? "B2" : "M0", ability.DamageModel);
+        if (usesB2)
+        {
+            Assert.Contains("PS massimi", ability.DamageSummary);                // statistica dichiarata dal tag, non scritta nel test
+            Assert.Contains("per impatto", ability.DamageSummary);
+            // Il contratto, non la memoria: B2 usa il tag e il modello `b2` elenca la 41 fra gli usi.
+            var b2 = contract["formulas"]!.AsArray().Single(model => model!["id"]!.GetValue<string>() == "b2")!;
+            Assert.Contains(b2["uses"]!.AsArray(), use => use!["skills"]?.AsArray().Any(id => id!.GetValue<int>() == 41) == true);
+            Assert.NotNull(Formula(workspace, 41, "b2"));
+        }
+        // Punto frontale libero: mostrato con distanza, raggio, portata e senza bersaglio obbligatorio; la modalità non si modifica.
+        if (string.Equals(Tag("FHD_AUTO_TARGET"), "FACING_POINT", StringComparison.OrdinalIgnoreCase))
+        {
+            var field = ability.Sections.SelectMany(section => section.Fields).Single(candidate => candidate.Label == "Punto frontale libero");
+            Assert.Contains(Tag("FHD_AUTO_TARGET_DISTANCE") is { Length: > 0 } distance ? distance : "3", field.Value);
+            Assert.Contains("raggio", field.Value); Assert.Contains("portata", field.Value); Assert.Contains("nessun bersaglio obbligatorio", field.Value);
+            Assert.Null(field.Edit);                                               // modalità strutturale: sola lettura
+            Assert.DoesNotContain(AllFields(workspace), candidate => candidate.Edit?.Key == "Skills:41:tag:FHD_AUTO_TARGET");   // il tag di modalità non si modifica
+        }
+        // Coefficienti modificabili secondo il contratto: B2, cure e distanza.
+        var changes = new List<CombatChange> { Change("Skills:41:tag:FHD_CAST_HEAL_MHP_RATE", "12"), Change("States:113:tag:FHD_REACTIVE_HEAL_RATE", "30") };
+        if (usesB2) changes.Add(Change("Skills:41:tag:FHD_B2_INITIAL", "8"));
+        if (Tag("FHD_AUTO_TARGET_DISTANCE").Length > 0) changes.Add(Change("Skills:41:tag:FHD_AUTO_TARGET_DISTANCE", "4"));
+        var plan = await editor.PlanAsync(workspace, changes.ToArray());
+        Assert.True(plan.CanApply, plan.Message);
+        Assert.Equal(changes.Count, plan.Items.Count(item => item.Valid));
+        Assert.Equal(["data/Skills.json", "data/States.json"], plan.Files);
+    }
+
+    [FusionProjectFact]
+    public async Task FuriaDiUmi_OnCurrentData_FollowsTheDataAndTheContract_ModelLifestealDurationAndClassBond()
+    {
+        var (store, editor) = await OpenAsync();
+        var workspace = await LoadAsync(store);
+        var skills = JsonNode.Parse(File.ReadAllText(Path_("data/Skills.json")))!.AsArray();
+        var states = JsonNode.Parse(File.ReadAllText(Path_("data/States.json")))!.AsArray();
+        var note = skills[42]!["note"]!.GetValue<string>();
+        string Tag(string name) => Regex.Match(note, "<" + name + @":\s*([^>]*)>").Groups[1].Value.Trim();
+        var ability = workspace.Classes.SelectMany(entry => entry.Abilities).Single(candidate => candidate.Id == 42);
+        var usesB2 = Tag("FHD_B2_STAT").Length > 0;
+        Assert.Equal(usesB2 ? "B2" : "M0", ability.DamageModel);
+        if (usesB2) { Assert.Contains("PS massimi", ability.DamageSummary); Assert.NotNull(Formula(workspace, 42, "b2")); }
+        else Assert.NotNull(Formula(workspace, 42, "m0"));
+        Assert.Equal(Tag("FHD_RANDOM_HIT_COUNT"), Find(workspace, "Skills:42:tag:FHD_RANDOM_HIT_COUNT").Edit!.Stored);   // impatti letti dai dati, non dal test
+        // Recupero vitale e durata dello stato: i valori mostrati sono quelli dei dati (percentuale, fisso, secondi).
+        Assert.Equal(Tag("FHD_LIFESTEAL_FLAT"), Find(workspace, "Skills:42:tag:FHD_LIFESTEAL_FLAT").Edit!.Stored);
+        Assert.Equal(Tag("FHD_SELF_STATE_DURATION_105"), Find(workspace, "Skills:42:tag:FHD_SELF_STATE_DURATION_105").Edit!.Stored);
+        Assert.Equal(states[105]!["maxTurns"]!.GetValue<int>().ToString(), Tag("FHD_SELF_STATE_DURATION_105"));          // abilità e stato coerenti
+        // Il vincolo di classe è una proprietà strutturale: se c'è, il contratto lo conosce e nessun campo lo modifica.
+        var bound = Regex.IsMatch(states[105]!["note"]!.GetValue<string>(), "<FHD_CLASS_BOUND:\\s*2>");
+        var contract = JsonNode.Parse(File.ReadAllText(Path_(CombatContract.RelativePath)))!.AsObject();
+        var classBound = contract["codeRules"]!.AsArray().Single(rule => rule!["id"]!.GetValue<string>() == "class.bound")!;
+        Assert.Equal(bound, classBound["stateIds"]!.AsArray().Any(id => id!.GetValue<int>() == 105));
+        Assert.DoesNotContain(AllFields(workspace), candidate => candidate.Edit?.Key == "States:105:tag:FHD_CLASS_BOUND");
+        // Coefficienti modificabili secondo il contratto.
+        var changes = new List<CombatChange> { Change("Skills:42:tag:FHD_LIFESTEAL_RATE", "25"), Change("Skills:42:tag:FHD_SELF_STATE_DURATION_105", "5"), Change("Skills:42:tag:FHD_LIFESTEAL_FLAT", "2") };
+        if (usesB2) changes.Add(Change("Skills:42:tag:FHD_B2_INITIAL", "2")); else changes.Add(Change("Skills:42:m0:coefficient", "12"));
+        var plan = await editor.PlanAsync(workspace, changes.ToArray());
+        Assert.True(plan.CanApply, plan.Message);
+        Assert.Equal(changes.Count, plan.Items.Count(item => item.Valid));
+        Assert.Equal(["data/Skills.json"], plan.Files);
+    }
+
+    [FusionProjectFact]
     public async Task AlterazioneAcquatica_EditsTheM0Coefficient_TheCastHeal_AndTheReactiveHealOfItsState()
     {
+        UseStableM0Alterazione();    // fixture stabile: il modello M0 si prova a prescindere dai dati correnti
         var (store, editor) = await OpenAsync();
         var workspace = await LoadAsync(store);
         var ability = workspace.Classes.SelectMany(entry => entry.Abilities).Single(candidate => candidate.Id == 41);
@@ -227,9 +362,12 @@ public sealed class CombatEditTests : IDisposable
             ? JsonNode.Parse(line.TrimEnd(',', '\r'))!["damage"]!["formula"]!.GetValue<string>() : string.Empty, plan);
     }
 
+    // Righe di partenza dopo la fixture stabile (se usata): «solo queste righe cambiano» si misura da lì, non dal progetto vero.
+    private readonly Dictionary<string, string[]> _fixtureLines = [];
+
     private void AssertOnlyLines(string file, int[] ids)
     {
-        var original = File.ReadAllLines(Path.Combine(_real!, "data", file + ".json"));
+        var original = _fixtureLines.TryGetValue(file, out var stable) ? stable : File.ReadAllLines(Path.Combine(_real!, "data", file + ".json"));
         var current = File.ReadAllLines(Path_($"data/{file}.json"));
         Assert.Equal(original.Length, current.Length);
         for (var index = 0; index < original.Length; index++)
@@ -280,15 +418,135 @@ public sealed class CombatEditTests : IDisposable
         Assert.Equal(CombatNextPhase.Editable, duration.NextPhase);
         Assert.Contains(duration.Precedence, step => step.Wins && step.Source.Contains("FHD_SELF_STATE_DURATION_117"));   // modifica la fonte che vince
 
-        var plan = await editor.ApplyAsync(workspace, [Change("States:117:tag:FHD_MP_REGEN_RATE", "12"), Change("Skills:44:tag:FHD_SELF_STATE_DURATION_117", "14")], "Benedizione");
+        var plan = await editor.ApplyAsync(workspace, [Change("States:117:tag:FHD_MP_REGEN_FLAT", "12"), Change("Skills:44:tag:FHD_SELF_STATE_DURATION_117", "14")], "Benedizione");
         Assert.True(plan.CanApply, plan.Message);
-        Assert.Contains("<FHD_MP_REGEN_RATE:0.12>", await store.WorkingTextAsync("data/States.json"));
+        Assert.Contains("<FHD_MP_REGEN_FLAT:12>", await store.WorkingTextAsync("data/States.json"));   // PAB.6.12a: PT fissi al secondo
         Assert.Contains("<FHD_SELF_STATE_DURATION_117:14>", await store.WorkingTextAsync("data/Skills.json"));
 
         var again = await LoadAsync(store);
         var sustain = again.Classes.SelectMany(entry => entry.Abilities).Single(candidate => candidate.Id == 44).Sustain;
-        Assert.Contains(sustain, item => item.Category == "Recupero PT" && item.Timing.StartsWith("al secondo") && item.Field.Value == "12%");
+        Assert.Contains(sustain, item => item.Category == "Recupero PT" && item.Timing.StartsWith("al secondo") && item.Field.Value.StartsWith("12") && !item.Field.Value.Contains('%'));
         Assert.All(sustain.Where(item => item.Category == "Recupero PT"), item => Assert.DoesNotContain("al lancio", item.Timing));
+    }
+
+    [FusionProjectFact]
+    public async Task FixedManaRegen_ZeroWins_AndNeverReactivatesThePercentage()
+    {
+        // Uno stato con entrambi i tag: il fisso (anche 0) vince, la quota è segnalata come non usata e non modificabile.
+        EditRecord("data/States.json", 117, row => row["note"] = row["note"]!.GetValue<string>().TrimEnd() + "\n<FHD_MP_REGEN_RATE:0.1>");
+        var (store, editor) = await OpenAsync();
+        var workspace = await LoadAsync(store);
+        var fields = AllFields(workspace).Where(field => field.Source.StartsWith("States.json #117 <FHD_MP_REGEN")).ToArray();
+        var flat = fields.Where(field => field.Source.EndsWith("<FHD_MP_REGEN_FLAT>")).ToArray();
+        var rate = fields.Where(field => field.Source.EndsWith("<FHD_MP_REGEN_RATE>")).ToArray();
+        Assert.NotEmpty(flat);
+        Assert.NotEmpty(rate);
+        Assert.All(flat, field => { Assert.NotNull(field.Edit); Assert.False(field.Unused); });
+        Assert.All(rate, field => { Assert.Null(field.Edit); Assert.True(field.Unused); Assert.Contains("PT fissi", field.Note); });
+
+        var plan = await editor.ApplyAsync(workspace, [Change("States:117:tag:FHD_MP_REGEN_FLAT", "0")], "Fisso a zero");
+        Assert.True(plan.CanApply, plan.Message);
+        var text = (await store.WorkingTextAsync("data/States.json"))!;
+        Assert.Contains("<FHD_MP_REGEN_FLAT:0>", text);                 // scritto 0, il tag non sparisce
+        Assert.Contains("<FHD_MP_REGEN_RATE:0.1>", text);               // la quota non è toccata né resa attiva
+        var again = await LoadAsync(store);
+        Assert.All(AllFields(again).Where(field => field.Source.EndsWith("States.json #117 <FHD_MP_REGEN_RATE>")), field => Assert.True(field.Unused));
+    }
+
+    [FusionProjectFact]
+    public async Task PrezzoDellAbisso_FixedRefund_ZeroWins_AndEditsTheFlatTag()
+    {
+        var (store, editor) = await OpenAsync();
+        var workspace = await LoadAsync(store);
+        var fields = AllFields(workspace).Where(field => field.Source.StartsWith("Skills.json #45 <FHD_SACRIFICE_MP")).ToArray();
+        var flat = fields.Where(field => field.Source.EndsWith("<FHD_SACRIFICE_MP_FLAT>")).ToArray();
+        Assert.NotEmpty(flat);
+        Assert.All(flat, field => { Assert.NotNull(field.Edit); Assert.False(field.Unused); });
+        Assert.DoesNotContain(fields, field => field.Source.EndsWith("<FHD_SACRIFICE_MP_RATE>"));   // P1 non ha la quota
+
+        // un'abilità con entrambi i tag: il fisso (anche 0) vince, la quota è «non usata» e non modificabile
+        EditRecord("data/Skills.json", 45, row => row["note"] = row["note"]!.GetValue<string>().TrimEnd() + "\n<FHD_SACRIFICE_MP_RATE:0.1>");
+        (store, editor) = await OpenAsync();
+        workspace = await LoadAsync(store);
+        var rate = AllFields(workspace).Where(field => field.Source.EndsWith("Skills.json #45 <FHD_SACRIFICE_MP_RATE>")).ToArray();
+        Assert.NotEmpty(rate);
+        Assert.All(rate, field => { Assert.Null(field.Edit); Assert.True(field.Unused); Assert.Contains("PT fissi", field.Note); });
+        var plan = await editor.ApplyAsync(workspace, [Change("Skills:45:tag:FHD_SACRIFICE_MP_FLAT", "0")], "Rimborso a zero");
+        Assert.True(plan.CanApply, plan.Message);
+        var text = (await store.WorkingTextAsync("data/Skills.json"))!;
+        Assert.Contains("<FHD_SACRIFICE_MP_FLAT:0>", text);                 // scritto 0, il tag non sparisce
+        Assert.Contains("<FHD_SACRIFICE_MP_RATE:0.1>", text);               // la quota non viene toccata né riattivata
+    }
+
+    [FusionProjectFact]
+    public async Task CondannaIdrica_ControlAndBubbleCoefficients_AreEditableWithUnits_AndRoundTrip()
+    {
+        var (store, editor) = await OpenAsync();
+        var workspace = await LoadAsync(store);
+        var all = AllFields(workspace).ToArray();
+        foreach (var (file, tag) in new[] { ("States.json #107", "FHD_LOCK_SECONDS"), ("States.json #107", "FHD_LOCK_SECONDS_ELITE"), ("States.json #107", "FHD_LOCK_SECONDS_BOSS"),
+                     ("States.json #107", "FHD_REAPPLY_IMMUNITY"), ("Skills.json #46", "FHD_BUBBLE_ACQUIRE_RANGE"), ("States.json #107", "FHD_DOT_RATE") })
+        {
+            var field = all.FirstOrDefault(candidate => candidate.Source == $"{file} <{tag}>");
+            Assert.True(field is not null, $"{tag} non compare nel workspace");
+            Assert.NotNull(field!.Edit);
+            Assert.False(field.Unused);
+            Assert.Equal(CombatNextPhase.Editable, field.NextPhase);
+        }
+        // le unità: secondi, caselle
+        { var v = all.First(field => field.Source == "States.json #107 <FHD_LOCK_SECONDS_BOSS>").Value; Assert.True(v.Contains('s'), "valore: " + v); }
+        { var v = all.First(field => field.Source == "Skills.json #46 <FHD_BUBBLE_ACQUIRE_RANGE>").Value; Assert.True(v.Contains("casell") || v.Contains("tile"), "valore: " + v); }
+        // gli interruttori sono visibili ma non sono coefficienti
+        Assert.DoesNotContain(all, field => field.Source == "States.json #107 <FHD_NO_RENEW>" && field.Edit is not null && field.NextPhase == CombatNextPhase.Editable);
+
+        var plan = await editor.ApplyAsync(workspace,
+        [
+            Change("States:107:tag:FHD_LOCK_SECONDS_BOSS", "5"), Change("States:107:tag:FHD_LOCK_SECONDS_ELITE", "7"), Change("States:107:tag:FHD_LOCK_SECONDS", "10"),
+            Change("States:107:tag:FHD_REAPPLY_IMMUNITY", "3"), Change("Skills:46:tag:FHD_BUBBLE_ACQUIRE_RANGE", "15"), Change("States:107:tag:FHD_DOT_RATE", "0.5"),
+        ], "Controllo di Annegamento");
+        Assert.True(plan.CanApply, plan.Message);
+        var states = (await store.WorkingTextAsync("data/States.json"))!;
+        foreach (var expected in new[] { "<FHD_LOCK_SECONDS_BOSS:5>", "<FHD_LOCK_SECONDS_ELITE:7>", "<FHD_LOCK_SECONDS:10>", "<FHD_REAPPLY_IMMUNITY:3>", "<FHD_DOT_RATE:0.005>" })
+            Assert.True(states.Contains(expected), "manca " + expected + " in " + states.Substring(states.IndexOf("\"id\":107,", StringComparison.Ordinal), 900));
+        Assert.Contains("<FHD_BUBBLE_ACQUIRE_RANGE:15>", (await store.WorkingTextAsync("data/Skills.json"))!);
+        Assert.Contains("<FHD_DOT_STAT:MHP>", states);                  // la statistica di riferimento non e' toccata
+        var again = await LoadAsync(store);
+        Assert.Contains("5", AllFields(again).First(field => field.Source == "States.json #107 <FHD_LOCK_SECONDS_BOSS>").Value);
+    }
+
+    [FusionProjectFact]
+    public async Task ConvergenzaImplosiva_HealCapAndPullIntervals_AreEditableWithUnits_AndExplicitZeroSurvives()
+    {
+        var (store, editor) = await OpenAsync();
+        var workspace = await LoadAsync(store);
+        var all = AllFields(workspace).ToArray();
+        foreach (var tag in new[] { "FHD_CONVERGENCE_HEAL_CAP", "FHD_CONVERGENCE_PULL_INTERVAL_ELITE", "FHD_CONVERGENCE_PULL_INTERVAL_BOSS" })
+        {
+            var field = all.FirstOrDefault(candidate => candidate.Source == $"Skills.json #47 <{tag}>");
+            Assert.True(field is not null, $"{tag} non compare nel workspace");
+            Assert.NotNull(field!.Edit);
+            Assert.Equal(CombatNextPhase.Editable, field.NextPhase);
+        }
+        Assert.Contains("15", all.First(field => field.Source == "Skills.json #47 <FHD_CONVERGENCE_HEAL_CAP>").Value);
+        Assert.Contains("s", all.First(field => field.Source == "Skills.json #47 <FHD_CONVERGENCE_PULL_INTERVAL_ELITE>").Value);
+        // 0 esplicito sul boss: il tag resta scritto (non diventa assente e non riattiva l'intervallo ordinario)
+        Assert.Contains("<FHD_CONVERGENCE_PULL_INTERVAL_BOSS:0>", (await store.WorkingTextAsync("data/Skills.json"))!);
+
+        var plan = await editor.ApplyAsync(workspace,
+        [
+            Change("Skills:47:tag:FHD_CONVERGENCE_HEAL_CAP", "20"), Change("Skills:47:tag:FHD_CONVERGENCE_PULL_INTERVAL_ELITE", "2"),
+            Change("Skills:47:tag:FHD_CONVERGENCE_PULL_INTERVAL_BOSS", "1.5"),
+        ], "Tetto di cura e richiamo per classe");
+        Assert.True(plan.CanApply, plan.Message);
+        var text = (await store.WorkingTextAsync("data/Skills.json"))!;
+        foreach (var expected in new[] { "<FHD_CONVERGENCE_HEAL_CAP:0.2>", "<FHD_CONVERGENCE_PULL_INTERVAL_ELITE:2>", "<FHD_CONVERGENCE_PULL_INTERVAL_BOSS:1.5>" })
+            Assert.Contains(expected, text);
+
+        // di nuovo 0: il valore esplicito viene scritto, non rimosso
+        var again = await LoadAsync(store);
+        var zero = await editor.ApplyAsync(again, [Change("Skills:47:tag:FHD_CONVERGENCE_PULL_INTERVAL_BOSS", "0")], "Boss immuni");
+        Assert.True(zero.CanApply, zero.Message);
+        Assert.Contains("<FHD_CONVERGENCE_PULL_INTERVAL_BOSS:0>", (await store.WorkingTextAsync("data/Skills.json"))!);
     }
 
     // ---- 47 e 48: coefficienti usati dal plugin, non la formula inutilizzata --------------------------
@@ -299,7 +557,7 @@ public sealed class CombatEditTests : IDisposable
         var (store, editor) = await OpenAsync();
         var workspace = await LoadAsync(store);
         var formulaBefore = (RecordLine("Skills", 47), RecordLine("Skills", 48));
-        foreach (var id in new[] { 47, 48 })
+        foreach (var id in new[] { 47 })
         {
             var formula = AllFields(workspace).First(field => field.Label == "Formula di RPG Maker" && field.Source.StartsWith($"Skills.json #{id}"));
             Assert.Null(formula.Edit);
@@ -309,15 +567,16 @@ public sealed class CombatEditTests : IDisposable
         var plan = await editor.ApplyAsync(workspace,
         [
             Change("Skills:47:tag:FHD_DAMAGE_MHP_RATE", "12"), Change("Skills:47:tag:FHD_CONVERGENCE_BURST_MHP_RATE", "14"), Change("Skills:47:tag:FHD_CONVERGENCE_BURST_MSH_RATE", "16"),
-            Change("Skills:48:tag:FHD_DAMAGE_ATK_RATE", "130"), Change("Skills:48:tag:FHD_DEFENSE_IGNORE_RATE", "25"),
+            Change("Skills:48:tag:FHD_B2_INITIAL", "40"), Change("Skills:48:tag:FHD_B2_WEIGHT", "60"),      // Punto Zero (PAB.6.16a): scala B2 sul Potere
         ], "Coefficienti runtime");
 
         Assert.True(plan.CanApply, plan.Message);
         var text = (await store.WorkingTextAsync("data/Skills.json"))!;
-        foreach (var expected in new[] { "<FHD_DAMAGE_MHP_RATE:0.12>", "<FHD_CONVERGENCE_BURST_MHP_RATE:0.14>", "<FHD_CONVERGENCE_BURST_MSH_RATE:0.16>", "<FHD_DAMAGE_ATK_RATE:1.3>", "<FHD_DEFENSE_IGNORE_RATE:0.25>" })
+        foreach (var expected in new[] { "<FHD_DAMAGE_MHP_RATE:0.12>", "<FHD_CONVERGENCE_BURST_MHP_RATE:0.14>", "<FHD_CONVERGENCE_BURST_MSH_RATE:0.16>", "<FHD_B2_INITIAL:0.4>", "<FHD_B2_WEIGHT:0.6>" })
             Assert.Contains(expected, text);
         Assert.Contains("Math.max(Number(a.mhp || 0) * 0.1, 1)", text);     // la formula inutilizzata resta com'era
-        Assert.Contains("\"formula\":\"Math.max(Number(a.atk || 0) * 0.1, 1)\"", text);
+        Assert.Contains("FHD.BalanceScale.skillValue(a, $dataSkills[48], \\\"INITIAL\\\")", text);   // Punto Zero usa la formula B2 dei dati
+        Assert.DoesNotContain("<FHD_DEFENSE_IGNORE_RATE:", text);
         Assert.NotEmpty(formulaBefore.Item1);
     }
 
@@ -554,7 +813,9 @@ public sealed class CombatEditTests : IDisposable
         var structural = new[] { "fhd_class", "tpu_cost", "FHD_CLASS_BOUND", "FHD_SWEEP_ANIMATIONS", "FHD_PROJECTILE_VISUAL_SIZE", "FHD_CONTACT_ALIGN",
             "FHD_CONVERGENCE_MARK", "FHD_SPIRIT_DATA", "FHD_SELF_STATE_ON_CAST", "FHD_WHISPER_DATA", "FHD_SINGLE_PRIMARY", "FHD_WHISPER_PRECAST",
             "FHD_SWEEP_VISUAL_RADIUS", "FHD_GUARANTEED_CRITICAL", "FHD_SPIRIT_MARK", "FHD_SPIRIT_REQUIRED_STATE", "FHD_WHISPER_REQUIRED_STATE",
-            "FHD_DAMAGE_IMMUNITY", "FHD_DEBUFF_IMMUNITY", "FHD_CLEANSE_DEBUFFS", "FHD_CONFUSION", "FHD_MOVEMENT_LOCK", "FHD_RESOURCE_CONVERSION", "FHD_PROPORTIONAL_HP" };
+            "FHD_DAMAGE_IMMUNITY", "FHD_DEBUFF_IMMUNITY", "FHD_CLEANSE_DEBUFFS", "FHD_CONFUSION", "FHD_MOVEMENT_LOCK", "FHD_RESOURCE_CONVERSION", "FHD_PROPORTIONAL_HP",
+            "FHD_PROJECTILE_ARRIVAL_SNAP",   // PAB.6.13a: interruttore del proiettile, non un coefficiente
+            "FHD_BUBBLE_AIMED", "FHD_BUBBLE_ONLY_ASSIGNED", "FHD_NO_RENEW", "FHD_ONE_CHECK_PER_CAST" };   // PAB.6.14a: interruttori delle bolle e dello stato 107
         var missing = (await UncoveredNumbersAsync()).Where(entry => !structural.Any(name => entry.Contains($"<{name}:")) && !entry.StartsWith("States #101 <FHD_DOT_")).ToArray();
         if (Environment.GetEnvironmentVariable("FCA2C_COVERAGE_OUT") is { Length: > 0 } output) File.WriteAllLines(output, missing);
         Assert.Empty(missing);
@@ -675,11 +936,25 @@ public sealed class CombatEditTests : IDisposable
 
         // M0 è ATTIVA sui fendenti di Reuef e NON CLASSIFICATA su Ressaw: nessuna classificazione globale.
         Assert.Equal(("ATTIVA", "Primo bilanciamento V1.0"), (Formula(workspace, 36, "m0").Classification, Formula(workspace, 36, "m0").Balance));
-        Assert.Equal("NON CLASSIFICATA", Formula(workspace, 41, "m0").Classification);
+        // PAB.6.13a: Prezzo dell'abisso è passato a B2 (rimborso fisso, area con ricaduta): non più M0.
+        Assert.Equal("ATTIVA", Formula(workspace, 45, "b2").Classification);
+        // PAB.6.11a: Frusta della Risacca è passata a B2 ed è classificata (baseline non ancora registrata).
+        Assert.Equal("ATTIVA", Formula(workspace, 43, "b2").Classification);
         // Tre informazioni indipendenti: runtime sempre «Implementato», classificazione e bilanciamento dipendono dall'uso.
         Assert.All(catalog.Values, model => Assert.Equal("Implementato", model.Runtime));
-        Assert.DoesNotContain(workspace.Classes.SelectMany(entry => entry.Abilities).Where(ability => ability.Id >= 41)
-            .SelectMany(ability => ability.Formulas).Where(application => application.ModelId != "damage.pipeline"), application => application.Classification == "ATTIVA");
+        // Ressaw: ATTIVA solo dove il contratto la classifica (oggi Alterazione Acquatica, scheda AB-09): l'attesa viene dal contratto.
+        var contractUses = JsonNode.Parse(File.ReadAllText(Path_(CombatContract.RelativePath)))!["formulas"]!.AsArray()
+            .SelectMany(model => model!["uses"]!.AsArray().Select(use => (Model: model["id"]!.GetValue<string>(), Use: use!)))
+            .ToList();
+        foreach (var ability in workspace.Classes.SelectMany(entry => entry.Abilities).Where(ability => ability.Id >= 41))
+            foreach (var application in ability.Formulas.Where(application => application.ModelId != "damage.pipeline"))
+            {
+                var declared = contractUses.Where(item => item.Model == application.ModelId && item.Use["skills"]?.AsArray().Any(id => id!.GetValue<int>() == ability.Id) == true)
+                    .Select(item => item.Use["classification"]!.GetValue<string>()).ToList();
+                // Un modello applicato tramite lo stato dell'abilità (per esempio buff.traits) è dichiarato per gli stati, non per la skill.
+                if (declared.Count == 0) declared = contractUses.Where(item => item.Model == application.ModelId).Select(item => item.Use["classification"]!.GetValue<string>()).ToList();
+                Assert.True(declared.Contains(application.Classification), $"abilità {ability.Id}, modello {application.ModelId}: classificazione {application.Classification}, contratto {string.Join("/", declared)}");
+            }
         // B2 include minimo, arrotondamento e posizione nella pipeline.
         var b2 = catalog["b2"];
         Assert.Contains("arrotonda", b2.Expression);
@@ -736,8 +1011,9 @@ public sealed class CombatEditTests : IDisposable
     public async Task FormulaExamples_MatchTheRuntime_UsingTheCurrentCoefficients()
     {
         var probe = FindProbe();
+        UseStableM0Alterazione();    // fixture stabile: Alterazione Acquatica e Furia di Umi come M0 noto, a prescindere dai dati correnti
         JsonNode? runtime;
-        try { runtime = probe is null ? null : Probe(probe, _real!); }
+        try { runtime = probe is null ? null : Probe(probe, _copy.RootPath); }
         catch (System.ComponentModel.Win32Exception) { return; }
         if (runtime is null) return;
         var (store, _) = await OpenAsync();
@@ -746,8 +1022,13 @@ public sealed class CombatEditTests : IDisposable
 
         // Cura al lancio: floor(PS massimi × quota), con 500 PS massimi nelle prove del motore.
         Assert.Equal(Probed("alterazioneAcquatica", "castHeal"), Math.Floor(500 * Stored(Formula(workspace, 41, "heal.cast"), "Cura al lancio sui PS massimi")));
-        // M0: max(PS massimi × c, 1).
-        Assert.Equal(Probed("alterazioneAcquatica", "m0Damage"), Math.Max(500 * Stored(Formula(workspace, 41, "m0"), "Coefficiente M0"), 1));
+        // M0 della fixture stabile: max(PS massimi 500 × 0,1; 1) = 50 (il catalogo del contratto non elenca più Alterazione fra gli usi del modello M0).
+        Assert.Equal(50, Probed("alterazioneAcquatica", "m0Damage"));
+        // Cura reattiva: floor(PS persi × quota), con il colpo da 80 PS della prova del motore.
+        Assert.Equal(Probed("alterazioneAcquatica", "reactiveHealAfter80"), Math.Floor(80 * Stored(Formula(workspace, 41, "heal.cast"), "Cura sul danno subito")));
+        // Furia di Umi sulla fixture stabile M0 (PAB.6.16a: l'aspettativa numerica sostituisce il semplice «danno positivo»):
+        // (PS massimi 500 + Maestria Hex 100) × 0,1 = 60 per impatto, e il recupero vitale segue questo valore esatto.
+        Assert.Equal(60, Probed("furiaDiUmi", "damagePerImpact"));
         // Recupero vitale: floor(danno effettivo × quota) + fisso.
         var life = Formula(workspace, 42, "heal.lifesteal");
         Assert.Equal(Probed("furiaDiUmi", "lifestealRequested"), Math.Floor(Probed("furiaDiUmi", "damagePerImpact") * Stored(life, "Cura sul danno effettivo")) + Stored(life, "Cura fissa per impatto"));
@@ -755,9 +1036,11 @@ public sealed class CombatEditTests : IDisposable
         var conv = Formula(workspace, 47, "convergence");
         Assert.Equal(Probed("convergenzaImplosiva", "rawBurstDamage"), 500 * Stored(conv, "Implosione · quota dei PS massimi") + 100 * Stored(conv, "Implosione · quota della Maestria Hex"), 6);
         Assert.Equal(Probed("convergenzaImplosiva", "firstHit"), Math.Max(500 * Stored(conv, "Primo colpo · quota dei PS massimi"), 1), 6);
-        // Punto Zero: max(Potere × quota − RES × (1 − ignorata), 1) con Potere 100, RES 5.
-        var zero = Formula(workspace, 48, "puntozero");
-        Assert.Equal(Probed("puntoZero", "damageVsDef5"), Math.Max(100 * Stored(zero, "Quota del Potere") - 5 * (1 - Stored(zero, "Resistenza ignorata")), 1), 6);
+        // Punto Zero (PAB.6.16a): scala B2 sul Potere, m × [(1 − w) × Potere_N(5) + w × Potere vivo] con Potere 100 al Lv5, indipendente dalla Resistenza del bersaglio.
+        var zero = Formula(workspace, 48, "b2");
+        var power5 = JsonNode.Parse(File.ReadAllText(Path_("data/FHD_BalanceReference.json")))!["levels"]!["2:5"]!["params"]![2]!.GetValue<double>();
+        Assert.Equal(Probed("puntoZero", "damageVsDef5"), Probed("puntoZero", "damageVsDef500"));
+        Assert.Equal(Probed("puntoZero", "damageVsDef5"), Stored(zero, "B2 · colpo iniziale") * (0.5 * power5 + 0.5 * 100), 4);
         // Tratti: moltiplicatore letto dal nucleo di RPG Maker.
         var buff = workspace.States.Single(state => state.Id == 114).Formulas.Single(application => application.ModelId == "buff.traits");
         Assert.Equal(runtime["traits"]!["s114_mhpRate"]!.GetValue<double>(), double.Parse(Coefficient(buff, "PS massimi").Field!.Edit!.Stored, System.Globalization.CultureInfo.InvariantCulture), 6);
@@ -787,7 +1070,7 @@ public sealed class CombatEditTests : IDisposable
             contract["contractVersion"] = "1.3.0";
             foreach (var model in contract["formulas"]!.AsArray()) model!.AsObject().Remove("mathBlocks");
         });
-        Assert.Equal(24, v13.Workspace.FormulaCatalog.Models.Count);
+        Assert.Equal(original["formulas"]!.AsArray().Count, v13.Workspace.FormulaCatalog.Models.Count);   // dal contratto versionato, non una costante
         Assert.All(v13.Workspace.FormulaCatalog.Models, m => Assert.Empty(m.MathBlocks!));
         Assert.True(v13.Plan.CanApply);
         // 1.2.0: snapshot ma niente formule → «non disponibili», editing e valori V1.0 intatti.
@@ -814,7 +1097,7 @@ public sealed class CombatEditTests : IDisposable
         Assert.Equal("Available", broken.Workspace.FormulaCatalog.Status);
         Assert.Equal(4, broken.Workspace.FormulaCatalog.Unavailable.Count);
         Assert.All(broken.Workspace.FormulaCatalog.Unavailable, entry => Assert.StartsWith("formula non disponibile", entry.Reason));
-        Assert.Equal(22, broken.Workspace.FormulaCatalog.Models.Count);
+        Assert.Equal(original["formulas"]!.AsArray().Count - 2, broken.Workspace.FormulaCatalog.Models.Count);   // i due modelli del contratto resi non validi sopra
         Assert.True(broken.Plan.CanApply);
         // Formule non valide: nessuna scrittura in nessun caso.
         Assert.Contains(original["contractVersion"]!.GetValue<string>(), workspaceMessage(current.Workspace.ContractMessage));
@@ -904,12 +1187,18 @@ public sealed class CombatEditTests : IDisposable
     public async Task Engine_UsesTheNewValues_NotJustTheNewJson()
     {
         var probe = FindProbe();
-        JsonNode? baseline;
-        try { baseline = probe is null ? null : Probe(probe, _real!); }
+        JsonNode? real;
+        try { real = probe is null ? null : Probe(probe, _real!); }
         catch (System.ComponentModel.Win32Exception) { return; }   // senza Node la prova nel motore non si può eseguire
-        if (baseline is null) return;
-        var copyBefore = Probe(probe!, _copy.RootPath)!;
-        Assert.Equal(baseline.ToJsonString(), copyBefore.ToJsonString());      // la copia parte identica al progetto vero
+        if (real is null) return;
+        var copyAsIs = Probe(probe!, _copy.RootPath)!;
+        // La copia parte identica al progetto vero (tutte le prove, Alterazione compresa)...
+        Assert.Equal(real.ToJsonString(), copyAsIs.ToJsonString());
+        // ...poi Alterazione Acquatica passa alla fixture M0 stabile: le altre prove restano quelle del progetto vero.
+        UseStableM0Alterazione();
+        var baseline = Probe(probe!, _copy.RootPath)!;
+        foreach (var scenario in real.AsObject().Select(item => item.Key).Where(key => key != "alterazioneAcquatica" && key != "furiaDiUmi"))
+            Assert.Equal(real[scenario]!.ToJsonString(), baseline[scenario]!.ToJsonString());
 
         var (store, editor) = await OpenAsync();
         var workspace = await LoadAsync(store);
@@ -918,9 +1207,9 @@ public sealed class CombatEditTests : IDisposable
             Change("Skills:41:m0:coefficient", "15"), Change("Skills:41:tag:FHD_CAST_HEAL_MHP_RATE", "12"), Change("States:113:tag:FHD_REACTIVE_HEAL_RATE", "8"),
             Change("Skills:42:tag:FHD_RANDOM_HIT_COUNT", "60"), Change("Skills:42:tag:FHD_RANDOM_WAVE_COUNT", "3"),
             Change("Skills:42:tag:FHD_LIFESTEAL_RATE", "15"), Change("Skills:42:tag:FHD_LIFESTEAL_FLAT", "12"),
-            Change("States:117:tag:FHD_MP_REGEN_RATE", "12"), Change("Skills:44:tag:FHD_SELF_STATE_DURATION_117", "14"), Change("Skills:44:tag:FHD_SELF_STATE_DURATION_114", "25"),
+            Change("States:117:tag:FHD_MP_REGEN_FLAT", "12"), Change("Skills:44:tag:FHD_SELF_STATE_DURATION_117", "14"), Change("Skills:44:tag:FHD_SELF_STATE_DURATION_114", "25"),
             Change("Skills:47:tag:FHD_DAMAGE_MHP_RATE", "12"), Change("Skills:47:tag:FHD_CONVERGENCE_BURST_MHP_RATE", "14"), Change("Skills:47:tag:FHD_CONVERGENCE_BURST_MSH_RATE", "16"),
-            Change("Skills:48:tag:FHD_DAMAGE_ATK_RATE", "50"), Change("Skills:48:tag:FHD_DEFENSE_IGNORE_RATE", "25"),
+            Change("Skills:48:tag:FHD_B2_INITIAL", "71.0556"),
             Change("Skills:31:tag:FHD_B2_INITIAL", "600"),
             Change("States:114:trait:21/0#0", "1.2"), Change("States:116:trait:23/5#0", "1.25"), Change("States:119:trait:21/2#0", "1.3"),
             Change("States:120:trait:22/2#0", "15"), Change("States:121:trait:22/1#0", "12,5"), Change("States:115:trait:21/2#0", "1.2"),
@@ -940,12 +1229,14 @@ public sealed class CombatEditTests : IDisposable
         Assert.Equal((75, 60, 6), (Value(after, "alterazioneAcquatica", "m0Damage"), Value(after, "alterazioneAcquatica", "castHeal"), Value(after, "alterazioneAcquatica", "reactiveHealAfter80")));
         Assert.Equal((50, 2, 25, 16), (Value(baseline, "furiaDiUmi", "totalHits"), Value(baseline, "furiaDiUmi", "waves"), Value(baseline, "furiaDiUmi", "firstWaveHits"), Value(baseline, "furiaDiUmi", "lifestealRequested")));
         Assert.Equal((60, 3, 20, 21), (Value(after, "furiaDiUmi", "totalHits"), Value(after, "furiaDiUmi", "waves"), Value(after, "furiaDiUmi", "firstWaveHits"), Value(after, "furiaDiUmi", "lifestealRequested")));
-        Assert.Equal((22, 10, 50), (Value(baseline, "benedizioneDelleMaree", "durationState114"), Value(baseline, "benedizioneDelleMaree", "durationState117"), Value(baseline, "benedizioneDelleMaree", "ptAfter5s")));
+        Assert.Equal((22, 10, 15), (Value(baseline, "benedizioneDelleMaree", "durationState114"), Value(baseline, "benedizioneDelleMaree", "durationState117"), Value(baseline, "benedizioneDelleMaree", "ptAfter5s")));
         Assert.Equal((25, 14, 60), (Value(after, "benedizioneDelleMaree", "durationState114"), Value(after, "benedizioneDelleMaree", "durationState117"), Value(after, "benedizioneDelleMaree", "ptAfter5s")));
-        Assert.Equal((50, 60), (Value(baseline, "convergenzaImplosiva", "firstHit"), Value(baseline, "convergenzaImplosiva", "rawBurstDamage")));
+        Assert.Equal((25, 60), (Value(baseline, "convergenzaImplosiva", "firstHit"), Value(baseline, "convergenzaImplosiva", "rawBurstDamage")));
         Assert.Equal((60, 86), (Value(after, "convergenzaImplosiva", "firstHit"), Value(after, "convergenzaImplosiva", "rawBurstDamage")));
-        Assert.Equal(5.5, Value(baseline, "puntoZero", "damageVsDef5"), 3);
-        Assert.Equal(46.25, Value(after, "puntoZero", "damageVsDef5"), 3);
+        // Punto Zero (B2): il moltiplicatore raddoppiato raddoppia il danno nominale e la Resistenza del bersaglio non conta.
+        Assert.Equal(Value(baseline, "puntoZero", "damageVsDef5"), Value(baseline, "puntoZero", "damageVsDef500"), 6);
+        Assert.InRange(Value(after, "puntoZero", "damageVsDef5") / Value(baseline, "puntoZero", "damageVsDef5"), 1.99, 2.01);
+        Assert.Equal(Value(after, "puntoZero", "damageVsDef5"), Value(after, "puntoZero", "damageVsDef500"), 6);
         Assert.Equal((1.1, 1.1, 0.1, 0.1, 1.1, 1.15), (Value(baseline, "traits", "s114_mhpRate"), Value(baseline, "traits", "s116_sparam5"), Value(baseline, "traits", "s120_xparam2Crit"),
             Value(baseline, "traits", "s121_xparam1Eva"), Value(baseline, "traits", "s119_atkRate"), Value(baseline, "traits", "s115_atkRate")));
         Assert.Equal((1.2, 1.25, 0.15, 0.125, 1.3, 1.2), (Value(after, "traits", "s114_mhpRate"), Value(after, "traits", "s116_sparam5"), Value(after, "traits", "s120_xparam2Crit"),

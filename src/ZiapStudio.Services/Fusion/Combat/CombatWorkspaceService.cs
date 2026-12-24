@@ -442,7 +442,7 @@ public sealed partial class CombatWorkspaceService(FileSystemService fileSystem,
         {
             var tag = _contract?.FindTag(name);
             var table = file.StartsWith("Skills", StringComparison.Ordinal) ? "Skills" : "States";
-            var mask = table == "States" ? StateTagMask(record, name) : null;
+            var mask = table == "States" ? StateTagMask(record, name) : SkillTagMask(record, name);
             var edit = mask is null ? Bindings.Tag(table, record, name) : null;
             var raw = record.Tag(name) ?? string.Empty;
             var suffix = tag?.Suffix == "stateId" && name.Length > tag.Name.Length ? name[(tag.Name.Length + 1)..] : string.Empty;
@@ -725,6 +725,18 @@ public sealed partial class CombatWorkspaceService(FileSystemService fileSystem,
                 _diagnostics.Add(new("warning", "contract.abs-unverified", $"Chiave ABS non dichiarata: {key}.", classId, skill.Id));
             }
 
+            // Punto frontale libero (FACING_POINT): modalità strutturale in sola lettura; la distanza resta un tag modificabile (gruppo «Mira»).
+            if (string.Equals(skill.Tag("FHD_AUTO_TARGET"), "FACING_POINT", StringComparison.OrdinalIgnoreCase))
+            {
+                var distance = skill.Tag("FHD_AUTO_TARGET_DISTANCE") is { Length: > 0 } configured ? configured : "3";
+                var radius = skill.Abs.TryGetValue("radius", out var areaRadius) ? areaRadius : "—";
+                var reach = skill.Abs.TryGetValue("range", out var areaRange) ? areaRange : "—";
+                geometryFields.Insert(0, Plain("Punto frontale libero",
+                    $"area a {distance} caselle davanti a chi lancia · raggio {radius} · portata {reach} · nessun bersaglio obbligatorio",
+                    CombatProvenance.Data, $"{source} <FHD_AUTO_TARGET>",
+                    note: "La modalità è strutturale e resta in sola lettura; la distanza si modifica da «Mira · distanza del punto frontale»."));
+            }
+
             var unlock = new List<CombatField>
             {
                 Plain("Classe", Name(CombatRecordKind.Class, classId), profile.ClassId > 0 ? CombatProvenance.Param : CombatProvenance.Data,
@@ -844,6 +856,7 @@ public sealed partial class CombatWorkspaceService(FileSystemService fileSystem,
             FromSkill("FHD_CONVERGENCE_HEAL_RATE", "Recupero PS", "per istanza di danno (sul danno inflitto)");
             FromSkill("FHD_CONVERGENCE_HEAL_FLAT", "Recupero PS", "per istanza di danno (fisso)");
             FromSkill("FHD_HP_SACRIFICE_RATE", "Sacrificio PS", "al lancio");
+            FromSkill("FHD_SACRIFICE_MP_FLAT", "Recupero PT", "al primo impatto riuscito entro 15 s dal lancio (limite fissato nel plugin), PT fissi");
             FromSkill("FHD_SACRIFICE_MP_RATE", "Recupero PT", "al primo impatto riuscito entro 15 s dal lancio (limite fissato nel plugin), sui PS sacrificati");
             foreach (var effect in effects.Where(effect => effect.Target == "Yato" && States.ContainsKey(effect.StateId)))
             {
@@ -856,6 +869,7 @@ public sealed partial class CombatWorkspaceService(FileSystemService fileSystem,
                     if (state.Tag(tag) is not null) items.Add(new(category, timing, TagField("States.json", state, tag, owner), state.Id));
                 }
                 FromState("FHD_REACTIVE_HEAL_RATE", "Recupero PS", "reattivo: sul danno subito, " + during);
+                FromState("FHD_MP_REGEN_FLAT", "Recupero PT", "al secondo, " + during);
                 FromState("FHD_MP_REGEN_RATE", "Recupero PT", "al secondo, " + during);
                 FromState("FHD_HP_DRAIN_RATE", "Sacrificio PS", "al secondo, " + during);
                 FromState("FHD_MP_DRAIN_RATE", "Sacrificio PT", "al secondo, " + during);
@@ -877,7 +891,7 @@ public sealed partial class CombatWorkspaceService(FileSystemService fileSystem,
 
         private static readonly HashSet<string> RecoveryTags = new(StringComparer.OrdinalIgnoreCase)
         {
-            "FHD_LIFESTEAL_RATE", "FHD_LIFESTEAL_FLAT", "FHD_CAST_HEAL_MHP_RATE", "FHD_REACTIVE_HEAL_RATE", "FHD_MP_REGEN_RATE",
+            "FHD_LIFESTEAL_RATE", "FHD_LIFESTEAL_FLAT", "FHD_CAST_HEAL_MHP_RATE", "FHD_REACTIVE_HEAL_RATE", "FHD_MP_REGEN_FLAT", "FHD_MP_REGEN_RATE",
             "FHD_CONVERGENCE_HEAL_RATE", "FHD_CONVERGENCE_HEAL_FLAT", "FHD_PROPORTIONAL_HP",
         };
 
@@ -906,8 +920,17 @@ public sealed partial class CombatWorkspaceService(FileSystemService fileSystem,
         /// Perché un tag di stato non conta: ogni abilità che applica lo stato lo sostituisce con il proprio (precedenza del contratto)
         /// o con la scala B2. Un valore così non si offre come modificabile.
         /// </summary>
+        /// <summary>PAB.6.13a: se l'abilità dichiara il rimborso fisso (anche 0) la quota dei PS sacrificati non vale e non torna attiva.</summary>
+        private static string? SkillTagMask(CombatRecord skill, string name) =>
+            name == "FHD_SACRIFICE_MP_RATE" && skill.Tag("FHD_SACRIFICE_MP_FLAT") is not null
+                ? "Non usato: l'abilità dichiara PT fissi di rimborso (anche 0), che hanno la precedenza. I due modelli non si sommano e la quota non torna attiva."
+                : null;
+
         private string? StateTagMask(CombatRecord state, string name)
         {
+            // PAB.6.12b: se lo stato dichiara i PT fissi (anche 0) la quota percentuale non vale e non torna attiva.
+            if (name == "FHD_MP_REGEN_RATE" && state.Tag("FHD_MP_REGEN_FLAT") is not null)
+                return "Non usato: lo stato dichiara PT fissi al secondo (anche 0), che hanno la precedenza. I due modelli non si sommano e la quota non torna attiva.";
             var appliers = _index.To(new RecordRef(CombatRecordKind.State, state.Id))
                 .Where(reference => reference.From.Kind == CombatRecordKind.Skill && reference.Relation == CombatRelation.Apply)
                 .Select(reference => Skills.GetValueOrDefault(reference.From.Id)).Where(skill => skill is not null).Select(skill => skill!).DistinctBy(skill => skill.Id).ToArray();

@@ -146,7 +146,9 @@ run('convergenzaImplosiva', () => {
 run('puntoZero', () => {
     const r = createRuntime();
     r.enemy.def = 5;
-    return { damageVsDef5: r.formula(48) };
+    const vs5 = r.formula(48);
+    r.enemy.def = 500;
+    return { damageVsDef5: vs5, damageVsDef500: r.formula(48) };
 });
 
 run('torrenteB2', () => {

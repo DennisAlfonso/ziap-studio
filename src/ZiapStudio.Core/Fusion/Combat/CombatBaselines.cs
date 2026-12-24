@@ -35,5 +35,8 @@ public sealed record BaselineStatus
     public bool FingerprintsKnown { get; init; }
     /// <summary>Modifiche non salvate in memoria su almeno un record della baseline.</summary>
     public bool UnsavedChanges { get; init; }
+    /// <summary>Record che la baseline comprende oggi, secondo i dati: sono quelli della protezione facoltativa.</summary>
     public IReadOnlyList<string> Members { get; init; } = [];
+    /// <summary>Record approvati insieme alla baseline (dal contratto): non cambiano quando cambiano i dati.</summary>
+    public IReadOnlyList<string> HistoricalMembers { get; init; } = [];
 }

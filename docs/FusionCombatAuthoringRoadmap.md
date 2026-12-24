@@ -85,6 +85,14 @@ copia del progetto, documenti aggiornati, stop per revisione.
 Creazione di nuove abilità, classi o stati; rinumerazione degli ID; modifica dei parametri di
 plugin; riferimento Normale; collisioni e geometria; progettazione di Edre e Dniw (PAB.7).
 
+## Registrato come evoluzione futura: versionamento multiplo delle baseline (17 dicembre 2026, non avviato)
+
+Oggi ogni record ha **una sola impronta storica**: una seconda baseline (V1.1) di un record registrato e poi modificato risulta in conflitto in `build_combat_baselines.js`. Serviranno impronte e righe congelate per versione, composizione storica per baseline, scelta in Studio della versione di confronto e ripristino, compatibilità con i contratti attuali. Da decidere con il Game Designer prima di progettare.
+
+## Contratto 1.5.9 (17 dicembre 2026, PAB.6.12b): precedenza con `zeroWins`
+
+Le regole di precedenza numeriche trattano un valore ≤ 0 come assente. Una catena può dichiarare `zeroWins: true`: un numero dichiarato vince anche se è 0 e le voci successive non tornano attive (oggi solo `mpRegen.amount`: `FHD_MP_REGEN_FLAT` prima di `FHD_MP_REGEN_RATE`). `CombatPrecedenceRule.ZeroWins` (opzionale, valore predefinito falso) e `CombatPrecedenceResolver` la leggono; la quota percentuale di uno stato che dichiara i PT fissi è segnata «non usata» e non modificabile. Provato nell'applicazione su copia isolata (valore fisso: digitare, Applica, Annulla, Ripeti, Salva, zero) e con test.
+
 ## Registrato per FCA.2b: riepilogo della sostenibilità
 
 Modalità dedicata del workspace Classi (soprattutto per Ressaw): cure, recupero PT, sacrifici, immunità e

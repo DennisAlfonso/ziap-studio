@@ -4,7 +4,7 @@
     const assert = (condition, name) => { if (!condition) throw Error(name); checks.push(name); };
     try {
         const models = ui.workspace.formulaCatalog.models;
-        assert(models.length === 24, 'All 24 models loaded');
+        assert(models.length === 26, 'All 26 models loaded');
         assert(katex.version === '0.19.1', 'Pinned KaTeX 0.19.1');
         let blocks = 0;
         for (const model of models) {
