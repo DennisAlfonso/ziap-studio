@@ -58,6 +58,14 @@ public sealed class TraversalWorkspaceService(FileSystemService files, AtomicJso
         {
             var map = await MapAsync(document, int.Parse(key));
             TraversalFile.ValidateEntry(node!.AsObject(), map["width"]!.GetValue<int>(), map["height"]!.GetValue<int>());
+            // L'arrivo di una caduta deve stare dentro la mappa di destinazione.
+            foreach (var fall in (node["falls"] as JsonArray)?.OfType<JsonObject>() ?? [])
+            {
+                var to = fall["to"]!.AsObject(); double Of(string name) => double.Parse(to[name]!.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture);
+                var target = await MapAsync(document, (int)Of("mapId"));
+                if (Of("x") + Of("w") > target["width"]!.GetValue<int>() + 1e-6 || Of("y") + Of("h") > target["height"]!.GetValue<int>() + 1e-6)
+                    throw new InvalidOperationException($"Caduta {fall["id"]!.GetValue<string>()}: l'arrivo esce dalla mappa di destinazione.");
+            }
         }
         var bytes = TraversalFile.Serialize(root);
         var path = Path.Combine(document.ProjectPath, TraversalFile.RelativePath);

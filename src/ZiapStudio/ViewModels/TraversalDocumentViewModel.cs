@@ -33,7 +33,8 @@ public sealed class TraversalDocumentViewModel : INotifyPropertyChanged
     private JsonObject Maps => _working["maps"]!.AsObject();
     public JsonNode? Entry(int mapId) => Maps[mapId.ToString()]?.DeepClone();
     public Task<JsonObject> MapAsync(int mapId) => _service.MapAsync(Document, mapId);
-    public object EditingState() => new { entries = _working["maps"]!.DeepClone(), dirty = IsDirty, canUndo = CanUndo, canRedo = CanRedo, saving = _saving };
+    // Come testo: il canale di WebView2 riordina le chiavi degli oggetti, e il file finirebbe riscritto in ordine alfabetico.
+    public object EditingState() => new { entries = _working["maps"]!.ToJsonString(), dirty = IsDirty, canUndo = CanUndo, canRedo = CanRedo, saving = _saving };
 
     /// <summary>Sostituisce (o toglie, con null) le quote di una mappa: un passo di Annulla.</summary>
     public void Apply(int mapId, JsonObject? entry)

@@ -74,7 +74,7 @@ internal static class TraversalUiSmoke
                     return web?.CoreWebView2 is not null && await Js("document.querySelectorAll('#items button').length>0") == "true";
                 }, "La pagina Quote non si è aperta.");
                 var count = int.Parse(await Js("document.querySelectorAll('#items button').length"), CultureInfo.InvariantCulture);
-                Check(count == 23, "mappa 900: 9 superfici, 10 pareti, 4 eventi (" + count + ")");
+                Check(count == 25, "mappa 900: 9 superfici, 10 pareti, 4 eventi, 1 caduta, 1 punto sicuro (" + count + ")");
                 var message = await Js("document.getElementById('notice').hidden?'':document.getElementById('notice').textContent");
                 Check(message == "\"\"", "nessun errore nel disegno dei tile: " + message);
                 Check(await Js("document.getElementById('save').disabled") == "true" && !model.IsDirty, "appena aperta non ha modifiche");
@@ -83,7 +83,7 @@ internal static class TraversalUiSmoke
                 await Shot("selected");
 
                 // Disegno con il mouse vero del browser: rettangolo di 3x2 caselle sul suolo a ovest.
-                await Click("[data-tool=surface]");
+                await Click("[data-tool=surface]"); await Click("#fit"); await Task.Delay(300);
                 async Task<(double X, double Y)> At(double tileX, double tileY)
                 {
                     var raw = await Js($"(()=>{{const c=document.getElementById('canvas').getBoundingClientRect();return [c.left,c.top,c.width,c.height]}})()");
@@ -107,10 +107,35 @@ internal static class TraversalUiSmoke
                 await Until(() => Task.FromResult(!model.IsDirty), "Salvataggio non riuscito.");
                 var saved = TraversalFile.Parse(File.ReadAllBytes(Path.Combine(root, TraversalFile.RelativePath)));
                 Check(saved["maps"]!["900"]!["surfaces"]!.AsArray().Count == 10, "Salva scrive il file");
+                Check(File.ReadAllText(Path.Combine(root, TraversalFile.RelativePath)).Contains("{\"id\":\"ground-west\",\"z\":0,\"x\":0,\"y\":0,\"w\":22,\"h\":23}"), "le righe non toccate restano come erano");
                 await Click("#undo"); await Until(() => Task.FromResult(model.Entry(900)!["walls"]!.AsArray().Count == 10), "Annulla parete.");
                 await Click("#undo"); await Until(() => Task.FromResult(model.Entry(900)!["surfaces"]!.AsArray().Count == 9), "Annulla superficie.");
                 Check(model.IsDirty && model.CanRedo, "Annulla torna indietro di un passo alla volta");
                 await Click("#save"); await Until(() => Task.FromResult(!model.IsDirty), "Secondo salvataggio non riuscito.");
+
+                // L'arrivo di una caduta si disegna sulla mappa di destinazione.
+                await Js("[...document.querySelectorAll('#items button')].find(b=>b.textContent.includes('baratro')).click()");
+                await Shot("fall");
+                await Js("[...document.querySelectorAll('#selection-actions button')].find(b=>b.textContent.startsWith('Scegli')).click()");
+                await Until(async () => (await Js("document.getElementById('identity').textContent")).Contains("901"), "Non apre la mappa di destinazione.");
+                async Task<(double X, double Y)> Lower(double tileX, double tileY)
+                {
+                    var r = JsonSerializer.Deserialize<double[]>(await Js("(()=>{const c=document.getElementById('canvas').getBoundingClientRect();return [c.left,c.top,c.width,c.height]})()"))!;
+                    var scale = Math.Min((r[2] - 40) / (30 * 48), (r[3] - 40) / (23 * 48));
+                    return (r[0] + (r[2] - 30 * 48 * scale) / 2 + tileX * 48 * scale, r[1] + (r[3] - 23 * 48 * scale) / 2 + tileY * 48 * scale);
+                }
+                await Click("#fit"); await Task.Delay(300);
+                var a = await Lower(10.2, 4.2); var b = await Lower(15.8, 15.8);
+                await Mouse("mousePressed", a.X, a.Y, 1); await Mouse("mouseMoved", b.X, b.Y, 1); await Mouse("mouseReleased", b.X, b.Y, 0);
+                await Until(async () => (await Js("document.getElementById('identity').textContent")).Contains("900"), "Non torna alla mappa di partenza.");
+                var landing = model.Entry(900)!["falls"]![0]!["to"]!.ToJsonString();
+                Check(landing == "{\"mapId\":901,\"x\":10,\"y\":4,\"w\":6,\"h\":12,\"height\":420}", "arrivo scelto sulla 901: " + landing);
+                await Click("#undo"); await Until(() => Task.FromResult(!model.IsDirty), "Annulla dell'arrivo.");
+                await Js("[...document.querySelectorAll('#maps button')].find(b=>b.textContent.startsWith('901')).click()");
+                await Until(async () => (await Js("document.getElementById('identity').textContent")).Contains("901"), "Mappa 901.");
+                await Shot("map901");
+                await Js("[...document.querySelectorAll('#maps button')].find(b=>b.textContent.startsWith('900')).click()");
+                await Until(async () => (await Js("document.getElementById('identity').textContent")).Contains("900"), "Ritorno sulla 900.");
 
                 await Until(async () => await Js("!!document.getElementById('map-playtest')") == "true", "Manca Prova da qui.");
                 await Click("#map-playtest");

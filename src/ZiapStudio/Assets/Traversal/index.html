@@ -15,9 +15,11 @@
 <button data-tool="ramp" title="Superficie inclinata (R)">＋ Rampa</button>
 <button data-tool="wall" title="Ostacolo per quota (P)">＋ Parete</button>
 <button data-tool="event" title="Quota di un evento (E)">Eventi</button>
+<button data-tool="fall" title="Vuoto che porta in un'altra mappa (C)">＋ Caduta</button>
+<button data-tool="recovery" title="Dove si torna se non c'è un punto migliore (O)">Sicuro</button>
 <span class="grow"></span>
-<label>Quota nuova <input id="new-z" type="number" step="12" value="96"></label>
-<label><input id="show-art" type="checkbox" checked> Dove disegnare</label>
+<label title="Quota dei nuovi elementi">Quota <input id="new-z" type="number" step="12" value="96"></label>
+<label><input id="show-art" type="checkbox" checked> Disegno</label>
 <button id="zoom-out" title="Riduci">−</button><span id="zoom"></span><button id="zoom-in" title="Ingrandisci">＋</button><button id="fit">Adatta</button>
 </div>
 <div id="viewport" tabindex="0"><canvas id="canvas" aria-label="Mappa con superfici e quote"></canvas>

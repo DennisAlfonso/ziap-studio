@@ -81,6 +81,31 @@ public sealed class TraversalTests
         Assert.Equal(File, Disk(w));
     }
 
+    [Theory]
+    [InlineData("\"recovery\":{\"x\":9,\"y\":1}")]
+    [InlineData("\"falls\":[{\"id\":\"f\",\"x\":0,\"y\":0,\"w\":2,\"h\":2}]")]
+    [InlineData("\"falls\":[{\"id\":\"f\",\"x\":0,\"y\":0,\"w\":2,\"h\":2,\"to\":{\"mapId\":2,\"x\":5,\"y\":0,\"w\":2,\"h\":1}}]")]
+    [InlineData("\"falls\":[{\"id\":\"f\",\"x\":0,\"y\":0,\"w\":2,\"h\":2,\"to\":{\"mapId\":7,\"x\":0,\"y\":0,\"w\":1,\"h\":1}}]")]
+    public async Task InvalidFallsAndSafePointsAreNotWritten(string extra)
+    {
+        using var w = new TestWorkspace(); var (s, p) = Setup(w);
+        var doc = await s.LoadAsync(p, new() { DisplayName = "Quote", ResourceId = new("traversal://workspace/") });
+        var root = doc.Root.DeepClone().AsObject(); root["maps"]!["1"] = JsonNode.Parse("{\"surfaces\":[]," + extra + "}");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => s.SaveAsync(doc, root, doc.ContentHash));
+        Assert.Equal(File, Disk(w));
+    }
+
+    [Fact]
+    public async Task SavesAFallTowardAnotherMap()
+    {
+        using var w = new TestWorkspace(); var (s, p) = Setup(w);
+        var doc = await s.LoadAsync(p, new() { DisplayName = "Quote", ResourceId = new("traversal://workspace/") });
+        var root = doc.Root.DeepClone().AsObject();
+        root["maps"]!["1"] = JsonNode.Parse("{\"surfaces\":[],\"recovery\":{\"x\":0.5,\"y\":0.5},\"falls\":[{\"id\":\"f\",\"x\":0,\"y\":0,\"w\":2,\"h\":2,\"to\":{\"mapId\":2,\"x\":1,\"y\":1,\"w\":2,\"h\":2,\"height\":420}}]}");
+        await s.SaveAsync(doc, root, doc.ContentHash);
+        Assert.Contains("\"to\":{\"mapId\":2", Disk(w));
+    }
+
     [Fact]
     public void RejectsAnotherSchema() => Assert.Throws<JsonException>(() => TraversalFile.Parse(Encoding.UTF8.GetBytes("{\"schema\":\"x\",\"maps\":{}}")));
 }

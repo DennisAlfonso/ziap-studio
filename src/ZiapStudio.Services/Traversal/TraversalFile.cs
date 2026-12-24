@@ -72,6 +72,26 @@ public static class TraversalFile
             Rect(w, where);
             if (Number(w, "maxZ", where) <= Number(w, "minZ", where, 0)) throw new InvalidOperationException($"{where}: la cima deve stare sopra la base.");
         }
+        if (entry["recovery"] is { } safe)
+        {
+            var point = safe as JsonObject ?? throw new InvalidOperationException("Punto sicuro: servono x e y.");
+            var x = Number(point, "x", "Punto sicuro"); var y = Number(point, "y", "Punto sicuro");
+            if (x < 0 || y < 0 || x > width || y > height) throw new InvalidOperationException("Il punto sicuro esce dalla mappa.");
+        }
+        ids.Clear();
+        foreach (var f in Objects(entry, "falls"))
+        {
+            var id = f["id"]?.GetValue<string>() ?? "";
+            if (id.Length == 0 || !ids.Add(id)) throw new InvalidOperationException($"Caduta \"{id}\": serve un nome unico.");
+            var where = $"Caduta {id}";
+            Rect(f, where);
+            var to = f["to"] as JsonObject ?? throw new InvalidOperationException($"{where}: manca la destinazione.");
+            var map = Number(to, "mapId", where);
+            if (map < 1 || map != Math.Floor(map)) throw new InvalidOperationException($"{where}: mappa di destinazione non valida.");
+            if (Number(to, "x", where) < 0 || Number(to, "y", where) < 0 || Number(to, "w", where) <= 0 || Number(to, "h", where) <= 0)
+                throw new InvalidOperationException($"{where}: rettangolo d'arrivo non valido.");
+            if (Number(to, "height", where, 420) < 0) throw new InvalidOperationException($"{where}: l'altezza di arrivo non può essere negativa.");
+        }
         if (entry["events"] is null) return;
         var events = entry["events"] as JsonObject ?? throw new InvalidOperationException("\"events\" deve essere un oggetto.");
         foreach (var (key, node) in events)

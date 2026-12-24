@@ -4,7 +4,7 @@
     const post = message => window.chrome.webview.postMessage(message);
     const canvas = $('canvas'), ctx = canvas.getContext('2d'), viewport = $('viewport');
     const state = {maps: [], mapId: 0, map: null, picture: null, entries: {}, tool: 'select', selected: null, drag: null,
-        view: {x: 0, y: 0, scale: 1}, dirty: false, canUndo: false, canRedo: false, saving: false, installed: true, pan: null};
+        landing: null, pick: null, view: {x: 0, y: 0, scale: 1}, dirty: false, canUndo: false, canRedo: false, saving: false, installed: true, pan: null};
     const clone = value => value === undefined || value === null ? value : JSON.parse(JSON.stringify(value));
     const entry = () => state.entries[state.mapId] || null;
     const round = v => Math.round(v * 1000) / 1000;
@@ -21,10 +21,13 @@
         refresh();
     }
     function change(mutate) { const next = clone(entry()); if (!next) return; mutate(next); commit(next); }
-    const list = (data, kind) => data[kind === 'surface' ? 'surfaces' : 'walls'] ||= [];
+    const list = (data, kind) => data[{surface: 'surfaces', wall: 'walls', fall: 'falls'}[kind]] ||= [];
+    const isPole = event => event.pages.some(p => p.list.some(c => c.code === 108 && String(c.parameters[0]).trim() === 'CGMZDT hookshot'));
+    const mapName = id => state.maps.find(m => m.id === id)?.name || `Mappa ${id}`;
     function element(data = entry(), selection = state.selected) {
         if (!data || !selection) return null;
         if (selection.kind === 'event') return data.events?.[selection.id] || null;
+        if (selection.kind === 'recovery') return data.recovery || null;
         return list(data, selection.kind)[selection.index] || null;
     }
     function freeName(data, kind, base) {
@@ -33,7 +36,7 @@
     }
     function remove() {
         const s = state.selected; if (!s) return;
-        change(data => { if (s.kind === 'event') delete data.events[s.id]; else list(data, s.kind).splice(s.index, 1); });
+        change(data => { if (s.kind === 'event') delete data.events[s.id]; else if (s.kind === 'recovery') delete data.recovery; else list(data, s.kind).splice(s.index, 1); });
         state.selected = null; refresh();
     }
 
@@ -75,14 +78,32 @@
             box(wall, wall.wallJump ? '#5ee6e6' : '#ff6f7d', on ? '#ff6f7d55' : '#ff6f7d22', [3, 2], on ? 3 : 1.5);
             if (t >= 20 && wall.w >= 1) label(`${wall.wallJump ? 'wall jump' : 'parete'} ${wall.minZ || 0}–${wall.maxZ}`, wall.x * t + 3, (wall.y + wall.h) * t - 19, wall.wallJump ? '#8ff2f2' : '#ffb0b8');
         });
+        (data?.falls || []).forEach((fall, i) => {
+            const on = selected?.kind === 'fall' && selected.index === i;
+            box(fall, '#5fb4ff', on ? '#5fb4ff55' : '#5fb4ff2c', [8, 4], on ? 3 : 1.5);
+            label(`caduta → ${fall.to.mapId}`, fall.x * t + 3, (fall.y + fall.h / 2) * t - 8, '#a9d6ff');
+        });
+        // Dove si arriva su questa mappa, cadendo da un'altra (o da questa).
+        for (const [source, other] of Object.entries(state.entries)) for (const fall of other.falls || []) if (fall.to.mapId === state.mapId) {
+            box(fall.to, '#5ff0c8', '#5ff0c81c', [2, 3], 2);
+            label(`arrivo da ${source}`, fall.to.x * t + 3, fall.to.y * t + 3, '#a8f7df');
+        }
+        if (data?.recovery) {
+            const cx = data.recovery.x * t, cy = data.recovery.y * t, on = selected?.kind === 'recovery';
+            ctx.beginPath(); ctx.arc(cx, cy, Math.max(6, t * .3), 0, Math.PI * 2); ctx.lineWidth = on ? 4 : 2; ctx.strokeStyle = on ? '#fff' : '#7dffa0'; ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx - t * .18, cy); ctx.lineTo(cx + t * .18, cy); ctx.moveTo(cx, cy - t * .18); ctx.lineTo(cx, cy + t * .18); ctx.stroke();
+        }
         for (const event of state.map.events.filter(Boolean)) {
             const plane = data?.events?.[event.id], on = selected?.kind === 'event' && selected.id === String(event.id);
             const cx = (event.x + .5) * t, cy = (event.y + .5) * t;
-            ctx.beginPath(); ctx.arc(cx, cy, Math.max(4, t * .22), 0, Math.PI * 2);
+            const pole = isPole(event), radius = Math.max(4, t * .22);
+            ctx.beginPath();
+            if (pole) { ctx.moveTo(cx, cy - radius * 1.4); ctx.lineTo(cx + radius * 1.4, cy); ctx.lineTo(cx, cy + radius * 1.4); ctx.lineTo(cx - radius * 1.4, cy); ctx.closePath(); }
+            else ctx.arc(cx, cy, radius, 0, Math.PI * 2);
             ctx.fillStyle = plane ? color(plane.z || 0) : '#79bfff'; ctx.fill(); ctx.lineWidth = on ? 3 : 1; ctx.strokeStyle = on ? '#fff' : '#080d16'; ctx.stroke();
-            if (plane && t >= 20) label(`z ${plane.z || 0}`, cx + t * .25, cy - 8, color(plane.z || 0));
+            if ((plane || pole) && t >= 20) label(`${pole ? 'palo ' : ''}${plane ? 'z ' + (plane.z || 0) : 'senza quota'}`, cx + t * .25, cy - 8, plane ? color(plane.z || 0) : '#ffb0b8');
         }
-        const current = selected && selected.kind !== 'event' && element();
+        const current = selected && ['surface', 'wall', 'fall'].includes(selected.kind) && element();
         if (current) { ctx.fillStyle = '#fff'; ctx.fillRect((current.x + current.w) * t - 6, (current.y + current.h) * t - 6, 12, 12); }
         if (state.drag?.mode === 'create' && state.drag.rect) box(state.drag.rect, '#fff', '#ffffff22', [4, 3], 2);
     }
@@ -104,6 +125,16 @@
         if (!state.installed) out.push('Il plugin FHD_TraversalMaps non è attivo nel progetto: il gioco non leggerà queste quote.');
         if (data && info && !info.enabled) out.push('La mappa non ha la nota <fusionTraversal:on>: aggiungila in RPG Maker (Proprietà mappa → Nota), altrimenti il Traversal resta spento.');
         if (!data) return out;
+        for (const fall of data.falls || []) {
+            const target = state.entries[fall.to.mapId], info = state.maps.find(m => m.id === fall.to.mapId);
+            const cx = fall.to.x + fall.to.w / 2, cy = fall.to.y + fall.to.h / 2;
+            if (!target) out.push(`${fall.id}: la mappa d'arrivo ${fall.to.mapId} non ha quote, quindi lì si cadrebbe nel vuoto.`);
+            else if (!target.surfaces.some(s => cx >= s.x && cx <= s.x + s.w && cy >= s.y && cy <= s.y + s.h)) out.push(`${fall.id}: al centro dell'arrivo non c'è una superficie.`);
+            if (info && !info.enabled) out.push(`${fall.id}: la mappa d'arrivo non ha la nota <fusionTraversal:on>.`);
+        }
+        if (data.recovery && !data.surfaces.some(s => data.recovery.x >= s.x && data.recovery.x <= s.x + s.w && data.recovery.y >= s.y && data.recovery.y <= s.y + s.h))
+            out.push('Il punto sicuro non sta su una superficie: il gioco lo ignora.');
+        for (const event of state.map.events.filter(Boolean)) if (isPole(event) && !data.events?.[event.id]) out.push(`Il palo (evento ${event.id}) non ha una quota: vale 0.`);
         const raised = data.surfaces.filter(s => (s.z || 0) > 0 && !s.ramp);
         const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
         for (let i = 0; i < raised.length; i++) for (let j = i + 1; j < raised.length; j++)
@@ -128,6 +159,28 @@
         box.hidden = !current; fields.replaceChildren(); actions.replaceChildren();
         if (!current) return;
         const edit = mutate => change(d => mutate(element(d, s)));
+        if (s.kind === 'recovery') {
+            $('selection-title').textContent = 'Punto sicuro';
+            for (const key of ['x', 'y']) fields.append(field(key.toUpperCase() + ' (caselle)', current[key], v => edit(o => { o[key] = v; })));
+            actions.append(action('Elimina', remove)); return;
+        }
+        if (s.kind === 'fall') {
+            $('selection-title').textContent = 'Caduta in un\'altra mappa';
+            fields.append(field('Nome', current.id, v => { if (v && !list(data, 'fall').some(o => o !== current && o.id === v)) edit(o => { o.id = v; }); else { notice('Il nome deve essere unico.', true); refresh(); } }, {type: 'text'}));
+            for (const [key, label] of [['x', 'X'], ['y', 'Y'], ['w', 'Larghezza'], ['h', 'Profondità']])
+                fields.append(field(label + ' del vuoto', current[key], v => { if ((key === 'w' || key === 'h') && v <= 0) refresh(); else edit(o => { o[key] = v; }); }));
+            const row = field('Arrivo nella mappa', current.to.mapId, v => edit(o => { o.to.mapId = +v; }), {choices: []});
+            const select = row.querySelector('select');
+            for (const m of state.maps) select.add(new Option(`${m.id} · ${m.name}`, m.id));
+            select.value = current.to.mapId; fields.append(row);
+            for (const [key, label] of [['x', 'Arrivo X'], ['y', 'Arrivo Y'], ['w', 'Arrivo larghezza'], ['h', 'Arrivo profondità']])
+                fields.append(field(label, current.to[key], v => edit(o => { o.to[key] = v; })));
+            fields.append(field('Si arriva da (pixel in alto)', current.to.height ?? 420, v => edit(o => { o.to.height = v; }), {step: 24}));
+            actions.append(action('Scegli l\'arrivo sulla mappa', () => {
+                state.landing = {source: state.mapId, index: s.index}; load(current.to.mapId);
+                notice(`Trascina sulla mappa «${mapName(current.to.mapId)}» il rettangolo dove si atterra. Esc annulla.`);
+            }), action('Elimina', remove)); return;
+        }
         if (s.kind === 'event') {
             const event = state.map.events[+s.id];
             $('selection-title').textContent = `Evento ${s.id} · ${event?.name || ''}`;
@@ -164,6 +217,8 @@
         const s = state.selected;
         data.surfaces.forEach((o, i) => add(`${o.ramp ? '◢' : '▭'} ${o.id} · ${o.ramp ? o.ramp.from + '→' + o.ramp.to : 'z ' + (o.z || 0)}`, {kind: 'surface', index: i}, s?.kind === 'surface' && s.index === i));
         (data.walls || []).forEach((o, i) => add(`▮ ${o.id} · ${o.minZ || 0}–${o.maxZ}`, {kind: 'wall', index: i}, s?.kind === 'wall' && s.index === i));
+        (data.falls || []).forEach((o, i) => add(`▼ ${o.id} · → mappa ${o.to.mapId}`, {kind: 'fall', index: i}, s?.kind === 'fall' && s.index === i));
+        if (data.recovery) add(`⊕ punto sicuro · ${data.recovery.x}, ${data.recovery.y}`, {kind: 'recovery'}, s?.kind === 'recovery');
         for (const [id, plane] of Object.entries(data.events || {})) add(`● evento ${id} · z ${plane.z || 0}`, {kind: 'event', id}, s?.kind === 'event' && s.id === id);
     }
     function mapList() {
@@ -194,10 +249,12 @@
         const data = entry(); if (!data) return null;
         const event = state.map.events.filter(Boolean).find(v => data.events?.[v.id] && p.x >= v.x && p.y >= v.y && p.x < v.x + 1 && p.y < v.y + 1);
         if (event) return {kind: 'event', id: String(event.id)};
+        if (data.recovery && Math.hypot(p.x - data.recovery.x, p.y - data.recovery.y) < .4) return {kind: 'recovery'};
         // il più piccolo sotto il puntatore: il suolo a tutta mappa non copre gli altri
         const found = [];
         data.surfaces.forEach((o, index) => { if (inside(o, p)) found.push({kind: 'surface', index, area: o.w * o.h}); });
         (data.walls || []).forEach((o, index) => { if (inside(o, p)) found.push({kind: 'wall', index, area: o.w * o.h - .001}); });
+        (data.falls || []).forEach((o, index) => { if (inside(o, p)) found.push({kind: 'fall', index, area: o.w * o.h - .002}); });
         if (state.selected && found.some(f => f.kind === state.selected.kind && f.index === state.selected.index)) return state.selected;
         found.sort((a, b) => a.area - b.area);
         return found.length ? {kind: found[0].kind, index: found[0].index} : null;
@@ -206,7 +263,15 @@
         if (!state.map) return;
         viewport.focus(); canvas.setPointerCapture(e.pointerId);
         if (e.button === 1 || e.button === 2) { state.pan = {x: e.clientX - state.view.x, y: e.clientY - state.view.y}; e.preventDefault(); return; }
-        const p = tile(e), data = entry(); if (!data || e.button !== 0) return;
+        const p = tile(e), data = entry(); if (e.button !== 0) return;
+        const onMap = p.x >= 0 && p.y >= 0 && p.x < state.map.width && p.y < state.map.height;
+        if (state.landing) { if (onMap) state.drag = {mode: 'create', from: p, rect: null}; return; }
+        if (!data) return;
+        if (state.tool === 'recovery') {
+            if (!onMap) return;
+            change(d => { d.recovery = {x: Math.floor(p.x) + .5, y: Math.floor(p.y) + .5}; });
+            state.selected = {kind: 'recovery'}; state.tool = 'select'; refresh(); return;
+        }
         if (state.tool === 'event') {
             const event = state.map.events.filter(Boolean).find(v => Math.floor(p.x) === v.x && Math.floor(p.y) === v.y);
             if (!event) { state.selected = null; refresh(); return; }
@@ -218,10 +283,11 @@
             if (p.x < 0 || p.y < 0 || p.x >= state.map.width || p.y >= state.map.height) return;
             state.drag = {mode: 'create', from: p, rect: null}; return;
         }
-        const current = state.selected && state.selected.kind !== 'event' && element(), grab = 9 / (48 * state.view.scale);
+        const sized = () => state.selected && ['surface', 'wall', 'fall'].includes(state.selected.kind) && element();
+        const current = sized(), grab = 9 / (48 * state.view.scale);
         if (current && Math.abs(p.x - current.x - current.w) < grab && Math.abs(p.y - current.y - current.h) < grab) { state.drag = {mode: 'resize', original: clone(current)}; return; }
         state.selected = hit(p);
-        const picked = state.selected && state.selected.kind !== 'event' && element();
+        const picked = sized();
         state.drag = picked ? {mode: 'move', from: p, original: clone(picked)} : null;
         refresh();
     });
@@ -255,6 +321,12 @@
         state.pan = null; const drag = state.drag; state.drag = null; if (!drag) return;
         if (drag.mode === 'create') {
             const r = drag.rect; if (!r || r.w <= 0 || r.h <= 0) { draw(); return; }
+            if (state.landing) { finishLanding(r); return; }
+            if (state.tool === 'fall') {
+                const other = state.maps.find(m => m.id !== state.mapId && state.entries[m.id]) || state.maps.find(m => m.id !== state.mapId);
+                change(d => { list(d, 'fall').push({id: freeName(d, 'fall', 'caduta'), ...r, to: {mapId: other?.id || state.mapId, x: 0, y: 0, w: Math.min(r.w, 6), h: Math.min(r.h, 6), height: 420}}); });
+                state.selected = {kind: 'fall', index: list(entry(), 'fall').length - 1}; state.tool = 'select'; refresh(); return;
+            }
             const kind = state.tool === 'wall' ? 'wall' : 'surface', z = +$('new-z').value || 0;
             change(d => {
                 const id = freeName(d, kind, state.tool === 'wall' ? 'parete' : state.tool === 'ramp' ? 'rampa' : 'piano');
@@ -265,6 +337,13 @@
             state.selected = {kind, index: list(entry(), kind).length - 1}; state.tool = 'select'; refresh();
         } else if (drag.moved) commit(clone(entry()));
     });
+    // L'arrivo si disegna sulla mappa di destinazione, ma appartiene alla caduta della mappa di partenza.
+    function finishLanding(rect) {
+        const {source, index} = state.landing; state.landing = null;
+        const next = clone(state.entries[source]); Object.assign(next.falls[index].to, rect);
+        state.entries[source] = next; post({type: 'edit', mapId: source, entry: next});
+        state.pick = {kind: 'fall', index}; notice(''); load(source);
+    }
     canvas.addEventListener('contextmenu', e => e.preventDefault());
     canvas.addEventListener('wheel', e => { e.preventDefault(); const {px, py} = local(e); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, px, py); }, {passive: false});
 
@@ -286,6 +365,7 @@
     $('zoom-in').onclick = () => zoom(1.25); $('zoom-out').onclick = () => zoom(.8); $('fit').onclick = fit;
     $('map-search').oninput = mapList;
     window.addEventListener('resize', draw);
+    const TOOLS = {v: 'select', s: 'surface', r: 'ramp', p: 'wall', e: 'event', c: 'fall', o: 'recovery'};
     window.addEventListener('keydown', e => {
         if (e.target.matches('input,select,textarea') || document.querySelector('dialog[open]')) return;
         const key = e.key.toLowerCase();
@@ -293,8 +373,12 @@
         else if (e.ctrlKey && key === 'y') { e.preventDefault(); post({type: 'redo'}); }
         else if (e.ctrlKey && key === 's') { e.preventDefault(); post({type: 'save'}); }
         else if (key === 'delete') remove();
-        else if (key === 'escape') { state.drag = null; state.selected = null; state.tool = 'select'; refresh(); }
-        else if ({v: 'select', s: 'surface', r: 'ramp', p: 'wall', e: 'event'}[key] && !e.ctrlKey) { state.tool = {v: 'select', s: 'surface', r: 'ramp', p: 'wall', e: 'event'}[key]; refresh(); }
+        else if (key === 'escape') {
+            state.drag = null; state.selected = null; state.tool = 'select';
+            if (state.landing) { const {source, index} = state.landing; state.landing = null; state.pick = {kind: 'fall', index}; notice(''); load(source); }
+            refresh();
+        }
+        else if (TOOLS[key] && !e.ctrlKey) { state.tool = TOOLS[key]; refresh(); }
     });
 
     let playtest = null;
@@ -305,7 +389,7 @@
     let requested = 0;
     function load(id) { requested = id; post({type: 'loadMap', mapId: id}); }
     function apply(editing) {
-        state.entries = editing.entries; state.dirty = editing.dirty; state.canUndo = editing.canUndo; state.canRedo = editing.canRedo; state.saving = editing.saving;
+        state.entries = JSON.parse(editing.entries); state.dirty = editing.dirty; state.canUndo = editing.canUndo; state.canRedo = editing.canRedo; state.saving = editing.saving;
     }
     window.chrome.webview.addEventListener('message', async event => {
         const m = event.data;
@@ -316,7 +400,7 @@
         } else if (m.type === 'map') {
             if (m.mapId !== requested) return;
             const picture = await window.ZiapTraversalRender(m.map); if (m.mapId !== requested) return;
-            state.mapId = m.mapId; state.map = m.map; state.picture = picture.canvas; state.selected = null; state.drag = null;
+            state.mapId = m.mapId; state.map = m.map; state.picture = picture.canvas; state.selected = state.pick; state.pick = null; state.drag = null;
             if (picture.issues.length) notice(picture.issues.join(' · '), true);
             post({type: 'viewState', state: {mapId: m.mapId}}); refresh(); fit();
         } else if (m.type === 'editing') { apply(m.state); if (!state.drag) refresh(); }

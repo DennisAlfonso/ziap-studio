@@ -12,7 +12,9 @@ Le mappe RPG Maker sono in sola lettura.
    barra; 48 pixel = una casella.
 3. **Parete sotto** chiude una piattaforma dal basso. Dove arriva una rampa va ritirata di mezza casella.
 4. **Eventi**: clic su un evento per dargli la quota.
-5. **Salva**, poi **▶ Prova da qui**.
+5. **＋ Caduta**: trascinare sul vuoto, scegliere la mappa d'arrivo e il rettangolo dove si atterra. **Sicuro**: dove si
+   torna se non c'è un punto migliore. I pali del rampino (commento `CGMZDT hookshot`) si vedono come rombi.
+6. **Salva**, poi **▶ Prova da qui**.
 
 Il riquadro tratteggiato sopra una piattaforma indica dove vanno disegnati i suoi tile (livelli 3 e 4 di RPG Maker).
 La mappa deve avere la nota `<fusionTraversal:on>`: la pagina avvisa se manca, va aggiunta in RPG Maker.
@@ -30,5 +32,5 @@ Le altre mappe e i campi sconosciuti sono conservati; un elemento per riga.
 
 ## Limiti
 
-Non ci sono ancora i collegamenti di caduta fra mappe, le distanze raggiungibili e i temi grafici (TR.8c–d).
+Non ci sono ancora le distanze raggiungibili e i temi grafici delle cadute (TR.8d).
 L'anteprima non compone i tileset multipli di `maps.json`.
