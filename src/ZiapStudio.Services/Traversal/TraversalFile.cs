@@ -1,0 +1,116 @@
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace ZiapStudio.Services.Traversal;
+
+/// <summary>
+/// Formato di data/fusion/traversal.json, letto nel gioco da FHD_TraversalMaps: x, y, w, h in caselle, quote in pixel
+/// (48 = una casella). I campi sconosciuti vengono conservati.
+/// </summary>
+public static class TraversalFile
+{
+    public const string Schema = "fhd.traversal/v1";
+    public const string RelativePath = "data/fusion/traversal.json";
+
+    public static JsonObject Empty() => new() { ["schema"] = Schema, ["maps"] = new JsonObject() };
+
+    public static JsonObject Parse(byte[] bytes)
+    {
+        var span = bytes.AsSpan();
+        if (span.StartsWith(Encoding.UTF8.Preamble)) span = span[3..];
+        var root = JsonNode.Parse(span) as JsonObject ?? throw new JsonException("traversal.json non è un oggetto.");
+        if (root["schema"]?.GetValue<string>() != Schema) throw new JsonException($"traversal.json: schema diverso da {Schema}.");
+        if (root["maps"] is not JsonObject) throw new JsonException("traversal.json: manca \"maps\".");
+        return root;
+    }
+
+    public static void ValidateEntry(JsonObject entry, int width, int height)
+    {
+        static double Number(JsonObject o, string key, string where, double? fallback = null)
+        {
+            if (o[key] is null && fallback is { } value) return value;
+            if (o[key] is JsonValue v && v.GetValueKind() == JsonValueKind.Number && double.TryParse(v.ToJsonString(),
+                    System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n) && double.IsFinite(n)) return n;
+            throw new InvalidOperationException($"{where}: \"{key}\" deve essere un numero.");
+        }
+        void Rect(JsonObject o, string where)
+        {
+            var x = Number(o, "x", where); var y = Number(o, "y", where); var w = Number(o, "w", where); var h = Number(o, "h", where);
+            if (w <= 0 || h <= 0) throw new InvalidOperationException($"{where}: larghezza e altezza devono essere positive.");
+            if (x < 0 || y < 0 || x + w > width + 1e-6 || y + h > height + 1e-6) throw new InvalidOperationException($"{where}: esce dalla mappa.");
+        }
+        static IEnumerable<JsonObject> Objects(JsonObject entry, string key) => entry[key] switch
+        {
+            null => [],
+            JsonArray a when a.All(n => n is JsonObject) && a.Count <= 2000 => a.Cast<JsonObject>(),
+            _ => throw new InvalidOperationException($"\"{key}\" deve essere un elenco di oggetti (massimo 2000)."),
+        };
+        Number(entry, "fallLimitZ", "Mappa", -288);
+        if (entry["surfaces"] is not JsonArray) throw new InvalidOperationException("Mappa: manca \"surfaces\".");
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var s in Objects(entry, "surfaces"))
+        {
+            var id = s["id"]?.GetValue<string>() ?? "";
+            if (id.Length == 0 || !ids.Add(id)) throw new InvalidOperationException($"Superficie \"{id}\": serve un nome unico.");
+            var where = $"Superficie {id}";
+            Number(s, "z", where, 0); Rect(s, where);
+            if (s["ramp"] is JsonObject ramp)
+            {
+                if (ramp["axis"]?.GetValue<string>() is not ("x" or "y")) throw new InvalidOperationException($"{where}: la rampa sale lungo x o y.");
+                if (Number(ramp, "from", where) == Number(ramp, "to", where)) throw new InvalidOperationException($"{where}: la rampa parte e arriva alla stessa quota.");
+            }
+            if (s["art"] is JsonObject art) Rect(art, where + " (disegno)");
+        }
+        ids.Clear();
+        foreach (var w in Objects(entry, "walls"))
+        {
+            var id = w["id"]?.GetValue<string>() ?? "";
+            if (id.Length == 0 || !ids.Add(id)) throw new InvalidOperationException($"Parete \"{id}\": serve un nome unico.");
+            var where = $"Parete {id}";
+            Rect(w, where);
+            if (Number(w, "maxZ", where) <= Number(w, "minZ", where, 0)) throw new InvalidOperationException($"{where}: la cima deve stare sopra la base.");
+        }
+        if (entry["events"] is null) return;
+        var events = entry["events"] as JsonObject ?? throw new InvalidOperationException("\"events\" deve essere un oggetto.");
+        foreach (var (key, node) in events)
+        {
+            if (!int.TryParse(key, out var id) || id < 1) throw new InvalidOperationException($"Evento \"{key}\": ID non valido.");
+            Number(node as JsonObject ?? throw new InvalidOperationException($"Evento {key}: manca la quota."), "z", $"Evento {key}", 0);
+        }
+    }
+
+    /// <summary>Un elemento per riga, come nel file scritto a mano: le differenze in git restano leggibili.</summary>
+    public static byte[] Serialize(JsonObject root)
+    {
+        var options = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        var text = new StringBuilder();
+        void Write(JsonNode? node, int depth)
+        {
+            var indent = new string(' ', (depth + 1) * 2);
+            if (depth < 4 && node is JsonObject o && o.Count > 0)
+            {
+                text.Append("{\n");
+                var i = 0;
+                foreach (var (key, value) in o)
+                {
+                    text.Append(indent).Append(JsonSerializer.Serialize(key, options)).Append(": ");
+                    Write(value, depth + 1);
+                    text.Append(++i < o.Count ? ",\n" : "\n");
+                }
+                text.Append(' ', depth * 2).Append('}');
+            }
+            else if (depth < 4 && node is JsonArray a && a.Count > 0)
+            {
+                text.Append("[\n");
+                for (var i = 0; i < a.Count; i++)
+                    text.Append(indent).Append(a[i]?.ToJsonString(options) ?? "null").Append(i + 1 < a.Count ? ",\n" : "\n");
+                text.Append(' ', depth * 2).Append(']');
+            }
+            else text.Append(node?.ToJsonString(options) ?? "null");
+        }
+        Write(root, 0);
+        return Encoding.UTF8.GetBytes(text.Append('\n').ToString());
+    }
+}

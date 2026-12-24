@@ -1,0 +1,86 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using ZiapStudio.Services.Editing;
+using ZiapStudio.Services.ProjectSafety;
+using ZiapStudio.Services.Traversal;
+
+namespace ZiapStudio.Services.Tests;
+
+public sealed class TraversalTests
+{
+    private sealed class Maker : IRpgMakerProcessProvider { public bool IsRpgMakerRunning() => false; }
+    private const string File = "{\n  \"schema\": \"fhd.traversal/v1\",\n  \"nota\": \"mano\",\n  \"maps\": {\n    \"1\": {\n      \"tileCollision\": false,\n      \"surfaces\": [\n        {\"id\":\"suolo\",\"z\":0,\"x\":0,\"y\":0,\"w\":6,\"h\":4}\n      ],\n      \"walls\": [],\n      \"events\": {}\n    }\n  }\n}\n";
+
+    private static (TraversalWorkspaceService Service, ZiapStudio.Core.Models.ZiapProject Project) Setup(TestWorkspace w, bool withFile = true)
+    {
+        w.WriteFile("data/MapInfos.json", "[null,{\"id\":1,\"name\":\"Prima\",\"order\":1},{\"id\":2,\"name\":\"Seconda\",\"order\":2}]");
+        w.WriteFile("data/Map001.json", "{\"width\":6,\"height\":4,\"note\":\"<fusionTraversal:on>\",\"data\":[],\"events\":[null]}");
+        w.WriteFile("data/Map002.json", "{\"width\":6,\"height\":4,\"note\":\"\",\"data\":[],\"events\":[null]}");
+        w.WriteFile("js/plugins.js", "var $plugins = [{\"name\":\"zenkaiDevPlugins/FHD_TraversalMaps\",\"status\":true}];");
+        if (withFile) w.WriteFile(TraversalFile.RelativePath, File);
+        var files = new FileSystemService(); var coordinator = new ProjectWriteCoordinator(files, processMonitor: new RpgMakerProcessMonitor(new Maker())); coordinator.OpenProject(w.RootPath);
+        return (new(files, new AtomicJsonFileWriter(files, coordinator)), new() { Id = "t", Name = "t", ProjectType = "rpgmaker-mz", Path = w.RootPath });
+    }
+    private static JsonObject Entry(string surfaces = "[{\"id\":\"a\",\"z\":0,\"x\":0,\"y\":0,\"w\":2,\"h\":2}]", string walls = "[]") =>
+        JsonNode.Parse($"{{\"surfaces\":{surfaces},\"walls\":{walls}}}")!.AsObject();
+    private static string Disk(TestWorkspace w) => System.IO.File.ReadAllText(Path.Combine(w.RootPath, "data", "fusion", "traversal.json"));
+
+    [Fact]
+    public async Task LoadsMapsNotesAndPlugin()
+    {
+        using var w = new TestWorkspace(); var (s, p) = Setup(w);
+        var doc = await s.LoadAsync(p, new() { DisplayName = "Quote", ResourceId = new("traversal://workspace/") });
+        Assert.Equal(new[] { true, false }, doc.Maps.Select(m => m.Enabled));
+        Assert.True(doc.RuntimeInstalled); Assert.NotNull(doc.ContentHash);
+    }
+
+    [Fact]
+    public async Task SaveKeepsOtherMapsUnknownFieldsAndOneElementPerLine()
+    {
+        using var w = new TestWorkspace(); var (s, p) = Setup(w);
+        var doc = await s.LoadAsync(p, new() { DisplayName = "Quote", ResourceId = new("traversal://workspace/") });
+        Assert.Equal(File, Encoding.UTF8.GetString(TraversalFile.Serialize(doc.Root)));
+        var root = doc.Root.DeepClone().AsObject(); root["maps"]!["2"] = Entry();
+        var hash = await s.SaveAsync(doc, root, doc.ContentHash);
+        var text = Disk(w);
+        Assert.Contains("\"nota\": \"mano\"", text); Assert.Contains("\"suolo\"", text);
+        Assert.Contains("        {\"id\":\"a\",\"z\":0,\"x\":0,\"y\":0,\"w\":2,\"h\":2}\n", text);
+        root["maps"]!.AsObject().Remove("2");
+        await s.SaveAsync(doc, root, hash);
+        Assert.Equal(File, Disk(w));
+    }
+
+    [Fact]
+    public async Task CreatesTheFileAndRefusesToOverwriteExternalChanges()
+    {
+        using var w = new TestWorkspace(); var (s, p) = Setup(w, false);
+        var doc = await s.LoadAsync(p, new() { DisplayName = "Quote", ResourceId = new("traversal://workspace/") });
+        Assert.Null(doc.ContentHash);
+        var root = doc.Root.DeepClone().AsObject(); root["maps"]!["1"] = Entry();
+        var hash = await s.SaveAsync(doc, root, null);
+        System.IO.File.AppendAllText(Path.Combine(w.RootPath, "data", "fusion", "traversal.json"), " ");
+        var before = Disk(w);
+        await Assert.ThrowsAnyAsync<Exception>(() => s.SaveAsync(doc, root, hash));
+        Assert.Equal(before, Disk(w));
+    }
+
+    [Theory]
+    [InlineData("[{\"id\":\"a\",\"x\":0,\"y\":0,\"w\":0,\"h\":1}]", "[]")]
+    [InlineData("[{\"id\":\"a\",\"x\":5,\"y\":0,\"w\":2,\"h\":1}]", "[]")]
+    [InlineData("[{\"id\":\"a\",\"x\":0,\"y\":0,\"w\":1,\"h\":1},{\"id\":\"a\",\"x\":0,\"y\":0,\"w\":1,\"h\":1}]", "[]")]
+    [InlineData("[{\"id\":\"a\",\"x\":0,\"y\":0,\"w\":1,\"h\":1,\"ramp\":{\"axis\":\"z\",\"from\":0,\"to\":48}}]", "[]")]
+    [InlineData("[{\"id\":\"a\",\"x\":0,\"y\":0,\"w\":\"2\",\"h\":1}]", "[]")]
+    [InlineData("[]", "[{\"id\":\"p\",\"x\":0,\"y\":0,\"w\":1,\"h\":1,\"minZ\":48,\"maxZ\":48}]")]
+    public async Task InvalidEntriesAreNotWritten(string surfaces, string walls)
+    {
+        using var w = new TestWorkspace(); var (s, p) = Setup(w);
+        var doc = await s.LoadAsync(p, new() { DisplayName = "Quote", ResourceId = new("traversal://workspace/") });
+        var root = doc.Root.DeepClone().AsObject(); root["maps"]!["1"] = Entry(surfaces, walls);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => s.SaveAsync(doc, root, doc.ContentHash));
+        Assert.Equal(File, Disk(w));
+    }
+
+    [Fact]
+    public void RejectsAnotherSchema() => Assert.Throws<JsonException>(() => TraversalFile.Parse(Encoding.UTF8.GetBytes("{\"schema\":\"x\",\"maps\":{}}")));
+}

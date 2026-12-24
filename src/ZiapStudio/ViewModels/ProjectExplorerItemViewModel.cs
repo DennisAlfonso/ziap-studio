@@ -11,7 +11,7 @@ public sealed class ProjectExplorerItemViewModel
         Path = node.Path;
         Document = node.Document;
         IconGlyph = GetIconGlyph(node.Kind);
-        IconName = node.Name switch { "Disegno" => "brush-outline", "Collisioni" => "scan-outline", "Illuminazione" => "bulb-outline", _ => node.Kind switch {
+        IconName = node.Name switch { "Disegno" => "brush-outline", "Collisioni" => "scan-outline", "Quote" => "layers-outline", "Illuminazione" => "bulb-outline", _ => node.Kind switch {
             ProjectExplorerNodeKind.Category or ProjectExplorerNodeKind.Directory => "folder-outline",
             ProjectExplorerNodeKind.Database => "server-outline", ProjectExplorerNodeKind.Map => "map-outline",
             ProjectExplorerNodeKind.Plugin => "extension-puzzle-outline", ProjectExplorerNodeKind.Integration => "layers-outline",

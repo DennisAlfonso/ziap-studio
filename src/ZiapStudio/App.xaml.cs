@@ -82,6 +82,12 @@ public partial class App : Application
             _window.Activate();
             return;
         }
+        if (Environment.GetCommandLineArgs().Contains("--traversal-smoke", StringComparer.Ordinal))
+        {
+            _window = Diagnostics.TraversalUiSmoke.CreateWindow();
+            _window.Activate();
+            return;
+        }
         if (Environment.GetCommandLineArgs().Contains("--collision-smoke", StringComparer.Ordinal))
         {
             _window = Diagnostics.CollisionUiSmoke.CreateWindow();
@@ -152,6 +158,7 @@ public partial class App : Application
             new CollisionIntegrationProvider(fileSystem),
             new MapDrawingIntegrationProvider(fileSystem),
             new MapLinksIntegrationProvider(fileSystem),
+            new TraversalIntegrationProvider(fileSystem),
             new PrismaticConverterIntegrationProvider(fileSystem),
             new CharacterAppearanceIntegrationProvider(fileSystem),
             new DropTablesIntegrationProvider(fileSystem),
@@ -217,6 +224,7 @@ public partial class App : Application
             new CollisionDocumentProvider(new ZiapStudio.Services.Collisions.CollisionWorkspaceService(fileSystem, pluginRegistry)),
             new MapDrawingDocumentProvider(new ZiapStudio.Services.Maps.MapDrawingWorkspaceService(fileSystem,atomicJsonWriter,projectWriteCoordinator)),
             new MapLinksDocumentProvider(new ZiapStudio.Services.Maps.MapLinksService(fileSystem, projectWriteCoordinator)),
+            new TraversalDocumentProvider(new ZiapStudio.Services.Traversal.TraversalWorkspaceService(fileSystem)),
             new PrismaticConverterDocumentProvider(prismaticService),
             new CharacterAppearanceDocumentProvider(new ZiapStudio.Services.Fusion.Appearance.CharacterAppearanceService(fileSystem)),
             new DropTablesDocumentProvider(dropTablesService),
