@@ -53,6 +53,36 @@ public sealed class TraversalWorkspaceService(FileSystemService files, AtomicJso
         return map;
     }
 
+    public const string Tag = "<fusionTraversal:on>";
+
+    /// <summary>Aggiunge la nota che accende il Traversal. Cambia solo il valore di "note": il resto della mappa resta byte per byte.</summary>
+    public async Task EnableMapAsync(TraversalWorkspaceDocument document, int id, CancellationToken token = default)
+    {
+        if (writer is null) throw new InvalidOperationException("Scrittura del Traversal non configurata.");
+        if (Enabled(await MapAsync(document, id, token))) return;
+        var path = MapPath(document.ProjectPath, id);
+        var bytes = await files.ReadAllBytesAsync(path, token);
+        var (start, length, note) = FindNote(bytes);
+        var value = JsonSerializer.SerializeToUtf8Bytes(note.Length == 0 ? Tag : note + "\n" + Tag,
+            new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        byte[] changed = [.. bytes[..start], .. value, .. bytes[(start + length)..]];
+        await writer.WriteAsync(path, changed, Hash(bytes));
+    }
+
+    /// <summary>Posizione del "note" della mappa (non di quelli degli eventi).</summary>
+    private static (int Start, int Length, string Note) FindNote(byte[] bytes)
+    {
+        var skip = bytes.AsSpan().StartsWith(System.Text.Encoding.UTF8.Preamble) ? 3 : 0;
+        var reader = new Utf8JsonReader(bytes.AsSpan(skip));
+        while (reader.Read())
+        {
+            if (reader.TokenType != JsonTokenType.PropertyName || reader.CurrentDepth != 1 || !reader.ValueTextEquals("note")) continue;
+            reader.Read();
+            return (skip + (int)reader.TokenStartIndex, (int)(reader.BytesConsumed - reader.TokenStartIndex), reader.GetString() ?? "");
+        }
+        throw new JsonException("La mappa non ha il campo della nota.");
+    }
+
     /// <summary>Scrive il file solo se sul disco è ancora quello letto. Restituisce l'impronta nuova.</summary>
     public async Task<string> SaveAsync(TraversalWorkspaceDocument document, JsonObject root, string? expectedHash)
     {

@@ -11,21 +11,23 @@
 <section class="workspace">
 <div class="tools">
 <button data-tool="select" title="Seleziona, sposta, ridimensiona (V)">Seleziona</button>
-<button data-tool="surface" title="Dove si cammina (S)">＋ Superficie</button>
-<button data-tool="ramp" title="Superficie inclinata (R)">＋ Rampa</button>
+<button data-tool="surface" title="Dove si cammina (S): se è in alto nasce con la parete sotto">＋ Piattaforma</button>
+<button data-tool="ramp" title="Superficie inclinata (R): le altezze le prende da ciò che collega">＋ Rampa</button>
 <button data-tool="wall" title="Ostacolo per quota (P)">＋ Parete</button>
 <button data-tool="event" title="Quota di un evento (E)">Eventi</button>
 <button data-tool="fall" title="Vuoto che porta in un'altra mappa (C)">＋ Caduta</button>
 <button data-tool="recovery" title="Dove si torna se non c'è un punto migliore (O)">Sicuro</button>
 <span class="grow"></span>
-<label title="Quota dei nuovi elementi">Quota <input id="new-z" type="number" step="12" value="96"></label>
+<label title="Altezza dei nuovi elementi, in pixel (48 = una casella)">Altezza <input id="new-z" type="number" step="12" value="96" list="heights"></label>
+<datalist id="heights"><option value="0"></option><option value="48"></option><option value="96"></option><option value="144"></option></datalist>
 <label title="Fin dove si arriva saltando e col rampino (stima)"><input id="show-reach" type="checkbox"> Portata</label>
+<label title="Nomi, pareti e scritte sulla mappa"><input id="show-details" type="checkbox"> Dettagli</label>
 <label><input id="show-art" type="checkbox" checked> Disegno</label>
 <button id="zoom-out" title="Riduci">−</button><span id="zoom"></span><button id="zoom-in" title="Ingrandisci">＋</button><button id="fit">Adatta</button>
 </div>
 <div id="viewport" tabindex="0"><canvas id="canvas" aria-label="Mappa con superfici e quote"></canvas>
 <div id="start" hidden><p>Questa mappa non ha ancora quote.</p><button id="enable" class="primary">Comincia: tutta la mappa a quota 0</button></div></div>
-<footer><span id="cursor"></span><span class="grow"></span><span>Trascina per disegnare · Maiusc: mezze caselle · rotellina: zoom · tasto centrale: sposta · Canc: elimina</span></footer>
+<footer><span id="new-hint"></span><span id="cursor"></span><span class="grow"></span><span>Trascina per disegnare · Maiusc: mezze caselle · rotellina: zoom · tasto centrale: sposta · Canc: elimina</span></footer>
 </section>
 <aside class="inspector">
 <div id="warnings"></div>
@@ -34,7 +36,7 @@
 <label><input id="tile-collision" type="checkbox"> Vale anche la passabilità dei tile</label>
 <label>Caduta nel vuoto sotto <input id="fall-limit" type="number" step="24"></label>
 <button id="disable">Togli tutte le quote di questa mappa</button></fieldset>
-<h3 id="list-title" hidden>Elementi</h3><div id="items"></div>
+<details id="list" hidden><summary id="list-title">Elementi</summary><div id="items"></div></details>
 </aside>
 </main>
 <script src="https://studio.ziap/EditorUi/editor-icons.js"></script><script src="https://studio.ziap/EditorUi/map-playtest.js"></script><script src="map-render.js"></script><script src="reach.js"></script><script src="traversal.js"></script>

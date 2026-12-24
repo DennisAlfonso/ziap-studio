@@ -19,11 +19,19 @@ public sealed class TraversalDocumentViewModel : INotifyPropertyChanged
     public TraversalDocumentViewModel(TraversalWorkspaceDocument document, TraversalWorkspaceService service)
     {
         Document = document; _service = service; _hash = document.ContentHash;
-        _working = document.Root.DeepClone().AsObject(); _saved = _working.ToJsonString();
+        _working = document.Root.DeepClone().AsObject(); _saved = _working.ToJsonString(); _mapList = document.Maps;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public TraversalWorkspaceDocument Document { get; }
+    /// <summary>Le mappe del progetto, con la nota aggiornata quando la si accende da qui.</summary>
+    public IReadOnlyList<TraversalMapInfo> MapList => _mapList;
+    private IReadOnlyList<TraversalMapInfo> _mapList;
+    public async Task EnableMapAsync(int mapId)
+    {
+        await _service.EnableMapAsync(Document, mapId);
+        _mapList = _mapList.Select(m => m.Id == mapId ? m with { Enabled = true } : m).ToList();
+    }
     public JsonObject? ViewState { get; set; }
     public bool IsDirty => _working.ToJsonString() != _saved;
     public bool CanUndo => _undo.Count > 0;

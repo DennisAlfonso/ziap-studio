@@ -5,7 +5,7 @@ header{display:flex;align-items:center;gap:10px;height:54px;padding:8px 14px;bor
 button,input,select{font:inherit;color:inherit;background:#1a2230;border:1px solid #35445a;border-radius:6px;padding:5px 9px}
 button{cursor:pointer}button:disabled{opacity:.4;cursor:default}button.primary{background:#315c83;border-color:#5586b0}
 button[aria-pressed=true]{background:#263f59;border-color:#82c4ff;color:#b4dcff}
-input[type=number]{width:84px}.tools input[type=number]{width:64px}.tools button{padding:5px 6px}input[type=checkbox]{vertical-align:-2px}
+input[type=number]{width:84px}.tools input[type=number]{width:72px}.tools button{padding:5px 6px}input[type=checkbox]{vertical-align:-2px}
 #notice{position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:5;max-width:70vw;padding:8px 14px;border-radius:8px;background:#eef5ff;color:#152336;box-shadow:0 6px 24px #0008}
 #notice.error{background:#ffd9d2}
 body{display:flex;flex-direction:column}header{flex:0 0 auto}
@@ -27,4 +27,7 @@ fieldset label{display:flex;justify-content:space-between;align-items:center;gap
 #selection-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #warnings p{margin:0 0 8px;padding:7px 9px;border-radius:7px;background:#3d3320;border:1px solid #7a6433;color:#ffe2a6}
 aside.inspector{overflow-x:hidden}fieldset label>span{flex:1;min-width:0}fieldset label>select{flex:0 1 150px;min-width:0}
-h3{margin:12px 0 6px;font-size:12px;text-transform:uppercase;color:#92a5bd}
+summary{margin:12px 0 6px;font-size:12px;text-transform:uppercase;color:#92a5bd;cursor:pointer}
+.height{margin:5px 0 9px}.height label{margin:0}.height .presets{display:flex;justify-content:flex-end;gap:4px;margin-top:4px}
+.height .presets button{padding:1px 8px;font-size:12px}.height small{display:block;text-align:right;color:#92a5bd;margin-top:2px}
+#warnings button{margin:0 0 8px;width:100%}

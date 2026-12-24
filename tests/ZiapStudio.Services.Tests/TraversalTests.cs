@@ -109,5 +109,24 @@ public sealed class TraversalTests
     }
 
     [Fact]
+    public async Task EnablingAMapTouchesOnlyItsNote()
+    {
+        using var w = new TestWorkspace(); var (s, p) = Setup(w);
+        var path = Path.Combine(p.Path, "data", "Map001.json");
+        var map = JsonNode.Parse(System.IO.File.ReadAllText(path))!.AsObject();
+        map["note"] = "<altro>"; map["events"] = JsonNode.Parse("[null,{\"id\":1,\"note\":\"evento\"}]");
+        var before = map.ToJsonString(); System.IO.File.WriteAllText(path, before);
+        var doc = await s.LoadAsync(p, new() { DisplayName = "Quote", ResourceId = new("traversal://workspace/") });
+        await s.EnableMapAsync(doc, 1);
+        var after = System.IO.File.ReadAllText(path);
+        var head = before.IndexOf("\"note\"", StringComparison.Ordinal);
+        Assert.StartsWith(before[..head], after);
+        Assert.EndsWith(before[before.IndexOf("\"events\"", StringComparison.Ordinal)..], after);
+        Assert.Equal("<altro>\n<fusionTraversal:on>", JsonNode.Parse(after)!["note"]!.GetValue<string>());
+        await s.EnableMapAsync(doc, 1);
+        Assert.Equal(after, System.IO.File.ReadAllText(path));
+    }
+
+    [Fact]
     public void RejectsAnotherSchema() => Assert.Throws<JsonException>(() => TraversalFile.Parse(Encoding.UTF8.GetBytes("{\"schema\":\"x\",\"maps\":{}}")));
 }

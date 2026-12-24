@@ -32,6 +32,11 @@ Le altre mappe e i campi sconosciuti sono conservati; un elemento per riga.
 
 ## Limiti
 
+**Semplificazioni:** «＋ Piattaforma» in alto nasce con la parete sotto, che la segue (casella «Chiusa sotto»); la rampa
+prende le altezze da ciò che collega; ogni altezza ha le scorciatoie 0/48/96/144 e dice come ci si sale; «Dettagli» ed
+«Elementi» sono chiusi finché non servono; «Accendi il Traversal su questa mappa» scrive la nota (se RPG Maker è aperto,
+riaprire il progetto prima di salvare da lì).
+
 **Portata** (casella nella barra): con una superficie scelta mostra fin dove si salta di corsa (bianco) e col doppio
 salto (giallo), il raggio dei pali (viola) e in rosso dove non si arriva. Gli avvisi elencano ciò che non si raggiunge
 e ciò da cui non si torna. È una stima: non considera le pareti che sbarrano il volo né la velocità dell'equipaggiamento

@@ -73,12 +73,16 @@ public sealed class TraversalDocumentView : UserControl
             if (MapPlaytestHost.Handles(m)) { var response = await MapPlaytestHost.HandleAsync(model.Document.ProjectPath, m, model.PlaytestSceneAsync); if (generation == _generation) Post(response); return; }
             switch (m["type"]?.GetValue<string>())
             {
-                case "ready": Post(new { type = "catalog", maps = model.Document.Maps, parallaxes = model.Document.Parallaxes, runtimeInstalled = model.Document.RuntimeInstalled, viewState = model.ViewState, state = model.EditingState() }); break;
+                case "ready": Post(new { type = "catalog", maps = model.MapList, parallaxes = model.Document.Parallaxes, runtimeInstalled = model.Document.RuntimeInstalled, viewState = model.ViewState, state = model.EditingState() }); break;
                 case "loadMap":
                     var id = m["mapId"]!.GetValue<int>(); var map = await model.MapAsync(id);
                     if (generation == _generation) Post(new { type = "map", mapId = id, map });
                     break;
                 case "edit": model.Apply(m["mapId"]!.GetValue<int>(), m["entry"]?.DeepClone() as JsonObject); break;
+                case "enableMap":
+                    var target = m["mapId"]!.GetValue<int>(); await model.EnableMapAsync(target);
+                    if (generation == _generation) Post(new { type = "mapEnabled", mapId = target });
+                    break;
                 case "undo": model.Undo(); break;
                 case "redo": model.Redo(); break;
                 case "save":

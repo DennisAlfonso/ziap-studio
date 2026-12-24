@@ -34,9 +34,35 @@
         const used = new Set(list(data, kind).map(o => o.id));
         for (let i = 1; ; i++) if (!used.has(base + '-' + i)) return base + '-' + i;
     }
+    // La parete "sotto" una piattaforma è quella con la stessa pianta e la cima alla sua altezza: la segue ovunque.
+    const under = (data, s) => (s.z || 0) > 0 && !s.ramp ? (data.walls || []).findIndex(w => w.x === s.x && w.y === s.y && w.w === s.w && w.h === s.h && w.maxZ === s.z) : -1;
+    const wallUnder = (data, s) => ({id: freeName(data, 'wall', s.id + '-sotto'), x: s.x, y: s.y, w: s.w, h: s.h, minZ: 0, maxZ: s.z});
+    function follow(data, s, index) {
+        if (index < 0) return;
+        if ((s.z || 0) > 0 && !s.ramp) Object.assign(data.walls[index], {x: s.x, y: s.y, w: s.w, h: s.h, maxZ: s.z});
+        else data.walls.splice(index, 1);
+    }
+    // Che cosa vuol dire un'altezza rispetto al terreno a quota 0 (salto 36 px, doppio 60).
+    const meaning = z => z < 0 ? 'sotto il terreno' : z === 0 ? 'terreno' : z <= 42 ? 'si sale con un salto' : z <= 64 ? 'serve il doppio salto' : 'serve rampa, parete o rampino';
+    // La rampa collega ciò che ha ai due capi: guarda appena oltre ogni bordo.
+    function slope(data, r, fallback) {
+        const at = (x, y) => Math.max(0, ...data.surfaces.filter(s => !s.ramp && x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h).map(s => s.z || 0));
+        const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+        const across = {axis: 'x', from: at(r.x - .25, cy), to: at(r.x + r.w + .25, cy)};
+        const along = {axis: 'y', from: at(cx, r.y - .25), to: at(cx, r.y + r.h + .25)};
+        const dx = Math.abs(across.to - across.from), dy = Math.abs(along.to - along.from);
+        if (!dx && !dy) return r.h >= r.w ? {axis: 'y', from: fallback, to: 0} : {axis: 'x', from: 0, to: fallback};
+        return dx > dy || dx === dy && r.w > r.h ? across : along;
+    }
     function remove() {
         const s = state.selected; if (!s) return;
-        change(data => { if (s.kind === 'event') delete data.events[s.id]; else if (s.kind === 'recovery') delete data.recovery; else list(data, s.kind).splice(s.index, 1); });
+        change(data => {
+            if (s.kind === 'event') delete data.events[s.id]; else if (s.kind === 'recovery') delete data.recovery;
+            else {
+                const wall = s.kind === 'surface' ? under(data, data.surfaces[s.index]) : -1;
+                list(data, s.kind).splice(s.index, 1); if (wall >= 0) data.walls.splice(wall, 1);
+            }
+        });
         state.selected = null; refresh();
     }
 
@@ -71,12 +97,12 @@
             const on = selected?.kind === 'surface' && selected.index === i, c = color(s.z || 0, s.ramp);
             box(s, c, c + (on ? '40' : (s.z || 0) === 0 && !s.ramp ? '0c' : '26'), null, on ? 3 : 1.5);
             if ((s.z || 0) > 0 && !s.ramp && ($('show-art').checked || on)) box(artRect(s), c, null, [5, 4], 1);
-            label(s.ramp ? `rampa ${s.ramp.from}→${s.ramp.to}` : `z ${s.z || 0}`, s.x * t + 3, s.y * t + 3 + (on ? 0 : 0), c);
+            if (on || $('show-details').checked || s.ramp || (s.z || 0) !== 0) label(s.ramp ? `rampa ${s.ramp.from}→${s.ramp.to}` : `${s.z || 0}`, s.x * t + 3, s.y * t + 3, c);
         });
         (data?.walls || []).forEach((wall, i) => {
             const on = selected?.kind === 'wall' && selected.index === i;
             box(wall, wall.wallJump ? '#5ee6e6' : '#ff6f7d', on ? '#ff6f7d55' : '#ff6f7d22', [3, 2], on ? 3 : 1.5);
-            if (t >= 20 && wall.w >= 1) label(`${wall.wallJump ? 'wall jump' : 'parete'} ${wall.minZ || 0}–${wall.maxZ}`, wall.x * t + 3, (wall.y + wall.h) * t - 19, wall.wallJump ? '#8ff2f2' : '#ffb0b8');
+            if ((on || $('show-details').checked) && t >= 20 && wall.w >= 1) label(`${wall.wallJump ? 'wall jump' : 'parete'} ${wall.minZ || 0}–${wall.maxZ}`, wall.x * t + 3, (wall.y + wall.h) * t - 19, wall.wallJump ? '#8ff2f2' : '#ffb0b8');
         });
         (data?.falls || []).forEach((fall, i) => {
             const on = selected?.kind === 'fall' && selected.index === i;
@@ -102,7 +128,7 @@
             if (pole) { ctx.moveTo(cx, cy - radius * 1.4); ctx.lineTo(cx + radius * 1.4, cy); ctx.lineTo(cx, cy + radius * 1.4); ctx.lineTo(cx - radius * 1.4, cy); ctx.closePath(); }
             else ctx.arc(cx, cy, radius, 0, Math.PI * 2);
             ctx.fillStyle = plane ? color(plane.z || 0) : '#79bfff'; ctx.fill(); ctx.lineWidth = on ? 3 : 1; ctx.strokeStyle = on ? '#fff' : '#080d16'; ctx.stroke();
-            if ((plane || pole) && t >= 20) label(`${pole ? 'palo ' : ''}${plane ? 'z ' + (plane.z || 0) : 'senza quota'}`, cx + t * .25, cy - 8, plane ? color(plane.z || 0) : '#ffb0b8');
+            if ((plane || pole) && t >= 20 && (on || pole || $('show-details').checked)) label(`${pole ? 'palo ' : ''}${plane ? 'z ' + (plane.z || 0) : 'senza quota'}`, cx + t * .25, cy - 8, plane ? color(plane.z || 0) : '#ffb0b8');
         }
         const current = selected && ['surface', 'wall', 'fall'].includes(selected.kind) && element();
         if (current) { ctx.fillStyle = '#fff'; ctx.fillRect((current.x + current.w) * t - 6, (current.y + current.h) * t - 6, 12, 12); }
@@ -181,12 +207,22 @@
         };
         row.append(name, input); return row;
     }
+    function heightField(label, value, apply) {
+        const box = document.createElement('div'); box.className = 'height';
+        const presets = document.createElement('div'); presets.className = 'presets';
+        for (const z of [0, 48, 96, 144]) presets.append(action(String(z), () => apply(z)));
+        box.append(field(label, value, apply, {step: 12}), presets, Object.assign(document.createElement('small'), {textContent: meaning(value)}));
+        return box;
+    }
     function action(text, run) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = run; return b; }
     function inspector(data) {
         const current = element(), s = state.selected, box = $('selection'), fields = $('fields'), actions = $('selection-actions');
         box.hidden = !current; fields.replaceChildren(); actions.replaceChildren();
         if (!current) return;
-        const edit = mutate => change(d => mutate(element(d, s)));
+        const edit = mutate => change(d => {
+            const o = element(d, s), wall = s.kind === 'surface' ? under(d, o) : -1;
+            mutate(o); if (s.kind === 'surface') follow(d, o, wall);
+        });
         if (s.kind === 'recovery') {
             $('selection-title').textContent = 'Punto sicuro';
             for (const key of ['x', 'y']) fields.append(field(key.toUpperCase() + ' (caselle)', current[key], v => edit(o => { o[key] = v; })));
@@ -220,34 +256,36 @@
         if (s.kind === 'event') {
             const event = state.map.events[+s.id];
             $('selection-title').textContent = `Evento ${s.id} · ${event?.name || ''}`;
-            fields.append(field('Quota (z)', current.z || 0, v => edit(o => { o.z = v; }), {step: 12}),
+            fields.append(heightField('Altezza', current.z || 0, v => edit(o => { o.z = v; })),
                 field('Si muove fra i piani', current.mobile, v => edit(o => { if (v) o.mobile = true; else delete o.mobile; }), {type: 'checkbox'}));
             actions.append(action('Togli la quota', remove)); return;
         }
-        $('selection-title').textContent = s.kind === 'wall' ? 'Parete' : current.ramp ? 'Rampa' : 'Superficie';
+        $('selection-title').textContent = s.kind === 'wall' ? 'Parete' : current.ramp ? 'Rampa' : 'Piattaforma';
         fields.append(field('Nome', current.id, v => { if (v && !list(data, s.kind).some(o => o !== current && o.id === v)) edit(o => { o.id = v; }); else { notice('Il nome deve essere unico.', true); refresh(); } }, {type: 'text'}));
         for (const [key, label] of [['x', 'X'], ['y', 'Y'], ['w', 'Larghezza'], ['h', 'Profondità']])
             fields.append(field(label + ' (caselle)', current[key], v => { if ((key === 'w' || key === 'h') && v <= 0) refresh(); else edit(o => { o[key] = v; }); }));
         if (s.kind === 'wall') {
-            fields.append(field('Base (z)', current.minZ || 0, v => edit(o => { o.minZ = v; }), {step: 12}),
-                field('Cima (z)', current.maxZ, v => edit(o => { o.maxZ = v; }), {step: 12}),
+            fields.append(heightField('Base', current.minZ || 0, v => edit(o => { o.minZ = v; })),
+                heightField('Cima', current.maxZ, v => edit(o => { o.maxZ = v; })),
                 field('Si può fare wall jump', current.wallJump, v => edit(o => { if (v) o.wallJump = true; else delete o.wallJump; }), {type: 'checkbox'}));
         } else if (current.ramp) {
             fields.append(field('Sale lungo', current.ramp.axis, v => edit(o => { o.ramp.axis = v; }), {choices: ['x', 'y']}),
-                field(`Quota al bordo ${current.ramp.axis === 'x' ? 'sinistro' : 'alto'}`, current.ramp.from, v => edit(o => { o.ramp.from = v; }), {step: 12}),
-                field(`Quota al bordo ${current.ramp.axis === 'x' ? 'destro' : 'basso'}`, current.ramp.to, v => edit(o => { o.ramp.to = v; }), {step: 12}));
+                heightField(`Altezza al bordo ${current.ramp.axis === 'x' ? 'sinistro' : 'alto'}`, current.ramp.from, v => edit(o => { o.ramp.from = v; })),
+                heightField(`Altezza al bordo ${current.ramp.axis === 'x' ? 'destro' : 'basso'}`, current.ramp.to, v => edit(o => { o.ramp.to = v; })));
         } else {
-            fields.append(field('Quota (z)', current.z || 0, v => edit(o => { o.z = v; }), {step: 12}));
-            if ((current.z || 0) > 0) actions.append(action('Parete sotto', () => change(d => {
-                const o = element(d, s); list(d, 'wall').push({id: freeName(d, 'wall', o.id + '-sotto'), x: o.x, y: o.y, w: o.w, h: o.h, minZ: 0, maxZ: o.z});
-            })));
+            fields.append(heightField('Altezza', current.z || 0, v => edit(o => { o.z = v; })));
+            if ((current.z || 0) > 0) fields.append(field('Chiusa sotto (non ci si passa)', under(data, current) >= 0, v => change(d => {
+                const o = element(d, s), wall = under(d, o);
+                if (v && wall < 0) list(d, 'wall').push(wallUnder(d, o)); else if (!v && wall >= 0) d.walls.splice(wall, 1);
+            }), {type: 'checkbox'}));
         }
-        actions.append(action('Duplica', () => { change(d => { const copy = clone(element(d, s)); copy.id = freeName(d, s.kind, copy.id);
-            copy.x = Math.min(state.map.width - copy.w, copy.x + 1); delete copy.art; list(d, s.kind).push(copy); }); state.selected = {kind: s.kind, index: list(entry(), s.kind).length - 1}; refresh(); }),
+        actions.append(action('Duplica', () => { change(d => { const source = element(d, s), wall = s.kind === 'surface' ? under(d, source) : -1;
+            const copy = clone(source); copy.id = freeName(d, s.kind, copy.id);
+            copy.x = Math.min(state.map.width - copy.w, copy.x + 1); delete copy.art; list(d, s.kind).push(copy); if (wall >= 0) d.walls.push(wallUnder(d, copy)); }); state.selected = {kind: s.kind, index: list(entry(), s.kind).length - 1}; refresh(); }),
             action('Elimina', remove));
     }
     function items(data) {
-        const box = $('items'); box.replaceChildren(); $('list-title').hidden = !data;
+        const box = $('items'); box.replaceChildren(); $('list').hidden = !data;
         if (!data) return;
         const add = (text, selection, on) => { const b = action(text, () => { state.selected = selection; refresh(); }); b.setAttribute('aria-current', on); box.append(b); };
         const s = state.selected;
@@ -256,6 +294,7 @@
         (data.falls || []).forEach((o, i) => add(`▼ ${o.id} · → mappa ${o.to.mapId}`, {kind: 'fall', index: i}, s?.kind === 'fall' && s.index === i));
         if (data.recovery) add(`⊕ punto sicuro · ${data.recovery.x}, ${data.recovery.y}`, {kind: 'recovery'}, s?.kind === 'recovery');
         for (const [id, plane] of Object.entries(data.events || {})) add(`● evento ${id} · z ${plane.z || 0}`, {kind: 'event', id}, s?.kind === 'event' && s.id === id);
+        $('list-title').textContent = `Elementi (${box.children.length})`;
     }
     function mapList() {
         const box = $('maps'), search = $('map-search').value.trim().toLowerCase(); box.replaceChildren();
@@ -273,8 +312,12 @@
         $('identity').textContent = (state.map ? `Mappa ${state.mapId} · ${state.map.width}×${state.map.height}` : '') + (state.dirty ? ' · modifiche non salvate' : '');
         const box = $('warnings'); box.replaceChildren(...(state.map ? warnings(data) : []).map(text => Object.assign(document.createElement('p'), {textContent: text})));
         for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === state.tool);
-        inspector(data); items(data); mapList(); draw();
+        const info = state.maps.find(m => m.id === state.mapId);
+        if (data && info && !info.enabled) box.prepend(action('Accendi il Traversal su questa mappa', () => post({type: 'enableMap', mapId: state.mapId})));
+        newHeight(); inspector(data); items(data); mapList(); draw();
     }
+
+    const newHeight = () => { $('new-z').title = `${$('new-z').value || 0}: ${meaning(+$('new-z').value || 0)}`; $('new-hint').textContent = `Nuovi elementi: ${meaning(+$('new-z').value || 0)}`; };
 
     // ---------------------------------------------------------------- puntatore
     const local = e => { const r = canvas.getBoundingClientRect(); return {px: e.clientX - r.left, py: e.clientY - r.top}; };
@@ -321,10 +364,11 @@
         }
         const sized = () => state.selected && ['surface', 'wall', 'fall'].includes(state.selected.kind) && element();
         const current = sized(), grab = 9 / (48 * state.view.scale);
-        if (current && Math.abs(p.x - current.x - current.w) < grab && Math.abs(p.y - current.y - current.h) < grab) { state.drag = {mode: 'resize', original: clone(current)}; return; }
+        const attached = () => state.selected?.kind === 'surface' ? under(entry(), element()) : -1;
+        if (current && Math.abs(p.x - current.x - current.w) < grab && Math.abs(p.y - current.y - current.h) < grab) { state.drag = {mode: 'resize', original: clone(current), wall: attached()}; return; }
         state.selected = hit(p);
         const picked = sized();
-        state.drag = picked ? {mode: 'move', from: p, original: clone(picked)} : null;
+        state.drag = picked ? {mode: 'move', from: p, original: clone(picked), wall: attached()} : null;
         refresh();
     });
     canvas.addEventListener('pointermove', e => {
@@ -349,6 +393,7 @@
                 o.w = round(Math.max(.5, limit(snap(p.x, e), state.map.width) - o.x));
                 o.h = round(Math.max(.5, limit(snap(p.y, e), state.map.height) - o.y));
             }
+            if (drag.wall >= 0) follow(entry(), o, drag.wall);
             drag.moved = o.x !== original.x || o.y !== original.y || o.w !== original.w || o.h !== original.h;
         }
         draw();
@@ -366,9 +411,11 @@
             const kind = state.tool === 'wall' ? 'wall' : 'surface', z = +$('new-z').value || 0;
             change(d => {
                 const id = freeName(d, kind, state.tool === 'wall' ? 'parete' : state.tool === 'ramp' ? 'rampa' : 'piano');
-                list(d, kind).push(state.tool === 'wall' ? {id, ...r, minZ: 0, maxZ: z || 96}
-                    : state.tool === 'ramp' ? {id, z: 0, ...r, ramp: r.h >= r.w ? {axis: 'y', from: z || 96, to: 0} : {axis: 'x', from: 0, to: z || 96}}
-                    : {id, z, ...r});
+                const made = state.tool === 'wall' ? {id, ...r, minZ: 0, maxZ: z || 96}
+                    : state.tool === 'ramp' ? {id, z: 0, ...r, ramp: slope(d, r, z || 96)}
+                    : {id, z, ...r};
+                list(d, kind).push(made);
+                if (state.tool === 'surface' && z > 0) list(d, 'wall').push(wallUnder(d, made));
             });
             state.selected = {kind, index: list(entry(), kind).length - 1}; state.tool = 'select'; refresh();
         } else if (drag.moved) commit(clone(entry()));
@@ -397,7 +444,7 @@
     };
     $('tile-collision').onchange = () => change(d => { d.tileCollision = $('tile-collision').checked; });
     $('fall-limit').onchange = () => { const v = +$('fall-limit').value; if ($('fall-limit').value !== '' && Number.isFinite(v)) change(d => { d.fallLimitZ = v; }); else refresh(); };
-    $('show-art').onchange = draw; $('show-reach').onchange = draw;
+    $('show-art').onchange = draw; $('show-reach').onchange = draw; $('show-details').onchange = draw; $('new-z').oninput = newHeight;
     $('zoom-in').onclick = () => zoom(1.25); $('zoom-out').onclick = () => zoom(.8); $('fit').onclick = fit;
     $('map-search').oninput = mapList;
     window.addEventListener('resize', draw);
@@ -440,6 +487,10 @@
             if (picture.issues.length) notice(picture.issues.join(' · '), true);
             post({type: 'viewState', state: {mapId: m.mapId}}); refresh(); fit();
         } else if (m.type === 'editing') { apply(m.state); if (!state.drag) refresh(); }
+        else if (m.type === 'mapEnabled') {
+            const info = state.maps.find(x => x.id === m.mapId); if (info) info.enabled = true;
+            notice('Traversal acceso sulla mappa. Se RPG Maker è aperto, riapri il progetto prima di salvare da lì.'); refresh();
+        }
         else if (m.type === 'saved') { apply(m.state); notice(m.success ? 'Quote salvate.' : m.message || 'Salvataggio non riuscito.', !m.success); refresh(); }
         else if (m.type === 'error') { notice(m.message, true); if (m.state) apply(m.state); refresh(); }
     });

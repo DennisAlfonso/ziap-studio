@@ -98,9 +98,10 @@ internal static class TraversalUiSmoke
                 await Until(() => Task.FromResult(model.IsDirty), "Il rettangolo disegnato non è arrivato al documento.");
                 var drawn = model.Entry(900)!["surfaces"]!.AsArray().Last()!;
                 Check(drawn.ToJsonString() == "{\"id\":\"piano-1\",\"z\":96,\"x\":1,\"y\":1,\"w\":3,\"h\":2}", "superficie disegnata: " + drawn.ToJsonString());
-                await Js("[...document.querySelectorAll('#selection-actions button')].find(b=>b.textContent==='Parete sotto').click()");
-                await Until(() => Task.FromResult(model.Entry(900)!["walls"]!.AsArray().Count == 11), "Parete sotto non creata.");
-                Check(true, "Parete sotto crea l'ostacolo pieno");
+                Check(model.Entry(900)!["walls"]!.AsArray().Count == 11, "la piattaforma in alto nasce con la parete sotto");
+                await Js("(()=>{const b=[...document.querySelectorAll('.height .presets button')].find(b=>b.textContent==='48');b.click()})()");
+                await Until(() => Task.FromResult(model.Entry(900)!["walls"]!.AsArray().Last()!["maxZ"]!.ToJsonString() == "48"), "La parete non segue l'altezza.");
+                Check((await Js("document.querySelector('.height small').textContent")).Contains("doppio salto"), "l'altezza dice come si sale, e la parete la segue");
                 await Shot("drawn");
                 Check(!File.ReadAllText(Path.Combine(root, TraversalFile.RelativePath)).Contains("piano-1"), "prima di Salva il file è intatto");
                 await Click("#save");
@@ -108,8 +109,8 @@ internal static class TraversalUiSmoke
                 var saved = TraversalFile.Parse(File.ReadAllBytes(Path.Combine(root, TraversalFile.RelativePath)));
                 Check(saved["maps"]!["900"]!["surfaces"]!.AsArray().Count == 10, "Salva scrive il file");
                 Check(File.ReadAllText(Path.Combine(root, TraversalFile.RelativePath)).Contains("{\"id\":\"ground-west\",\"z\":0,\"x\":0,\"y\":0,\"w\":22,\"h\":23}"), "le righe non toccate restano come erano");
-                await Click("#undo"); await Until(() => Task.FromResult(model.Entry(900)!["walls"]!.AsArray().Count == 10), "Annulla parete.");
-                await Click("#undo"); await Until(() => Task.FromResult(model.Entry(900)!["surfaces"]!.AsArray().Count == 9), "Annulla superficie.");
+                await Click("#undo"); await Until(() => Task.FromResult(model.Entry(900)!["walls"]!.AsArray().Last()!["maxZ"]!.ToJsonString() == "96"), "Annulla altezza.");
+                await Click("#undo"); await Until(() => Task.FromResult(model.Entry(900)!["walls"]!.AsArray().Count == 10 && model.Entry(900)!["surfaces"]!.AsArray().Count == 9), "Annulla piattaforma.");
                 Check(model.IsDirty && model.CanRedo, "Annulla torna indietro di un passo alla volta");
                 await Click("#save"); await Until(() => Task.FromResult(!model.IsDirty), "Secondo salvataggio non riuscito.");
 
@@ -143,6 +144,24 @@ internal static class TraversalUiSmoke
                 await Shot("map901");
                 await Js("[...document.querySelectorAll('#maps button')].find(b=>b.textContent.startsWith('900')).click()");
                 await Until(async () => (await Js("document.getElementById('identity').textContent")).Contains("900"), "Ritorno sulla 900.");
+
+                // Rampa disegnata fra il ripiano a 96 e il terreno: le altezze le prende da sola.
+                await Click("[data-tool=ramp]"); await Click("#fit"); await Task.Delay(300);
+                var c = await At(17.2, 12.2); var d = await At(18.8, 14.8);
+                await Mouse("mousePressed", c.X, c.Y, 1); await Mouse("mouseMoved", d.X, d.Y, 1); await Mouse("mouseReleased", d.X, d.Y, 0);
+                await Until(() => Task.FromResult(model.IsDirty), "Rampa non disegnata.");
+                var ramp = model.Entry(900)!["surfaces"]!.AsArray().Last()!["ramp"]!.ToJsonString();
+                Check(ramp == "{\"axis\":\"y\",\"from\":96,\"to\":0}", "la rampa prende le altezze: " + ramp);
+                await Shot("ramp");
+                await Click("#undo"); await Until(() => Task.FromResult(!model.IsDirty), "Annulla rampa.");
+
+                // La nota che accende il Traversal, senza passare da RPG Maker.
+                var mapFile = Path.Combine(root, "data", "Map901.json");
+                var original = File.ReadAllText(mapFile);
+                File.WriteAllText(mapFile, original.Replace("<fusionTraversal:on>", ""));
+                var off = new TraversalDocumentViewModel(await service.LoadAsync(project, descriptor), service);
+                await off.EnableMapAsync(901);
+                Check(off.MapList.Single(m => m.Id == 901).Enabled && File.ReadAllText(mapFile) == original, "accendere la mappa cambia solo la nota");
 
                 await Until(async () => await Js("!!document.getElementById('map-playtest')") == "true", "Manca Prova da qui.");
                 await Click("#map-playtest");
