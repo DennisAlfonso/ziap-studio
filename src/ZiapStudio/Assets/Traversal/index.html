@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://project.ziap https://studio.ziap; script-src 'self' https://project.ziap https://studio.ziap 'unsafe-eval'; style-src 'self' https://studio.ziap; img-src 'self' https://project.ziap https://studio.ziap blob: data:; connect-src https://project.ziap; worker-src blob:">
-<title>Quote · ZIAP Studio</title><link rel="stylesheet" href="https://studio.ziap/EditorUi/editor-ui.css"><link rel="stylesheet" href="traversal.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/map-playtest.css"></head>
+<title>Quote · ZIAP Studio</title><link rel="stylesheet" href="https://studio.ziap/EditorUi/editor-ui.css"><link rel="stylesheet" href="traversal.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/map-playtest.css"><link rel="stylesheet" href="https://studio.ziap/EditorUi/map-context.css"></head>
 <body>
 <header><span class="brand-mark">Z</span><strong>Quote</strong><span id="identity"></span><span class="grow"></span>
 <div class="document-actions"><button id="undo" title="Annulla (Ctrl+Z)">↶ Annulla</button><button id="redo" title="Ripeti (Ctrl+Y)">↷ Ripeti</button><button id="save" class="primary">Salva</button></div></header>
@@ -22,7 +22,7 @@
 <datalist id="heights"><option value="0"></option><option value="48"></option><option value="96"></option><option value="144"></option></datalist>
 <label title="Fin dove si arriva saltando e col rampino (stima)"><input id="show-reach" type="checkbox"> Portata</label>
 <label title="Nomi, pareti e scritte sulla mappa"><input id="show-details" type="checkbox"> Dettagli</label>
-<label><input id="show-art" type="checkbox" checked> Disegno</label>
+<label><input id="show-art" type="checkbox" checked> Sporgenze</label>
 <button id="zoom-out" title="Riduci">−</button><span id="zoom"></span><button id="zoom-in" title="Ingrandisci">＋</button><button id="fit">Adatta</button>
 </div>
 <div id="viewport" tabindex="0"><canvas id="canvas" aria-label="Mappa con superfici e quote"></canvas>
@@ -39,5 +39,5 @@
 <details id="list" hidden><summary id="list-title">Elementi</summary><div id="items"></div></details>
 </aside>
 </main>
-<script src="https://studio.ziap/EditorUi/editor-icons.js"></script><script src="https://studio.ziap/EditorUi/map-playtest.js"></script><script src="map-render.js"></script><script src="reach.js"></script><script src="traversal.js"></script>
+<script src="https://studio.ziap/EditorUi/editor-icons.js"></script><script src="https://studio.ziap/EditorUi/map-playtest.js"></script><script src="https://studio.ziap/EditorUi/map-context.js"></script><script src="map-render.js"></script><script src="reach.js"></script><script src="traversal.js"></script>
 </body></html>

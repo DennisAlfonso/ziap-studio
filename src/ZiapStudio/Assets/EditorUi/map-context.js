@@ -1,6 +1,6 @@
 (() => {
     'use strict';
-    const labels={drawing:'Disegno',lighting:'Illuminazione',collisions:'Collisioni',story:'Story & Events'},clone=v=>structuredClone(v),finite=Number.isFinite;
+    const labels={drawing:'Disegno',lighting:'Illuminazione',collisions:'Collisioni',story:'Story & Events',traversal:'Quote'},clone=v=>structuredClone(v),finite=Number.isFinite;
     function scenarioFrom(tool,scenario={},mapId){
         const result={};for(const key of ['switches','variables','lights','enabled','hour','playerX','playerY','actorId','direction','tilesetId','skillId'])if(scenario[key]!==undefined)result[key]=scenario[key]===''&&['actorId','tilesetId','skillId'].includes(key)?null:clone(scenario[key]);
         if(scenario.selfSwitches){result.selfSwitches={};for(const [raw,value]of Object.entries(scenario.selfSwitches)){let parts=raw.replaceAll(':',',').split(',');if(parts.length===3){if(+parts[0]!==mapId)continue;parts=parts.slice(1);}if(parts.length===2)result.selfSwitches[parts.join(',')]=value;}}

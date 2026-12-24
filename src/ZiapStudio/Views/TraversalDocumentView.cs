@@ -26,14 +26,14 @@ public sealed class TraversalDocumentView : UserControl
     private void Release()
     {
         _generation++; _closed = true; _initialized = false;
-        if (_model is not null) _model.PropertyChanged -= ModelChanged;
+        if (_model is not null) { _model.PropertyChanged -= ModelChanged; _model.MapContext.Received -= ContextReceived; }
         _model = null; _web.Close();
     }
     private async Task Initialize()
     {
         if (_initialized || DataContext is not TraversalDocumentViewModel model) return;
         if (_closed) { _web = new() { DefaultBackgroundColor = Windows.UI.Color.FromArgb(255, 17, 20, 27) }; Content = _web; _closed = false; }
-        _initialized = true; _model = model; model.PropertyChanged += ModelChanged; var generation = _generation;
+        _initialized = true; _model = model; model.PropertyChanged += ModelChanged; model.MapContext.Received += ContextReceived; var generation = _generation;
         try
         {
             await _web.EnsureCoreWebView2Async(); if (_closed || generation != _generation) return;
@@ -62,6 +62,7 @@ public sealed class TraversalDocumentView : UserControl
     }
     private void Post(object message) { if (!_closed) _web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(message, Options)); }
     private void ModelChanged(object? sender, PropertyChangedEventArgs e) { if (_model is { } model) Post(new { type = "editing", state = model.EditingState() }); }
+    private void ContextReceived(object? sender, EventArgs e) { if (_model is { } model) Post(new { type = "mapContext", payload = model.MapContext.Envelope }); }
     private async void Message(object? sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
         if (_closed || _model is null || !Uri.TryCreate(args.Source, UriKind.Absolute, out var uri) || uri.Host != "traversal.ziap") return;
@@ -71,12 +72,14 @@ public sealed class TraversalDocumentView : UserControl
             if (args.WebMessageAsJson.Length > 4 * 1024 * 1024) throw new InvalidOperationException("Messaggio troppo grande.");
             var m = JsonNode.Parse(args.WebMessageAsJson)!.AsObject();
             if (MapPlaytestHost.Handles(m)) { var response = await MapPlaytestHost.HandleAsync(model.Document.ProjectPath, m, model.PlaytestSceneAsync); if (generation == _generation) Post(response); return; }
+            if (await MapContextHost.HandleAsync(model.MapContext, m)) return;
             switch (m["type"]?.GetValue<string>())
             {
-                case "ready": Post(new { type = "catalog", maps = model.MapList, parallaxes = model.Document.Parallaxes, runtimeInstalled = model.Document.RuntimeInstalled, viewState = model.ViewState, state = model.EditingState() }); break;
+                case "ready": Post(new { type = "catalog", maps = model.MapList, parallaxes = model.Document.Parallaxes, runtimeInstalled = model.Document.RuntimeInstalled, viewState = model.ViewState, state = model.EditingState(), sharedContext = model.MapContext.Envelope, localContext = model.MapContext.Current, contextTools = model.MapContext.AvailableTools }); break;
                 case "loadMap":
                     var id = m["mapId"]!.GetValue<int>(); var map = await model.MapAsync(id);
-                    if (generation == _generation) Post(new { type = "map", mapId = id, map });
+                    var drawing = await model.DrawingAsync(id);
+                    if (generation == _generation) Post(new { type = "map", mapId = id, map, drawing });
                     break;
                 case "edit": model.Apply(m["mapId"]!.GetValue<int>(), m["entry"]?.DeepClone() as JsonObject); break;
                 case "enableMap":

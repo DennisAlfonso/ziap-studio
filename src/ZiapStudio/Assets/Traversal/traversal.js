@@ -464,6 +464,22 @@
         else if (TOOLS[key] && !e.ctrlKey) { state.tool = TOOLS[key]; refresh(); }
     });
 
+    // «Continua in…»: stessa mappa, stesso punto osservato e zoom degli altri strumenti.
+    const shared = window.ZiapMapContext.create({tool: 'traversal', post, notice, viewport, adapter: {
+        ready: () => !!state.map && !state.drag && !state.landing,
+        capture: () => ({mapId: state.mapId, zoom: state.view.scale,
+            centerX: (viewport.clientWidth / 2 - state.view.x) / (48 * state.view.scale), centerY: (viewport.clientHeight / 2 - state.view.y) / (48 * state.view.scale)}),
+        mapId: () => state.mapId,
+        canLoad: id => state.maps.some(m => m.id === id),
+        load: id => load(id),
+        apply: target => {
+            const scale = Math.max(.08, Math.min(4, target.zoom)), t = 48 * scale;
+            state.view = {scale, x: viewport.clientWidth / 2 - target.centerX * t, y: viewport.clientHeight / 2 - target.centerY * t};
+            zoomLabel(); draw();
+        },
+        project: c => { const t = 48 * state.view.scale; return {x: state.view.x + (c.focusX - .5) * t, y: state.view.y + (c.focusY - .5) * t, width: t, height: t}; }
+    }});
+
     let playtest = null;
     function ensurePlaytest() {
         playtest ??= window.ZiapMapPlaytest.create({post, notice, viewport, point: e => { const p = tile(e); return {x: Math.floor(p.x), y: Math.floor(p.y)}; },
@@ -477,13 +493,16 @@
     window.chrome.webview.addEventListener('message', async event => {
         const m = event.data;
         if (m.type === 'mapPlaytest') { playtest?.receive(m); return; }
+        if (shared.receive(m)) return;
         if (m.type === 'catalog') {
             state.maps = m.maps; state.parallaxes = m.parallaxes || []; state.installed = m.runtimeInstalled; apply(m.state); ensurePlaytest(); refresh();
             const first = m.viewState?.mapId || Number(Object.keys(state.entries)[0]) || state.maps[0]?.id; if (first) load(first);
+            shared.configure(m);
         } else if (m.type === 'map') {
             if (m.mapId !== requested) return;
-            const picture = await window.ZiapTraversalRender(m.map); if (m.mapId !== requested) return;
+            const picture = await window.ZiapTraversalRender(m.map, m.drawing); if (m.mapId !== requested) return;
             state.mapId = m.mapId; state.map = m.map; state.picture = picture.canvas; state.selected = state.pick; state.pick = null; state.drag = null;
+            viewport.dataset.drawn = picture.drawn;
             if (picture.issues.length) notice(picture.issues.join(' · '), true);
             post({type: 'viewState', state: {mapId: m.mapId}}); refresh(); fit();
         } else if (m.type === 'editing') { apply(m.state); if (!state.drag) refresh(); }

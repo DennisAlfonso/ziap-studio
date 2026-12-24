@@ -39,6 +39,15 @@ internal static class TraversalUiSmoke
                 if (!Path.GetFullPath(root).Contains("scratchpad", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("La prova scrive: serve una copia in una cartella temporanea.");
                 var project = new ZiapProject { Id = "traversal-ui", Name = "Traversal UI test", ProjectType = KnownProjectTypes.RpgMakerMz, Path = root };
                 var files = new FileSystemService();
+                // Una bozza di Disegno sulla 900, con un secondo tileset: Quote deve mostrarla.
+                var sets = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "data", "Tilesets.json")))!.AsArray();
+                var native = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "data", "Map900.json")))!.AsObject();
+                var other = sets.OfType<JsonObject>().First(t => t["id"]!.GetValue<int>() != native["tilesetId"]!.GetValue<int>() && t["tilesetNames"]![5]!.GetValue<string>().Length > 0)["id"]!.GetValue<int>();
+                var drawing = ZiapStudio.Services.Maps.FusionMapRuntimeService.Compile(native, sets, 48,
+                    [new(16, 8, 2, other, 1), new(17, 8, 2, other, 2), new(18, 8, 3, native["tilesetId"]!.GetValue<int>(), 1)]);
+                Directory.CreateDirectory(Path.Combine(root, ".ziap"));
+                File.WriteAllText(Path.Combine(root, ZiapStudio.Services.Maps.MapDrawingSession.RelativePath),
+                    new JsonObject { ["schema"] = ZiapStudio.Services.Maps.MapDrawingSession.Schema, ["maps"] = new JsonObject { ["900"] = drawing } }.ToJsonString());
                 var coordinator = new ProjectWriteCoordinator(files); coordinator.OpenProject(root);
                 var service = new TraversalWorkspaceService(files, new AtomicJsonFileWriter(files, coordinator));
                 var descriptor = (await new TraversalIntegrationProvider(files).GetDocumentsAsync(project)).Single();
@@ -78,7 +87,19 @@ internal static class TraversalUiSmoke
                 var message = await Js("document.getElementById('notice').hidden?'':document.getElementById('notice').textContent");
                 Check(message == "\"\"", "nessun errore nel disegno dei tile: " + message);
                 Check(await Js("document.getElementById('save').disabled") == "true" && !model.IsDirty, "appena aperta non ha modifiche");
+                Check(await Js("document.getElementById('viewport').dataset.drawn") == "\"3\"", "Quote mostra i tile della bozza di Disegno");
                 await Shot("map900");
+                await Until(async () => await Js("!document.getElementById('map-context').disabled") == "true", "«Continua in…» non è pronto.");
+                await Click("#map-context");
+                Check((await Js("[...document.querySelectorAll('#map-context-tools button')].map(b=>b.textContent+(b.disabled?' no':'')).join()")).Contains("Disegno"), "«Continua in…» propone Disegno");
+                await Shot("context");
+                await Click("#map-context-close");
+                model.MapContext.Receive(ZiapStudio.Services.Maps.MapContextCoordinator.AtPoint(null, 901, 4, 5, 1.5));
+                await Until(async () => (await Js("document.getElementById('identity').textContent")).Contains("901") && model.MapContext.Incoming is null, "Il contesto ricevuto non apre la mappa.");
+                Check((await Js("document.getElementById('zoom').textContent")) == "\"150%\"", "arriva sulla stessa mappa e allo stesso zoom di Disegno");
+                await Js("[...document.querySelectorAll('#maps button')].find(b=>b.textContent.startsWith('900')).click()");
+                await Until(async () => (await Js("document.getElementById('identity').textContent")).Contains("900"), "Ritorno sulla 900.");
+                await Click("#fit");
                 await Js("[...document.querySelectorAll('#items button')].find(b=>b.textContent.includes('plateau-east ·')).click()");
                 await Shot("selected");
 

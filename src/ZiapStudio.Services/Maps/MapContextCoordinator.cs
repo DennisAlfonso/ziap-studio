@@ -17,7 +17,7 @@ public sealed class MapContextCoordinator
     }
     public const string Schema = "ziap.map-context/v1";
     public static readonly IReadOnlyDictionary<string, string> Resources = new Dictionary<string, string>
-    { ["drawing"] = "mapdrawing://workspace/", ["lighting"] = "lighting://workspace/", ["collisions"] = "collisions://workspace/", ["story"] = "fusionstory://workspace/" };
+    { ["drawing"] = "mapdrawing://workspace/", ["lighting"] = "lighting://workspace/", ["collisions"] = "collisions://workspace/", ["story"] = "fusionstory://workspace/", ["traversal"] = "traversal://workspace/" };
     private readonly Dictionary<string, Dictionary<int, JsonObject>> _maps = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, JsonObject> _latest = new(StringComparer.OrdinalIgnoreCase);
     public JsonObject? Latest(string root) => _latest.GetValueOrDefault(Path.GetFullPath(root))?.DeepClone().AsObject();

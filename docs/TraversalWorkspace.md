@@ -32,6 +32,9 @@ Le altre mappe e i campi sconosciuti sono conservati; un elemento per riga.
 
 ## Limiti
 
+**Con Disegno:** la pagina mostra i tile disegnati (bozza o applicati, anche non salvati se la scheda Disegno è aperta),
+«Continua in…» passa dall'uno all'altro sulla stessa mappa, punto e zoom, e «Prova da qui» porta con sé il disegno.
+
 **Semplificazioni:** «＋ Piattaforma» in alto nasce con la parete sotto, che la segue (casella «Chiusa sotto»); la rampa
 prende le altezze da ciò che collega; ogni altezza ha le scorciatoie 0/48/96/144 e dice come ci si sale; «Dettagli» ed
 «Elementi» sono chiusi finché non servono; «Accendi il Traversal su questa mappa» scrive la nota (se RPG Maker è aperto,

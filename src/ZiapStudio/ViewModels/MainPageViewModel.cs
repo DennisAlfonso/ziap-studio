@@ -331,7 +331,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
     }
 
     private static MapContextEndpoint? MapEndpoint(DocumentTabViewModel? tab) =>
-        tab?.MapDrawing?.MapContext ?? tab?.Lighting?.MapContext ?? tab?.Collisions?.MapContext ?? tab?.FusionStory?.MapContext;
+        tab?.MapDrawing?.MapContext ?? tab?.Traversal?.MapContext ?? tab?.Lighting?.MapContext ?? tab?.Collisions?.MapContext ?? tab?.FusionStory?.MapContext;
 
     private void ConfigureMapContext(DocumentTabViewModel tab)
     {
@@ -341,6 +341,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
         endpoint.GetMapContext = id => _mapContexts.ForMap(root, id);
         endpoint.CanAccept = id => File.Exists(Path.Combine(root, $"data/Map{id:000}.json")) && (
             tab.MapDrawing?.Document.Maps.Any(m => m.Id == id && m.Exists) == true ||
+            tab.Traversal?.Document.Maps.Any(m => m.Id == id) == true ||
             tab.Lighting?.Document.Maps.Any(m => m.Id == id) == true ||
             tab.Collisions?.Document.Maps.Any(m => m.Id == id && m.Exists) == true ||
             tab.FusionStory?.Document.Workspace.Maps.Any(m => m.Id == id) == true);
@@ -1542,6 +1543,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
                 tab = DocumentTabViewModel.CreateTraversal(traversalDocument, new TraversalDocumentViewModel(traversalDocument,
                     new ZiapStudio.Services.Traversal.TraversalWorkspaceService(fileSystem, new AtomicJsonFileWriter(fileSystem, _projectWriteCoordinator))));
                 tab.Traversal!.SaveHandler = () => SaveDocumentAsync(tab);
+                tab.Traversal.OpenDrawing = id => OpenDocuments.Select(d => d.MapDrawing?.DrawingEntry(id)).FirstOrDefault(entry => entry is not null);
             }
             else if(document is MapLinksWorkspaceDocument linksDocument)
             {

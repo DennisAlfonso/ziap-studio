@@ -33,6 +33,10 @@ public sealed class TraversalDocumentViewModel : INotifyPropertyChanged
         _mapList = _mapList.Select(m => m.Id == mapId ? m with { Enabled = true } : m).ToList();
     }
     public JsonObject? ViewState { get; set; }
+    public MapContextEndpoint MapContext { get; } = new("traversal");
+    /// <summary>La mappa così com'è nella scheda Disegno aperta, anche se non ancora salvata.</summary>
+    public Func<int, JsonObject?>? OpenDrawing { get; set; }
+    public async Task<JsonObject?> DrawingAsync(int mapId) => OpenDrawing?.Invoke(mapId) ?? await _service.DrawingAsync(Document, mapId);
     public bool IsDirty => _working.ToJsonString() != _saved;
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
@@ -81,7 +85,12 @@ public sealed class TraversalDocumentViewModel : INotifyPropertyChanged
     public async Task<MapPlaytestScene> PlaytestSceneAsync(int mapId)
     {
         if (IsDirty) throw new InvalidOperationException("Salva le quote prima di provare: il gioco legge il file.");
-        return new(mapId, await MapAsync(mapId));
+        var map = await MapAsync(mapId);
+        // Come «Prova da qui» di Disegno: il gioco di prova riceve anche il disegno non ancora applicato.
+        JsonObject? maps = null;
+        if (await DrawingAsync(mapId) is { } drawing)
+            maps = new() { ["schema"] = ZiapStudio.Services.Maps.FusionMapRuntimeService.Schema, ["maps"] = new JsonObject { [mapId.ToString()] = drawing.DeepClone() } };
+        return new(mapId, map, maps);
     }
 
     private void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));

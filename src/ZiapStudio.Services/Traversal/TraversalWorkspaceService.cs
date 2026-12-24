@@ -53,6 +53,24 @@ public sealed class TraversalWorkspaceService(FileSystemService files, AtomicJso
         return map;
     }
 
+    /// <summary>I tile di Disegno per una mappa: la bozza se c'è, altrimenti ciò che è applicato nel gioco.
+    /// Un file illeggibile non impedisce di lavorare sulle quote.</summary>
+    public async Task<JsonObject?> DrawingAsync(TraversalWorkspaceDocument document, int id, CancellationToken token = default)
+    {
+        foreach (var relative in new[] { ZiapStudio.Services.Maps.MapDrawingSession.RelativePath, ZiapStudio.Services.Maps.FusionMapRuntimeService.DataPath })
+        {
+            var path = Path.Combine(document.ProjectPath, relative);
+            if (!files.FileExists(path)) continue;
+            try
+            {
+                // La bozza sostituisce il pubblicato: se c'è, fa fede lei anche quando la mappa non vi compare.
+                return Parse(await files.ReadAllBytesAsync(path, token))["maps"]?[id.ToString()]?.DeepClone() as JsonObject;
+            }
+            catch (JsonException) { return null; }
+        }
+        return null;
+    }
+
     public const string Tag = "<fusionTraversal:on>";
 
     /// <summary>Aggiunge la nota che accende il Traversal. Cambia solo il valore di "note": il resto della mappa resta byte per byte.</summary>

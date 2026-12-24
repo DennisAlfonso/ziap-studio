@@ -35,6 +35,7 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
         ExternalSurfacesCloseRequested?.Invoke(this,EventArgs.Empty);
     }
     public bool IsDirty=>_session?.IsDirty==true;
+    public JsonObject? DrawingEntry(int id)=>_session?.LoadedMaps.Contains(id)==true?_session.Entry(id).DeepClone().AsObject():null;
     public bool CanUndo=>_session?.CanUndo(_mapId)==true;
     public bool CanRedo=>_session?.CanRedo(_mapId)==true;
     public Func<Task<DocumentSaveResult?>>? SaveHandler {get;set;}
