@@ -182,7 +182,7 @@ internal static class TraversalUiSmoke
                 Check((await Js("document.querySelectorAll('.stops input[aria-label$=\"quota\"]').length")) == "4", "con le sue quattro tappe");
                 var text = await Js("document.getElementById('warnings').textContent");
                 Check(!text.Contains("chiatta"), "nessun avviso sulla chiatta (disegno presente, pareti libere): " + text);
-                Check((await Js("document.querySelector('.hint').textContent")).Contains("Giro completo: 21,5 s"), "il giro completo è calcolato: " + await Js("document.querySelector('.hint').textContent"));
+                Check((await Js("document.querySelector('.hint').textContent")).Contains("Giro completo: 23,4 s"), "il giro completo è calcolato: " + await Js("document.querySelector('.hint').textContent"));
                 await Shot("platform-raft");
                 var raft = File.ReadAllText(Path.Combine(root, TraversalFile.RelativePath)).Split('\n').Single(l => l.Contains("\"chiatta\"")).TrimEnd('\r');
                 // Una nuova, disegnata col mouse sul baratro: nasce con due tappe.
@@ -191,7 +191,7 @@ internal static class TraversalUiSmoke
                 await Mouse("mousePressed", e.X, e.Y, 1); await Mouse("mouseMoved", g.X, g.Y, 1); await Mouse("mouseReleased", g.X, g.Y, 0);
                 await Until(() => Task.FromResult((model.Entry(900)!["platforms"] as JsonArray)?.Count == 2), "La piattaforma disegnata non è arrivata al documento.");
                 string Made() => model.Entry(900)!["platforms"]![1]!.ToJsonString();
-                Check(Made() == "{\"id\":\"piattaforma-1\",\"w\":2,\"h\":2,\"speed\":1.5,\"lift\":1.25,\"wait\":1.5,\"pingpong\":true,\"path\":[{\"x\":22,\"y\":3,\"z\":0},{\"x\":25,\"y\":3,\"z\":0}]}", "piattaforma disegnata: " + Made());
+                Check(Made() == "{\"id\":\"piattaforma-1\",\"w\":2,\"h\":2,\"speed\":1.25,\"lift\":1.25,\"wait\":1.5,\"pingpong\":true,\"path\":[{\"x\":22,\"y\":3,\"z\":0},{\"x\":25,\"y\":3,\"z\":0}]}", "piattaforma disegnata: " + Made());
                 // La seconda tappa si trascina.
                 await Click("#fit"); await Task.Delay(300);
                 var h = await At(26, 4); var k = await At(26, 9);
@@ -201,6 +201,8 @@ internal static class TraversalUiSmoke
                 await Js("[...document.querySelectorAll('#selection-actions button')].find(b=>b.textContent==='＋ Tappa').click()");
                 await Until(() => Task.FromResult(model.Entry(900)!["platforms"]![1]!["path"]!.AsArray().Count == 3), "Tappa non aggiunta.");
                 Task SetCell(string label, int value) => Js($"(()=>{{const i=document.querySelector('.stops input[aria-label=\"{label}\"]');i.value={value};i.dispatchEvent(new Event('change'))}})()");
+                // Il riscontro di una modifica precedente può ridisegnare la pagina: si aspetta che la riga ci sia.
+                await Until(async () => await Js("!!document.querySelector('.stops input[aria-label=\"Tappa 3 quota\"]')") == "true", "La riga della tappa 3 non compare.");
                 await SetCell("Tappa 3 quota", 96);
                 await Until(() => Task.FromResult(model.Entry(900)!["platforms"]![1]!["path"]![2]!.ToJsonString() == "{\"x\":27,\"y\":8,\"z\":96}"), "La tappa 3 non sale: " + Made());
                 Check(true, "si aggiunge una tappa e la si alza a 96");

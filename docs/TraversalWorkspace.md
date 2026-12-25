@@ -15,7 +15,8 @@ Le mappe RPG Maker sono in sola lettura.
 5. **＋ Caduta**: trascinare sul vuoto, scegliere la mappa d'arrivo e il rettangolo dove si atterra. **Sicuro**: dove si
    torna se non c'è un punto migliore. I pali del rampino (commento `CGMZDT hookshot`) si vedono come rombi.
 6. **＋ Mobile** (M): trascinare la partenza di una **piattaforma mobile**; nasce con due tappe e va e torna. Le tappe si
-   trascinano (con Ctrl tutto il percorso); nel riquadro velocità, salita, sosta (anche per tappa), quota, **▶ Anteprima**.
+   trascinano (con Ctrl tutto il percorso); nel riquadro velocità e salita (a passi di 0,625 caselle al secondo, così il
+   movimento resta fluido), sosta (anche per tappa), quota, **▶ Anteprima**.
    Il suo disegno si prende dai livelli 3 e 4 alla partenza; senza, il gioco mostra una lastra.
 7. **Salva**, poi **▶ Prova da qui**.
 

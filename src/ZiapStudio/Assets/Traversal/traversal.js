@@ -6,7 +6,10 @@
     const state = {maps: [], mapId: 0, map: null, picture: null, entries: {}, tool: 'select', selected: null, drag: null,
         landing: null, pick: null, parallaxes: [], view: {x: 0, y: 0, scale: 1}, dirty: false, canUndo: false, canRedo: false, saving: false, installed: true, pan: null,
         drawing: null, preview: null};
-    const MOBILE = '#e07cff', SPEED = 1.5, LIFT = 1.25, WAIT = 1.5;   // piattaforme mobili: colore e valori di partenza
+    const MOBILE = '#e07cff', SPEED = 1.25, LIFT = 1.25, WAIT = 1.5;   // piattaforme mobili: colore e valori di partenza
+    // Il gioco le muove a passi di mezzo pixel per aggiornamento (0,625 caselle al secondo): con altre velocità lo schermo
+    // andava a scatti. Qui si scrivono e si mostrano solo quei valori.
+    const fluid = v => Math.max(.625, Math.round(v / .625) * .625);
     const clone = value => value === undefined || value === null ? value : JSON.parse(JSON.stringify(value));
     const entry = () => state.entries[state.mapId] || null;
     const round = v => Math.round(v * 1000) / 1000;
@@ -63,7 +66,7 @@
     // Come il gioco: sosta a una tappa, poi dritto alla successiva; piano e quota arrivano insieme (decide il più lento).
     function legs(p) {
         const stops = p.pingpong ? p.path.concat(p.path.slice(1, -1).reverse()) : p.path;
-        const speed = p.speed > 0 ? p.speed : SPEED, lift = p.lift > 0 ? p.lift : speed;
+        const speed = fluid(p.speed > 0 ? p.speed : SPEED), lift = fluid(p.lift > 0 ? p.lift : speed);
         return stops.map((a, i) => {
             const b = stops[(i + 1) % stops.length];
             return {a, b, wait: a.wait ?? p.wait ?? WAIT, move: Math.max(Math.hypot(b.x - a.x, b.y - a.y) / speed, Math.abs((b.z || 0) - (a.z || 0)) / 48 / lift)};
@@ -419,7 +422,7 @@
         for (const [key, label, max] of [['w', 'Larghezza', width - Math.max(...current.path.map(q => q.x))], ['h', 'Profondità', height - Math.max(...current.path.map(q => q.y))]])
             fields.append(field(label + ' (caselle)', current[key], v => { if (v <= 0) refresh(); else edit(o => { o[key] = Math.min(v, max); }); }));
         for (const [key, label, fallback] of [['speed', 'Velocità (caselle al secondo)', SPEED], ['lift', 'Salita e discesa (caselle al secondo)', current.speed ?? LIFT]])
-            fields.append(field(label, current[key] ?? fallback, v => { if (v <= 0) refresh(); else edit(o => { o[key] = v; }); }, {step: .25}));
+            fields.append(field(label, fluid(current[key] ?? fallback), v => { if (v <= 0) refresh(); else edit(o => { o[key] = fluid(v); }); }, {step: .625}));
         fields.append(field('Sosta a ogni tappa (secondi)', current.wait ?? WAIT, v => { if (v < 0) refresh(); else edit(o => { o.wait = v; }); }, {step: .5}),
             field('Torna indietro per la stessa strada', current.pingpong, v => edit(o => { if (v) o.pingpong = true; else delete o.pingpong; }), {type: 'checkbox'}));
         const table = document.createElement('div'); table.className = 'stops';
@@ -448,7 +451,7 @@
                 current.path.length > 2 ? action('✕', () => removeStop(s.index, j)) : document.createElement('span'));
         });
         const hint = document.createElement('small'); hint.className = 'hint';
-        hint.textContent = `Giro completo: ${period(current).toFixed(1).replace('.', ',')} s. Trascina le tappe sulla mappa; con Ctrl si sposta tutto il percorso. ` +
+        hint.textContent = `Giro completo: ${period(current).toFixed(1).replace('.', ',')} s. Le velocità vanno a passi di 0,625 per restare fluide. Trascina le tappe sulla mappa; con Ctrl si sposta tutto il percorso. ` +
             `Il disegno si prende dai livelli 3-4 alla partenza${(home.z || 0) > 0 ? ', alzato come i piani alti' : ''}.`;
         fields.append(table, hint);
         actions.append(action(state.preview ? '⏸ Ferma anteprima' : '▶ Anteprima', togglePreview), action('＋ Tappa', () => {
