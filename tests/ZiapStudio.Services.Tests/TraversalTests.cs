@@ -109,8 +109,23 @@ public sealed class TraversalTests
         Assert.Contains("        " + Raft + "\n", Disk(w));
     }
 
+    [Fact]
+    public async Task SavesThePlatformConditions()
+    {
+        using var w = new TestWorkspace(); var (s, p) = Setup(w);
+        var doc = await s.LoadAsync(p, new() { DisplayName = "Quote", ResourceId = new("traversal://workspace/") });
+        var made = Raft.Replace("\"path\"", "\"when\":{\"switch\":12,\"variable\":3,\"atLeast\":2},\"path\"");
+        var root = doc.Root.DeepClone().AsObject(); root["maps"]!["1"] = JsonNode.Parse("{\"surfaces\":[],\"platforms\":[" + made + "]}");
+        await s.SaveAsync(doc, root, doc.ContentHash);
+        Assert.Contains("        " + made + "\n", Disk(w));
+    }
+
     [Theory]
     [InlineData("\"path\":[{\"x\":0,\"y\":0}]")]                                   // una tappa sola
+    [InlineData("\"when\":5,\"path\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":0}]")]
+    [InlineData("\"when\":{},\"path\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":0}]")]
+    [InlineData("\"when\":{\"switch\":1.5},\"path\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":0}]")]
+    [InlineData("\"when\":{\"variable\":3,\"atLeast\":\"due\"},\"path\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":0}]")]
     [InlineData("\"path\":[{\"x\":0,\"y\":0},{\"x\":5,\"y\":0}]")]                     // esce dalla mappa (6 caselle, larga 2)
     [InlineData("\"path\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":0,\"wait\":-1}]")]
     [InlineData("\"speed\":0,\"path\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":0}]")]

@@ -76,6 +76,15 @@ public static class TraversalFile
             if (Number(p, "wait", where, 1.5) < 0) throw new InvalidOperationException($"{where}: la sosta non può essere negativa.");
             if (p["pingpong"] is { } back && back.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
                 throw new InvalidOperationException($"{where}: \"pingpong\" è vero o falso.");
+            if (p["when"] is { } condition)
+            {
+                // Condizioni di una pagina evento: interruttore e/o variabile (almeno "atLeast").
+                if (condition is not JsonObject when) throw new InvalidOperationException($"{where}: \"when\" indica un interruttore o una variabile.");
+                var lever = Number(when, "switch", where, 0); var variable = Number(when, "variable", where, 0);
+                if (lever < 0 || variable < 0 || lever % 1 != 0 || variable % 1 != 0 || (lever == 0 && variable == 0))
+                    throw new InvalidOperationException($"{where}: \"when\" indica un interruttore o una variabile.");
+                Number(when, "atLeast", where, 1);
+            }
             if (p["path"] is not JsonArray path || path.Count is < 2 or > 64 || path.Any(n => n is not JsonObject))
                 throw new InvalidOperationException($"{where}: servono da 2 a 64 tappe.");
             foreach (var stop in path.Cast<JsonObject>())

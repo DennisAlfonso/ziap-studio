@@ -189,6 +189,20 @@ internal static class TraversalUiSmoke
                 await Task.Delay(8200);
                 await Shot("platform-raised");
                 await Js("[...document.querySelectorAll('#selection-actions button')].find(b=>b.textContent.startsWith('⏸')).click()");
+                // Le condizioni si scelgono dal riquadro, con i nomi del progetto, e si tolgono.
+                Task Condition(string start, string value) => Js($"(()=>{{const i=[...document.querySelectorAll('#fields label')].find(l=>l.textContent.startsWith('{start}')).querySelector('select');i.value='{value}';i.dispatchEvent(new Event('change'))}})()");
+                string When() => model.Entry(900)!["platforms"]![0]!["when"]?.ToJsonString() ?? "";
+                await Condition("Solo con", "1");
+                await Until(() => Task.FromResult(When() == "{\"switch\":1}"), "L'interruttore non arriva al documento: " + When());
+                await Until(async () => await Js("document.querySelector('.hint').textContent.includes('condizione')") == "true", "Il riquadro non dice della condizione.");
+                await Shot("platform-condition");
+                await Condition("Solo se", "2");
+                await Until(() => Task.FromResult(When() == "{\"switch\":1,\"variable\":2,\"atLeast\":1}"), "La variabile non arriva al documento: " + When());
+                await Condition("Solo con", "");
+                await Until(() => Task.FromResult(When() == "{\"variable\":2,\"atLeast\":1}"), "L'interruttore non si toglie: " + When());
+                await Condition("Solo se", "");
+                await Until(() => Task.FromResult(When() == ""), "La condizione non si toglie: " + When());
+                Check(true, "una piattaforma si mette a condizione di interruttore e variabile, e si toglie");
                 var raft = File.ReadAllText(Path.Combine(root, TraversalFile.RelativePath)).Split('\n').Single(l => l.Contains("\"chiatta\"")).TrimEnd('\r');
                 // Una nuova, disegnata col mouse sul baratro: nasce con due tappe.
                 await Click("[data-tool=platform]"); await Js("(()=>{const i=document.getElementById('new-z');i.value=0;i.dispatchEvent(new Event('input'))})()"); await Click("#fit"); await Task.Delay(300);

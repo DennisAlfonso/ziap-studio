@@ -214,6 +214,7 @@
         const at = s.kind === 'platform' ? o.path[0] : o;
         return {x: at.x + o.w, y: at.y + o.h};
     }
+    const conditionText = w => 'se ' + [w.switch && `interr. ${w.switch}`, w.variable && `var. ${w.variable} ≥ ${w.atLeast ?? 1}`].filter(Boolean).join(' e ');
     function drawPlatform(p, active, t, box, label) {
         const centre = q => [(q.x + p.w / 2) * t, (q.y + p.h / 2) * t], on = active >= 0;
         // Il percorso, con la direzione; senza «torna indietro» l'ultima tappa va dritta alla prima.
@@ -232,6 +233,7 @@
             const here = j === active, key = q.x + ',' + q.y, line = stacked.get(key) || 0; stacked.set(key, line + 1);
             box({x: q.x, y: q.y, w: p.w, h: p.h}, here ? '#ffffff' : MOBILE, j === 0 ? MOBILE + (on ? '55' : '33') : on ? MOBILE + '18' : null, j ? [6, 4] : null, here ? 3 : 1.5);
             if (on || j === 0) label(j === 0 ? `⇆ ${p.id} · z ${q.z || 0}` : `${j + 1} · z ${q.z || 0}`, q.x * t + 3, q.y * t + 3 + line * 17, '#f3c9ff');
+            if (j === 0 && p.when) { stacked.set(key, line + 2); label(conditionText(p.when), q.x * t + 3, q.y * t + 3 + (line + 1) * 17, '#f3c9ff'); }
         });
         if (on || (p.path[0].z || 0) > 0 && $('show-art').checked) box(platformArt(p), MOBILE, null, [2, 3], 1);
         if (on && state.preview) {
@@ -322,6 +324,10 @@
             if (new Set(p.path.map(q => `${q.x},${q.y},${q.z || 0}`)).size < 2) out.push(`${p.id}: le tappe coincidono, non si muove.`);
             const wall = blockingWall(data, p);
             if (wall) out.push(`${p.id} passa attraverso la parete ${wall.id}: chi ci sta sopra lì resta indietro.`);
+            const {switch: lever, variable} = p.when || {}, system = window.$dataSystem;
+            if (lever && system && lever >= system.switches.length) out.push(`${p.id}: l'interruttore ${lever} non esiste nel progetto, quindi resta ferma.`);
+            if (variable && system && variable >= system.variables.length) out.push(`${p.id}: la variabile ${variable} non esiste nel progetto, quindi resta ferma.`);
+            if ([8, 9].includes(lever) || [11, 37, 38, 227].includes(variable)) out.push(`${p.id}: la condizione usa un interruttore o una variabile del vecchio salto: meglio sceglierne altri.`);
         }
         if (!data.surfaces.some(s => (s.z || 0) === 0)) out.push('Nessuna superficie a quota 0: fuori dalle superfici c\'è il vuoto.');
         return out;
@@ -419,6 +425,25 @@
         if (v && !named(data, s.kind).some(o => o !== current && o.id === v)) edit(o => { o.id = v; });
         else { notice('Il nome deve essere unico.', true); refresh(); }
     }, {type: 'text'});
+    // Condizioni come quelle di una pagina evento: se non sono vere, nel gioco la piattaforma resta dov'è.
+    function conditionFields(current, fields, edit) {
+        const set = (key, value) => edit(o => {
+            const when = {...o.when};
+            if (value) when[key] = value; else delete when[key];
+            if (!when.variable) delete when.atLeast; else when.atLeast ??= 1;
+            if (when.switch || when.variable) o.when = when; else delete o.when;
+        });
+        for (const [key, label, none, names] of [['switch', 'Solo con l\'interruttore', '— nessuno —', window.$dataSystem?.switches],
+            ['variable', 'Solo se la variabile', '— nessuna —', window.$dataSystem?.variables]]) {
+            const chosen = current.when?.[key], line = field(label, '', v => set(key, +v), {choices: []}), list = line.querySelector('select');
+            const name = id => `${String(id).padStart(4, '0')} ${names?.[id] || ''}`.trim();
+            list.add(new Option(none, ''));
+            for (let id = 1; id < (names?.length || 0); id++) list.add(new Option(name(id), id));
+            if (chosen && !(chosen < names?.length)) list.add(new Option(name(chosen), chosen));
+            list.value = chosen || ''; fields.append(line);
+        }
+        if (current.when?.variable) fields.append(field('…è almeno', current.when.atLeast ?? 1, v => edit(o => { o.when.atLeast = v; })));
+    }
     function platformInspector(data, current, s, fields, actions, edit) {
         $('selection-title').textContent = 'Piattaforma mobile';
         fields.append(nameField(data, current, s, edit));
@@ -429,6 +454,7 @@
             fields.append(field(label, fluid(current[key] ?? fallback), v => { if (v <= 0) refresh(); else edit(o => { o[key] = fluid(v); }); }, {step: .625}));
         fields.append(field('Sosta a ogni tappa (secondi)', current.wait ?? WAIT, v => { if (v < 0) refresh(); else edit(o => { o.wait = v; }); }, {step: .5}),
             field('Torna indietro per la stessa strada', current.pingpong, v => edit(o => { if (v) o.pingpong = true; else delete o.pingpong; }), {type: 'checkbox'}));
+        conditionFields(current, fields, edit);
         const table = document.createElement('div'); table.className = 'stops';
         for (const text of ['Tappa', 'X', 'Y', 'Quota', 'Sosta', '']) table.append(Object.assign(document.createElement('span'), {textContent: text}));
         const move = (point, axis, value) => edit(o => {
@@ -456,7 +482,8 @@
         });
         const hint = document.createElement('small'); hint.className = 'hint';
         hint.textContent = `Giro completo: ${period(current).toFixed(1).replace('.', ',')} s. Le velocità vanno a passi di 0,625 per restare fluide. Trascina le tappe sulla mappa; con Ctrl si sposta tutto il percorso. ` +
-            `Il disegno si prende dai livelli 3-4 alla partenza${(home.z || 0) > 0 ? ', alzato come i piani alti' : ''}.`;
+            `Il disegno si prende dai livelli 3-4 alla partenza${(home.z || 0) > 0 ? ', alzato come i piani alti' : ''}.` +
+            (current.when ? ' Se la condizione non è vera resta dov\'è; l\'anteprima la considera vera.' : '');
         fields.append(table, hint);
         actions.append(action(state.preview ? '⏸ Ferma anteprima' : '▶ Anteprima', togglePreview), action('＋ Tappa', () => {
             const at = Math.min(s.point ?? current.path.length - 1, current.path.length - 1), stop = nextStop(current, current.path[at]);

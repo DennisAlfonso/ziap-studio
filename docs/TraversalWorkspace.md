@@ -18,6 +18,8 @@ Le mappe RPG Maker sono in sola lettura.
    trascinano (con Ctrl tutto il percorso); nel riquadro velocità e salita (a passi di 0,625 caselle al secondo, così il
    movimento resta fluido), sosta (anche per tappa), quota, **▶ Anteprima** (come nel gioco: il fianco sotto la
    piattaforma e, in quota, l'impronta chiara a terra).
+   **Solo con l'interruttore** e **Solo se la variabile** (almeno N) sono condizioni come quelle di una pagina evento:
+   finché non sono vere la piattaforma resta dov'è. Sulla mappa compare «se interr. …».
    Il suo disegno si prende dai livelli 3 e 4 alla partenza; senza, il gioco mostra una lastra.
 7. **Salva**, poi **▶ Prova da qui**.
 
