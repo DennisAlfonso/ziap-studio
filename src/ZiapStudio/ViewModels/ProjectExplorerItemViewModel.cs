@@ -17,7 +17,7 @@ public sealed class ProjectExplorerItemViewModel
             ProjectExplorerNodeKind.Plugin => "extension-puzzle-outline", ProjectExplorerNodeKind.Integration => "layers-outline",
             ProjectExplorerNodeKind.Asset => "image-outline", ProjectExplorerNodeKind.Information => "information-circle-outline",
             _ => "document-outline" } };
-        IsExpanded = isRoot && node.Kind != ProjectExplorerNodeKind.File;
+        IsExpanded = node.IsExpanded || (isRoot && node.Kind != ProjectExplorerNodeKind.File);
         Children = node.Children
             .Select(child => new ProjectExplorerItemViewModel(child, isRoot: false))
             .ToArray();

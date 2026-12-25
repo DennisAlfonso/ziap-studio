@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="ZiapStudio.Views.ProjectExplorerView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ZiapStudio.Controls"
+    xmlns:viewModels="using:ZiapStudio.ViewModels">
+    <UserControl.Resources>
+        <DataTemplate x:Key="ItemTemplate" x:DataType="viewModels:ProjectExplorerItemViewModel">
+            <TreeViewItem
+                IsExpanded="{x:Bind IsExpanded}"
+                ItemsSource="{x:Bind Children}"
+                ToolTipService.ToolTip="{x:Bind Path}">
+                <TreeViewItem.Content>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ImageIcon controls:Ionicons.Name="{x:Bind IconName}" Width="18" Height="18" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Text="{x:Bind Name}"
+                            TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </TreeViewItem.Content>
+            </TreeViewItem>
+        </DataTemplate>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <SelectorBar
+            x:Name="Sections"
+            Margin="0,0,0,6"
+            AutomationProperties.Name="Sezioni del progetto"
+            SelectionChanged="Sections_SelectionChanged" />
+        <Grid x:Name="Trees" Grid.Row="1" />
+    </Grid>
+</UserControl>

@@ -49,7 +49,8 @@ public sealed class ProjectProviderServiceTests
 
         var world = Assert.Single(nodes, node => node.Name == "World");
         var maps = Assert.Single(world.Children, node => node.Name == "Mappe");
-        Assert.Equal(["002 — Laboratorio", "001 — Prologo"], maps.Children.Select(node => node.Name));
+        // In testa a «Mappe» l'albero grezzo ha anche gli strumenti di mappa: l'ordine che conta è quello delle mappe.
+        Assert.Equal(["002 — Laboratorio", "001 — Prologo"], maps.Children.Where(node => node.Kind == ProjectExplorerNodeKind.Map).Select(node => node.Name));
         Assert.Contains(world.Children, node => node.Name == "Eventi comuni");
 
         var system = Assert.Single(nodes, node => node.Name == "System");

@@ -437,19 +437,7 @@ public sealed partial class MainPage : Page
     private async Task<bool> RevealInProjectExplorerAsync(string fullPath)
     {
         var chain = ViewModel.FindExplorerPath(fullPath);
-        if (chain.Count == 0 || ProjectExplorerTree is null) return false;
-        foreach (var parent in chain.Take(chain.Count - 1))
-        {
-            if (ProjectExplorerTree.ContainerFromItem(parent) is TreeViewItem container) container.IsExpanded = true;
-            // I contenitori dei figli nascono al giro di layout successivo.
-            await Task.Delay(60);
-            ProjectExplorerTree.UpdateLayout();
-        }
-
-        if (ProjectExplorerTree.ContainerFromItem(chain[^1]) is not TreeViewItem target) return false;
-        ProjectExplorerTree.SelectedItem = chain[^1];
-        target.StartBringIntoView();
-        return true;
+        return ProjectExplorer is not null && await ProjectExplorer.RevealAsync(chain);
     }
 
     /// <summary>Al ritorno su Studio (per esempio da RPG Maker) la scheda Git si aggiorna da sola.</summary>
@@ -472,15 +460,16 @@ public sealed partial class MainPage : Page
     private void OpenFolder_Click(object sender, RoutedEventArgs e) =>
         ViewModel.OpenCurrentProjectFolder();
 
-    private async void ProjectExplorer_ItemInvoked(
-        TreeView sender,
-        TreeViewItemInvokedEventArgs args)
+    // Il pannello nasce con il progetto: si collega quando compare.
+    private void ProjectExplorer_Loaded(object sender, RoutedEventArgs e)
     {
-        if (args.InvokedItem is ProjectExplorerItemViewModel item)
-        {
-            await ViewModel.OpenDocumentAsync(item);
-        }
+        var view = (ProjectExplorerView)sender;
+        view.ItemInvoked -= OpenExplorerItem;
+        view.ItemInvoked += OpenExplorerItem;
+        view.Roots = ViewModel.ProjectExplorerNodes;
     }
+
+    private async void OpenExplorerItem(ProjectExplorerItemViewModel item) => await ViewModel.OpenDocumentAsync(item);
 
     private void ProjectOverview_Click(object sender, RoutedEventArgs e) =>
         ViewModel.ShowProjectOverview();

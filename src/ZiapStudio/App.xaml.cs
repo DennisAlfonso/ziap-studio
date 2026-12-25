@@ -76,6 +76,12 @@ public partial class App : Application
         {
             _window=Diagnostics.TilesetUiSmoke.CreateWindow();_window.Activate();return;
         }
+        if (Environment.GetCommandLineArgs().Contains("--explorer-smoke", StringComparer.Ordinal))
+        {
+            _window = Diagnostics.ExplorerUiSmoke.CreateWindow();
+            _window.Activate();
+            return;
+        }
         if (Environment.GetCommandLineArgs().Contains("--map-stamp-smoke", StringComparer.Ordinal))
         {
             _window = Diagnostics.MapStampUiSmoke.CreateWindow();

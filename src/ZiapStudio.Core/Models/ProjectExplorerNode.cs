@@ -12,6 +12,8 @@ public sealed record ProjectExplorerNode
 
     public DocumentDescriptor? Document { get; init; }
 
+    public bool IsExpanded { get; init; }
+
     public IReadOnlyList<ProjectExplorerNode> Children { get; init; } = [];
 }
 

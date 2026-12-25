@@ -2119,7 +2119,7 @@ public sealed class MainPageViewModel : INotifyPropertyChanged
 
         try
         {
-            var nodes = await _projectProviderService.BuildExplorerAsync(project);
+            var nodes = ZiapStudio.Services.Providers.ExplorerSections.Arrange(await _projectProviderService.BuildExplorerAsync(project));
             foreach (var node in nodes)
             {
                 ProjectExplorerNodes.Add(ProjectExplorerItemViewModel.FromRoot(node));
