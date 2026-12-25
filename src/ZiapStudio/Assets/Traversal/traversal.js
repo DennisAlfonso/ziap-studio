@@ -235,9 +235,13 @@
         });
         if (on || (p.path[0].z || 0) > 0 && $('show-art').checked) box(platformArt(p), MOBILE, null, [2, 3], 1);
         if (on && state.preview) {
-            const q = platformAt(p, (performance.now() - state.preview.start) / 1000);
-            box({x: q.x, y: q.y - q.z / 48, w: p.w, h: p.h}, '#ffffff', MOBILE + '99', null, 2);
+            const q = platformAt(p, (performance.now() - state.preview.start) / 1000), raised = {x: q.x, y: q.y - q.z / 48, w: p.w, h: p.h};
+            // Come nel gioco: a terra l'ombra e, in quota, l'impronta chiara (si vede anche sul vuoto); sotto la
+            // piattaforma il fianco.
             if (q.z > 0) box({x: q.x, y: q.y, w: p.w, h: p.h}, '#00000000', '#00000055', null, 1);
+            if (q.z >= 8) box({x: q.x, y: q.y, w: p.w, h: p.h}, '#9fe8ff', '#9fe8ff1a', [6, 4], 2);
+            ctx.fillStyle = '#6b3380'; ctx.fillRect(raised.x * t, (raised.y + raised.h) * t, raised.w * t, t * 14 / 48);
+            box(raised, '#ffffff', MOBILE + '99', null, 2);
         }
     }
     // Anteprima del movimento: gira finché la piattaforma resta scelta.

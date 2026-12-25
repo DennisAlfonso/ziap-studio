@@ -184,6 +184,11 @@ internal static class TraversalUiSmoke
                 Check(!text.Contains("chiatta"), "nessun avviso sulla chiatta (disegno presente, pareti libere): " + text);
                 Check((await Js("document.querySelector('.hint').textContent")).Contains("Giro completo: 23,4 s"), "il giro completo è calcolato: " + await Js("document.querySelector('.hint').textContent"));
                 await Shot("platform-raft");
+                // Nell'anteprima, come nel gioco: dopo 8,5 s la chiatta è ferma in quota sul vuoto, con fianco e impronta.
+                await Js("[...document.querySelectorAll('#selection-actions button')].find(b=>b.textContent.startsWith('▶')).click()");
+                await Task.Delay(8200);
+                await Shot("platform-raised");
+                await Js("[...document.querySelectorAll('#selection-actions button')].find(b=>b.textContent.startsWith('⏸')).click()");
                 var raft = File.ReadAllText(Path.Combine(root, TraversalFile.RelativePath)).Split('\n').Single(l => l.Contains("\"chiatta\"")).TrimEnd('\r');
                 // Una nuova, disegnata col mouse sul baratro: nasce con due tappe.
                 await Click("[data-tool=platform]"); await Js("(()=>{const i=document.getElementById('new-z');i.value=0;i.dispatchEvent(new Event('input'))})()"); await Click("#fit"); await Task.Delay(300);

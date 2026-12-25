@@ -16,7 +16,8 @@ Le mappe RPG Maker sono in sola lettura.
    torna se non c'è un punto migliore. I pali del rampino (commento `CGMZDT hookshot`) si vedono come rombi.
 6. **＋ Mobile** (M): trascinare la partenza di una **piattaforma mobile**; nasce con due tappe e va e torna. Le tappe si
    trascinano (con Ctrl tutto il percorso); nel riquadro velocità e salita (a passi di 0,625 caselle al secondo, così il
-   movimento resta fluido), sosta (anche per tappa), quota, **▶ Anteprima**.
+   movimento resta fluido), sosta (anche per tappa), quota, **▶ Anteprima** (come nel gioco: il fianco sotto la
+   piattaforma e, in quota, l'impronta chiara a terra).
    Il suo disegno si prende dai livelli 3 e 4 alla partenza; senza, il gioco mostra una lastra.
 7. **Salva**, poi **▶ Prova da qui**.
 
@@ -56,4 +57,4 @@ e ciò da cui non si torna; per le piattaforme mobili anche disegno mancante, pa
 Alle tappe di una piattaforma la stima considera di poter salire e scendere. È una stima: non considera le pareti che sbarrano il volo né la velocità dell'equipaggiamento
 (`Assets/Traversal/reach.js`). Ogni caduta può avere un tema (abisso, cielo, grotta, nebbia) o un'immagine di
 `img/parallaxes`.
-L'anteprima non compone i tileset multipli di `maps.json`.
+La mappa sotto le quote comprende anche le celle di Disegno, con tutti i loro tileset.
