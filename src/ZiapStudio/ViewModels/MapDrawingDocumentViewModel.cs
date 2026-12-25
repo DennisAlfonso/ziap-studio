@@ -97,7 +97,7 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
     {
         var map=await Prefabs.MapAsync(ProjectPath,mapId);
         var quotes=ReadQuotes is null?null:await ReadQuotes(mapId);
-        var items=ZiapStudio.Services.Maps.MapPrefabService.Hookshots(map).Select(h=>new{id=h.Id,name=h.Name,x=h.X,y=h.Y,switchId=h.SwitchId,editable=h.Editable,removable=h.Removable,
+        var items=ZiapStudio.Services.Maps.MapPrefabService.Hookshots(map).Select(h=>new{id=h.Id,name=h.Name,x=h.X,y=h.Y,switchId=h.SwitchId,editable=h.Editable,removable=h.Removable,animated=h.Animated,
             z=quotes?["events"]?[h.Id.ToString()]?["z"]?.GetValue<double>()??0}).ToArray();
         return new{mapId,items,events=map["events"]!.DeepClone(),switches=await Prefabs.SwitchesAsync(ProjectPath),range=await Prefabs.RangeAsync(ProjectPath),
             traversal=map["note"]?.GetValue<string>().Contains("<fusionTraversal:on>",StringComparison.OrdinalIgnoreCase)==true,selected};
@@ -127,11 +127,11 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
         else
         {
             var name=request["name"]!.GetValue<string>();int x=request["x"]!.GetValue<int>(),y=request["y"]!.GetValue<int>();
-            var switchId=request["switchId"]?.GetValue<int>();var z=request["z"]!.GetValue<double>();
+            var switchId=request["switchId"]?.GetValue<int>();var animated=request["animated"]?.GetValue<bool>();var z=request["z"]!.GetValue<double>();
             if(!double.IsFinite(z)||z is < 0 or > 4096)throw new InvalidOperationException("La quota va da 0 a 4096 pixel.");
             if(events.OfType<JsonObject>().Any(e=>e["id"]!.GetValue<int>()!=id&&e["x"]!.GetValue<int>()==x&&e["y"]!.GetValue<int>()==y))
                 throw new InvalidOperationException("In quella casella c'è già un evento.");
-            after=operation=="add"?ZiapStudio.Services.Maps.MapPrefabService.NewHookshot(id,name,x,y,switchId):ZiapStudio.Services.Maps.MapPrefabService.Updated(before!,name,x,y,switchId);
+            after=operation=="add"?ZiapStudio.Services.Maps.MapPrefabService.NewHookshot(id,name,x,y,switchId,animated??true):ZiapStudio.Services.Maps.MapPrefabService.Updated(before!,name,x,y,switchId,animated);
             if(z!=0||planeBefore is not null)
             {
                 var plane=planeBefore?.DeepClone() as JsonObject??new JsonObject();

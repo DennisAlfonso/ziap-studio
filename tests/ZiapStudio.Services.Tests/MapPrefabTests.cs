@@ -33,6 +33,8 @@ public sealed class MapPrefabTests
         await s.WriteAsync(w.RootPath, 1, id, hook, moved);
         Assert.Equal(12, Assert.Single(MapPrefabService.Hookshots(await s.MapAsync(w.RootPath, 1))).SwitchId);
         Assert.Contains(Other, disk());
+        Assert.True(Assert.Single(MapPrefabService.Hookshots(await s.MapAsync(w.RootPath, 1))).Animated);
+        Assert.False(MapPrefabService.Updated(moved, "Gancio alto", 4, 2, 12, false)["pages"]![0]!["stepAnime"]!.GetValue<bool>());
         await s.WriteAsync(w.RootPath, 1, id, moved, null);
         Assert.Equal(Map, disk());
     }

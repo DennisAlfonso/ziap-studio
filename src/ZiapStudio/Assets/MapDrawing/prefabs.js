@@ -1,32 +1,57 @@
 // Scheda «Eventi»: prefabbricati di uso frequente. Il primo è l'Hookshot, il bersaglio del rampino.
 (() => {
     'use strict';
-    window.ZiapMapPrefabs = {create({post, ready, mapId, mapSize, occupied, toWorld, refresh, remember, requestId, busy}) {
+    window.ZiapMapPrefabs = {create({post, ready, mapId, mapSize, occupied, toWorld, refresh, remember, requestId, busy, imageOf, thumbnail, focus, animating}) {
         const $ = id => document.getElementById(id);
         const state = {active: false, items: [], switches: [], range: 8, traversal: false, selected: null, placing: false, drag: null, hover: null, mapId: 0, height: 0};
         const selected = () => state.items.find(i => i.id === state.selected) || null;
         const at = p => state.items.find(i => i.x === p.x && i.y === p.y) || null;
         const inside = p => p.x >= 0 && p.y >= 0 && p.x < mapSize().width && p.y < mapSize().height;
         const send = change => { busy(); post({type: 'prefabEdit', mapId: mapId(), change, requestId: requestId()}); };
-        const fields = item => ({id: item.id, name: item.name, x: item.x, y: item.y, z: item.z, switchId: item.switchId});
+        const fields = item => ({id: item.id, name: item.name, x: item.x, y: item.y, z: item.z, switchId: item.switchId, animated: item.animated});
+        // Il prefabbricato nuovo nasce animato: la stessa grafica che userà in gioco.
+        const PREFAB = {image: {characterName: 'GadgetWeapon/$Tool_Stake', characterIndex: 0, direction: 2, pattern: 1, tileId: 0}, animated: true, speed: 3};
+        const node = (tag, text, className) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (className) e.className = className; return e; };
+        // Schede come quelle della Biblioteca; le immagini animate si ridisegnano insieme.
+        let pictures = [];
+        function card(look, title, line, onclick) {
+            const article = node('article', undefined, 'library-card'), button = node('button', undefined, 'library-use'), canvas = node('canvas');
+            button.type = 'button'; canvas.width = 128; canvas.height = 96; canvas.setAttribute('aria-hidden', 'true');
+            button.append(canvas, node('strong', title), node('span', line, 'muted')); button.onclick = onclick; article.appendChild(button);
+            if (look?.image) pictures.push({canvas, look, frame: -1});
+            return {article, button};
+        }
+        let ticks = 0;
+        function paint() {
+            for (const picture of pictures) {
+                const {look} = picture;
+                // Come nel gioco: 1, 2, 1, 0; il passo dipende dalla velocità dell'evento.
+                const frame = look.animated && animating() ? [1, 2, 1, 0][Math.floor(ticks / ((9 - (look.speed || 3)) * 3)) % 4] : look.image.pattern;
+                if (frame !== picture.frame && thumbnail(picture.canvas, look.image, frame)) picture.frame = frame;
+            }
+        }
 
         let shown = null;
         function render() {
-            const item = selected(), usable = ready(); shown = usable;
-            $('prefab-hookshot').disabled = !usable; $('prefab-hookshot').classList.toggle('active', state.placing);
+            const item = selected(), usable = ready(); shown = usable; pictures = [];
+            const prefab = card(PREFAB, 'Hookshot', 'Bersaglio del rampino', () => { state.placing = !state.placing; state.selected = null; render(); refresh(); });
+            prefab.button.id = 'prefab-hookshot'; prefab.button.disabled = !usable; prefab.button.title = 'Posa un Hookshot sulla mappa';
+            prefab.article.classList.toggle('active', state.placing); $('prefab-cards').replaceChildren(prefab.article);
             $('prefab-hint').textContent = state.placing ? 'Clicca una casella libera per posarlo. Esc per annullare.' : 'Sulla mappa: clic per scegliere, trascina per spostare.';
             $('prefab-off').hidden = state.traversal || !state.items.length && !state.placing;
             $('prefab-count').textContent = state.items.length || '';
             const list = $('prefab-list'); list.replaceChildren();
             for (const entry of state.items) {
-                const button = document.createElement('button'); button.type = 'button'; button.dataset.prefabId = entry.id; button.classList.toggle('active', entry.id === state.selected);
-                button.textContent = `${entry.name} · (${entry.x}, ${entry.y})${entry.z ? ' · quota ' + entry.z : ''}${entry.switchId ? ' · int. ' + entry.switchId : ''}`;
-                button.onclick = () => { state.placing = false; state.selected = entry.id; render(); refresh(); };
-                list.appendChild(button);
+                const made = card({...imageOf(entry.id), animated: entry.animated}, entry.name,
+                    `(${entry.x}, ${entry.y})${entry.z ? ' · quota ' + entry.z : ''}${entry.switchId ? ' · int. ' + entry.switchId : ''}`,
+                    () => { state.placing = false; state.selected = entry.id; render(); focus(entry); refresh(); });
+                made.button.dataset.prefabId = entry.id; made.article.classList.toggle('active', entry.id === state.selected);
+                list.appendChild(made.article);
             }
             if (!state.items.length) { const empty = document.createElement('p'); empty.className = 'muted'; empty.textContent = 'Nessun Hookshot su questa mappa.'; list.appendChild(empty); }
-            $('prefab-form').hidden = !item;
+            $('prefab-form').hidden = !item; paint();
             if (!item) return;
+            $('prefab-animated').checked = item.animated; $('prefab-animated').disabled = !item.editable || !usable;
             $('prefab-name').value = item.name; $('prefab-z').value = item.z;
             const select = $('prefab-switch'); select.replaceChildren(new Option('Sempre visibile', ''));
             state.switches.forEach((name, id) => { if (id && (name || id === item.switchId)) select.add(new Option(`Con l’interruttore ${String(id).padStart(4, '0')} ${name}`, id)); });
@@ -39,20 +64,20 @@
 
         function change() {
             const item = selected(); if (!item || !ready()) return;
-            const name = $('prefab-name').value.trim(), z = Number($('prefab-z').value), switchId = +$('prefab-switch').value || null;
+            const name = $('prefab-name').value.trim(), z = Number($('prefab-z').value), switchId = +$('prefab-switch').value || null, animated = $('prefab-animated').checked;
             if (!name || $('prefab-z').value === '' || !Number.isFinite(z) || z < 0) { render(); return; }
-            if (name === item.name && z === item.z && switchId === item.switchId) return;
-            send({op: 'update', ...fields(item), name, z, switchId});
+            if (name === item.name && z === item.z && switchId === item.switchId && animated === item.animated) return;
+            send({op: 'update', ...fields(item), name, z, switchId, animated});
         }
         function remove() { const item = selected(); if (item?.removable && ready()) send({op: 'remove', id: item.id}); }
         function cancel() { const had = state.placing || state.drag || state.selected; state.placing = false; state.drag = null; if (!had) return false; state.selected = null; render(); refresh(); return true; }
 
-        $('prefab-hookshot').onclick = () => { state.placing = !state.placing; state.selected = null; render(); refresh(); };
-        for (const id of ['prefab-name', 'prefab-z', 'prefab-switch']) $(id).onchange = change;
+        for (const id of ['prefab-name', 'prefab-z', 'prefab-switch', 'prefab-animated']) $(id).onchange = change;
         $('prefab-form').onsubmit = e => { e.preventDefault(); change(); };
         $('prefab-remove').onclick = remove;
 
         return {
+            tick() { if (!state.active) return; ticks++; paint(); },
             get active() { return state.active; }, get state() { return state; }, render, cancel, remove,
             // Si ridisegna solo quando cambia la disponibilità, per non riscrivere un campo mentre lo si compila.
             sync() { if (shown !== ready()) render(); },

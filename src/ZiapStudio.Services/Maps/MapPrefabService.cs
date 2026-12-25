@@ -9,7 +9,7 @@ using ZiapStudio.Services.ProjectSafety;
 
 namespace ZiapStudio.Services.Maps;
 
-public sealed record MapPrefabItem(int Id, string Name, int X, int Y, int? SwitchId, bool Editable, bool Removable);
+public sealed record MapPrefabItem(int Id, string Name, int X, int Y, int? SwitchId, bool Editable, bool Removable, bool Animated);
 
 /// <summary>
 /// Eventi prefabbricati di Disegno. È l'unico punto in cui lo Studio scrive in MapNNN.json da Disegno: cambia
@@ -38,20 +38,21 @@ public sealed class MapPrefabService(FileSystemService files, AtomicJsonFileWrit
         // Si elimina solo un Hookshot puro: se qualcuno gli ha aggiunto altro in RPG Maker, si toglie da lì.
         var pure = single && Commands(e).All(c => c["code"]!.GetValue<int>() == 0 || IsComment(c) && c["parameters"]![0]!.ToString().Trim() == HookshotComment);
         return new MapPrefabItem(e["id"]!.GetValue<int>(), e["name"]!.GetValue<string>(), e["x"]!.GetValue<int>(), e["y"]!.GetValue<int>(),
-            single && conditions["switch1Valid"]!.GetValue<bool>() ? conditions["switch1Id"]!.GetValue<int>() : null, single, pure);
+            single && conditions["switch1Valid"]!.GetValue<bool>() ? conditions["switch1Id"]!.GetValue<int>() : null, single, pure,
+            pages[0]!["stepAnime"]?.GetValue<bool>() == true);
     }).ToList();
 
-    public static JsonObject NewHookshot(int id, string name, int x, int y, int? switchId)
+    public static JsonObject NewHookshot(int id, string name, int x, int y, int? switchId, bool animated = true)
     {
         var e = JsonNode.Parse("""
             {"id":0,"name":"","note":"","pages":[{"conditions":{"actorId":1,"actorValid":false,"itemId":1,"itemValid":false,"selfSwitchCh":"A","selfSwitchValid":false,"switch1Id":1,"switch1Valid":false,"switch2Id":1,"switch2Valid":false,"variableId":1,"variableValid":false,"variableValue":0},"directionFix":true,"image":{"characterIndex":0,"characterName":"","direction":2,"pattern":1,"tileId":0},"list":[{"code":108,"indent":0,"parameters":[""]},{"code":0,"indent":0,"parameters":[]}],"moveFrequency":3,"moveRoute":{"list":[{"code":0,"parameters":[]}],"repeat":true,"skippable":false,"wait":false},"moveSpeed":3,"moveType":0,"priorityType":1,"stepAnime":false,"through":false,"trigger":0,"walkAnime":false}],"x":0,"y":0}
             """)!.AsObject();
         e["id"] = id; e["pages"]![0]!["image"]!["characterName"] = HookshotImage; e["pages"]![0]!["list"]![0]!["parameters"]![0] = HookshotComment;
-        return Updated(e, name, x, y, switchId);
+        return Updated(e, name, x, y, switchId, animated);
     }
 
     /// <summary>Cambia nome, posto e interruttore; ogni altra cosa dell'evento resta.</summary>
-    public static JsonObject Updated(JsonObject source, string name, int x, int y, int? switchId)
+    public static JsonObject Updated(JsonObject source, string name, int x, int y, int? switchId, bool? animated = null)
     {
         var e = source.DeepClone().AsObject();
         name = name.Trim();
@@ -63,6 +64,8 @@ public sealed class MapPrefabService(FileSystemService files, AtomicJsonFileWrit
             var conditions = e["pages"]![0]!["conditions"]!.AsObject();
             conditions["switch1Valid"] = switchId is not null;
             if (switchId is { } s) conditions["switch1Id"] = s;
+            // «Passo-passo» di RPG Maker: la grafica si anima anche da ferma.
+            if (animated is { } step) e["pages"]![0]!["stepAnime"] = step;
         }
         return e;
     }

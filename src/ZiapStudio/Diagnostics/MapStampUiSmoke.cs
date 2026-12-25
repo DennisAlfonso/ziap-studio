@@ -66,14 +66,14 @@ internal static class MapStampUiSmoke
                 var area = new { x = Of("x"), y = Of("y"), width = Of("w") + 1, height = Of("h") + 1 };
                 await Js("document.querySelector('[data-tool=select]').click()");
                 await Js($"(()=>{{const s=ZiapMapDrawingEditor.state;s.area={JsonSerializer.Serialize(area)};ZiapMapDrawingEditor.setTool('select');document.getElementById('save-stamp').click();document.getElementById('library-name').value='Ripiano';document.getElementById('library-form').requestSubmit();}})()");
-                await Until(async () => await Js("!!document.querySelector('.library-use')") == "true", "Lo stampo non entra in biblioteca.");
-                Check((await Js("document.querySelector('.library-use').textContent")).Contains("con quote"), "lo stampo salvato porta le quote");
+                await Until(async () => await Js("!!document.querySelector('#library-items .library-use')") == "true", "Lo stampo non entra in biblioteca.");
+                Check((await Js("document.querySelector('#library-items .library-use').textContent")).Contains("con quote"), "lo stampo salvato porta le quote");
                 Check(Disk() == original, "salvare lo stampo non tocca le quote della mappa");
                 await Shot("library");
 
                 async Task PasteAt(int x, int y)
                 {
-                    await Js("document.querySelector('.library-use').click()");
+                    await Js("document.querySelector('#library-items .library-use').click()");
                     await Until(async () => await Js("ZiapMapDrawingEditor.state.tool==='paste'&&!ZiapMapDrawingEditor.state.pending") == "true", "Lo stampo non si prende.");
                     await Js($"(()=>{{const s=ZiapMapDrawingEditor.state,stage=document.getElementById('stage'),r=stage.getBoundingClientRect();s.camera.zoom=.5;s.camera.x=0;s.camera.y=0;stage.dispatchEvent(new PointerEvent('pointerdown',{{button:0,bubbles:true,pointerId:1,clientX:r.left+({x}*48+10)*.5,clientY:r.top+({y}*48+10)*.5}}));}})()");
                 }
@@ -121,7 +121,15 @@ internal static class MapStampUiSmoke
                 await Idle(); await Js("(()=>{const s=document.getElementById('prefab-switch');s.value=s.options[1].value;s.dispatchEvent(new Event('change'));})()");
                 await Until(() => Task.FromResult(Hooks().Single(e => e["id"]!.GetValue<int>() == id)["pages"]![0]!["conditions"]!["switch1Valid"]!.GetValue<bool>()), "L'interruttore non si salva.");
                 Check(true, "compare solo con l'interruttore scelto");
-                await Idle(); await Shot("events");
+                Check(Hooks().Single(e => e["id"]!.GetValue<int>() == id)["pages"]![0]!["stepAnime"]!.GetValue<bool>(), "il nuovo Hookshot nasce animato");
+                await Idle();
+                // La scheda del prefabbricato mostra la grafica e la anima.
+                const string Picture = "document.querySelector('#prefab-hookshot canvas').toDataURL()";
+                var frames = new HashSet<string>();
+                // La finestra della prova è nascosta e non riceve fotogrammi: il tempo si fa scorrere da qui.
+                for (var i = 0; i < 6; i++) { frames.Add(await Js(Picture)); await Js("for(let n=0;n<18;n++)ZiapMapDrawingEditor.prefabs.tick()"); }
+                Check(frames.Count > 1 && frames.All(f => f.Length > 600), "la scheda mostra la grafica animata: " + frames.Count + " fotogrammi");
+                await Shot("events");
                 var mapAfter = File.ReadAllText(mapPath); var quotesAfter = Disk();
                 for (var step = 0; step < 4; step++)
                 {

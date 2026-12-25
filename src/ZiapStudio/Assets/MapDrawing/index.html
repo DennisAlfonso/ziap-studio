@@ -62,18 +62,19 @@
   </section>
   <section id="prefab-panel" hidden>
    <div class="section-heading"><strong>Prefabbricati</strong></div>
-   <button id="prefab-hookshot" type="button" title="Il bersaglio a cui si aggancia il rampino" disabled>◎ Hookshot</button>
+   <div id="prefab-cards" class="prefab-grid"></div>
    <p id="prefab-hint" class="muted"></p>
    <p id="prefab-off" class="library-warning" hidden>Il Traversal è spento su questa mappa: la quota non conta finché non la accendi da Quote.</p>
-   <div class="section-heading"><strong>Su questa mappa <span id="prefab-count" class="muted"></span></strong></div>
-   <div id="prefab-list"></div>
    <form id="prefab-form" hidden>
     <label>Nome<input id="prefab-name" type="text" maxlength="100" autocomplete="off"></label>
     <label title="Altezza del bersaglio: 0 a terra, 48 è una casella">Quota (px)<input id="prefab-z" type="number" min="0" max="4096" step="1"></label>
     <label>Compare<select id="prefab-switch"></select></label>
+    <label class="library-favorite-filter" title="Passo-passo di RPG Maker: la grafica si anima anche da ferma"><input id="prefab-animated" type="checkbox">Animato</label>
     <p id="prefab-note" class="muted"></p>
     <button id="prefab-remove" type="button">Elimina (Canc)</button>
    </form>
+   <div class="section-heading"><strong>Su questa mappa <span id="prefab-count" class="muted"></span></strong></div>
+   <div id="prefab-list" class="prefab-grid"></div>
   </section>
   <section class="map-navigation"><div class="section-heading"><strong>Mappe</strong><span id="map-count" class="muted"></span></div><input id="map-search" type="search" placeholder="Cerca una mappa…" aria-label="Cerca mappe"><div id="map-tree" role="tree" aria-label="Albero delle mappe"></div></section>
  </aside>

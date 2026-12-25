@@ -12,7 +12,22 @@
     prefabs=window.ZiapMapPrefabs.create({post,requestId:()=>++serial,
         ready:()=>!!state.model&&!state.loading&&!state.pending&&!state.safety.blocked&&!state.error&&state.review.view==='draft',
         mapId:()=>state.mapId,mapSize:()=>state.map||{width:0,height:0},occupied:p=>state.map.events.some(e=>e&&e.x===p.x&&e.y===p.y),
-        toWorld:()=>state.camera,refresh:()=>{if(prefabInk)prefabs.draw(prefabInk);},remember:()=>remember(),busy:()=>{state.pending=true;controls();}});
+        toWorld:()=>state.camera,refresh:()=>{if(prefabInk)prefabs.draw(prefabInk);},remember:()=>remember(),busy:()=>{state.pending=true;controls();},animating:()=>$('animations').checked,
+        imageOf:id=>{const page=state.map.events[id]?.pages[0];return page?{image:page.image,speed:page.moveSpeed}:null;},
+        thumbnail:eventThumbnail,
+        focus:item=>{const c=state.camera,z=c.zoom,x=(item.x+.5)*48,y=(item.y+.5)*48;if(x<c.x||y<c.y||x>c.x+app.screen.width/z||y>c.y+app.screen.height/z){c.x=x-app.screen.width/z/2;c.y=y-app.screen.height/z/2;camera();remember();}}});
+    // Il fotogramma di un evento (personaggio o tile) al centro della scheda. Falso finché l'immagine non è pronta.
+    function eventThumbnail(canvas,image,pattern){
+        if(!state.map)return false;const context=canvas.getContext('2d');context.imageSmoothingEnabled=false;
+        if(image.tileId){const set=state.workspace.tilesets[state.map.tilesetId];if(!set?.tilesetNames[FHD.FusionMaps.tileSlot(image.tileId)])return false;
+            const sheet=bitmap(set.tilesetNames[FHD.FusionMaps.tileSlot(image.tileId)]);if(!sheet.isReady())return false;
+            context.clearRect(0,0,canvas.width,canvas.height);drawTile(context,state.map.tilesetId,image.tileId,(canvas.width-72)/2,(canvas.height-72)/2,72);return true;}
+        if(!image.characterName)return false;
+        const sheet=ImageManager.loadCharacter(image.characterName);if(!sheet.isReady())return false;
+        const big=ImageManager.isBigCharacter(image.characterName),w=sheet.width/(big?3:12),h=sheet.height/(big?4:8),index=big?0:image.characterIndex;
+        const sx=((index%4)*3+pattern)*w,sy=(Math.floor(index/4)*4+image.direction/2-1)*h,scale=Math.min(2,(canvas.width-8)/w,(canvas.height-8)/h);
+        context.clearRect(0,0,canvas.width,canvas.height);context.drawImage(sheet._canvas||sheet._image,sx,sy,w,h,(canvas.width-w*scale)/2,(canvas.height-h*scale)/2,w*scale,h*scale);return true;
+    }
     async function showEvents(events){
         state.map.events=events;$dataMap=structuredClone(state.map);DataManager.onLoad($dataMap);$gameMap.setup(state.mapId);
         await rebuild(true);
@@ -105,7 +120,7 @@
         library.initialize(message.library,viewState.library);
         app=new PIXI.Application({view:$('stage'),width:800,height:600,backgroundColor:0x101419,antialias:false,resolution:1,autoDensity:false});
         Graphics._app=app;world=new PIXI.Container();grid=new PIXI.Graphics();ink=new PIXI.Graphics();markers=new PIXI.Graphics();prefabInk=new PIXI.Graphics();areaInk=new PIXI.Graphics();changeInk=new PIXI.Graphics();app.stage.addChild(world);world.addChild(grid);world.addChild(markers);world.addChild(changeInk);world.addChild(ink);world.addChild(areaInk);world.addChild(prefabInk);
-        app.ticker.add(()=>{if(tilemap&&!state.safety.blocked){if($('animations').checked)tilemap.update();for(const sprite of eventSprites){sprite.update();sprite.x=(sprite._character.x+.5)*48-state.camera.x;sprite.y=(sprite._character.y+1)*48-sprite._character.shiftY()-state.camera.y;sprite.visible=$('events').checked;}}});
+        app.ticker.add(()=>{if(tilemap&&!state.safety.blocked){prefabs?.tick();if($('animations').checked)tilemap.update();for(const sprite of eventSprites){if($('animations').checked)sprite._character.updateAnimation();sprite.update();sprite.x=(sprite._character.x+.5)*48-state.camera.x;sprite.y=(sprite._character.y+1)*48-sprite._character.shiftY()-state.camera.y;sprite.visible=$('events').checked;}}});
         new ResizeObserver(resize).observe($('viewport'));
         state.layer=viewState.layer??'auto';state.visible=viewState.visible||state.visible;state.cameras=viewState.cameras||{};
         state.recent=viewState.recent||[];state.size=viewState.size||1;$('size').value=String(state.size);
@@ -467,6 +482,6 @@
         if(e.ctrlKey||e.altKey||e.metaKey)return;const tools={p:'pencil',e:'erase',r:'rectangle',o:'ellipse',f:'fill',i:'pick',h:'pan',m:'select'};if(tools[key])setTool(tools[key]);if(['1','2','3','4'].includes(key))setLayer(String(+key-1));if(key==='0')fit();
     });window.addEventListener('keyup',e=>{if(e.key===' '){state.space=false;controls();}});window.addEventListener('blur',()=>{state.space=false;cancelStroke();controls();});
     let sidebarDrag=false;$('sidebar-splitter').onpointerdown=e=>{sidebarDrag=true;$('sidebar-splitter').setPointerCapture(e.pointerId);};$('sidebar-splitter').onpointermove=e=>{if(sidebarDrag){document.documentElement.style.setProperty('--sidebar',Math.min(440,Math.max(224,e.clientX))+'px');paletteBox();}};$('sidebar-splitter').onpointerup=()=>sidebarDrag=false;
-    window.ZiapMapDrawingEditor={state,mapNavigation,regionPalette,sharedContext,receive,loadMap,setTool,setLayer,get tilemap(){return tilemap;},commit,rebuild,exportViewState};
+    window.ZiapMapDrawingEditor={state,get prefabs(){return prefabs;},mapNavigation,regionPalette,sharedContext,receive,loadMap,setTool,setLayer,get tilemap(){return tilemap;},commit,rebuild,exportViewState};
     window.chrome?.webview?.addEventListener('message',e=>receive(e.data));post({type:'ready'});
 })();
