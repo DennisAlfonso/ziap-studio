@@ -152,6 +152,11 @@ public sealed class MapDrawingSession(JsonObject root,string? draftHash,string? 
         Apply(id,cells,tilesets,tileSize,revision);
     }
     public bool Redo(int id,JsonArray tilesets,int tileSize)=>Move(id,true,tilesets,tileSize);
+    /// <summary>Un passo di Annulla che non tocca i tile (un evento prefabbricato).</summary>
+    public void Record(int id,object attached)
+    {
+        var m=_maps[id];m.History.RemoveRange(m.Cursor,m.History.Count-m.Cursor);m.History.Add(new(new(),new()){Attached=attached});m.Cursor++;Revision++;
+    }
     /// <summary>Ciò che accompagnava il tratto appena annullato o ripetuto (le quote di uno stampo).</summary>
     public object? LastMoved {get;private set;}
     private bool Move(int id,bool redo,JsonArray tilesets,int tileSize)
@@ -161,7 +166,8 @@ public sealed class MapDrawingSession(JsonObject root,string? draftHash,string? 
         var operation=m.History[redo?m.Cursor++:--m.Cursor];
         LastMoved=operation.Attached;
         foreach(var (index,value) in redo?operation.After:operation.Before)if(value is null)m.Cells.Remove(index);else m.Cells[index]=value;
-        m.Entry=FusionMapRuntimeService.Compile(m.Native,tilesets,tileSize,m.Cells.Values.ToArray());UpdateWorking(id,m);Revision++;return true;
+        if(operation.Before.Count>0){m.Entry=FusionMapRuntimeService.Compile(m.Native,tilesets,tileSize,m.Cells.Values.ToArray());UpdateWorking(id,m);}
+        Revision++;return true;
     }
     private void UpdateWorking(int id,MapState m){if(m.Cells.Count==0&&!m.WasPresent)Working["maps"]!.AsObject().Remove(id.ToString());else Working["maps"]![id.ToString()]=m.Entry.DeepClone();}
     public void AcceptSaved(string hash){DraftHash=hash;foreach(var (id,m) in _maps){m.Saved=m.CurrentJson;if(Working["maps"]![id.ToString()] is not null)m.WasPresent=true;}}

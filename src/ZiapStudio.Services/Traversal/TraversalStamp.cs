@@ -44,6 +44,16 @@ public static class TraversalStamp
         return surfaces.Count + walls.Count == 0 ? null : new() { ["surfaces"] = surfaces, ["walls"] = walls };
     }
 
+    /// <summary>Scrive (o toglie, con null) il piano di un evento. Una mappa senza quote riceve il terreno.</summary>
+    public static JsonObject? SetPlane(JsonObject? entry, int eventId, JsonNode? plane, bool existed, int width, int height)
+    {
+        if (entry is null && plane is null) return null;
+        var next = entry?.DeepClone().AsObject() ?? Default(width, height);
+        var events = next["events"] as JsonObject; if (events is null) next["events"] = events = [];
+        if (plane is null) events.Remove(eventId.ToString()); else events[eventId.ToString()] = plane.DeepClone();
+        return !existed && plane is null && JsonNode.DeepEquals(next, Default(width, height)) ? null : next;
+    }
+
     private static JsonObject Default(int width, int height) => new()
     {
         ["tileCollision"] = false, ["fallLimitZ"] = -288,

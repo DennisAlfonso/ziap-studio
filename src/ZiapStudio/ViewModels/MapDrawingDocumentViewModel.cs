@@ -40,8 +40,22 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
     public Func<int,Func<JsonObject?,JsonObject?>,Task>? ChangeQuotes {get;set;}
     /// <summary>La scrittura delle quote in corso e ciò che va detto a chi disegna.</summary>
     public Task<string?> QuoteWork {get;private set;}=Task.FromResult<string?>(null);
-    private sealed class StampQuotes(int mapId,JsonObject quotes,int x,int y,int width,int height)
+    /// <summary>Ciò che un passo di Annulla porta con sé oltre ai tile.</summary>
+    private interface IAttached { Task<string?> MoveAsync(MapDrawingDocumentViewModel model,bool add); }
+    private sealed class StampQuotes(int mapId,JsonObject quotes,int x,int y,int width,int height):IAttached
     {
+        public async Task<string?> MoveAsync(MapDrawingDocumentViewModel model,bool add)
+        {
+            if(model.ChangeQuotes is null)return null;
+            try
+            {
+                if(!add){await model.ChangeQuotes(MapId,Remove);return "Tolte anche le quote dello stampo.";}
+                if(Plan is null)Decide(model.ReadQuotes is null?null:await model.ReadQuotes(MapId));
+                if(Plan!.Count>0)await model.ChangeQuotes(MapId,Add);
+                return $"Quote salvate (piattaforme: {Plan.Surfaces.Count}, pareti: {Plan.Walls.Count})"+(Plan.Skipped>0?$" · {Plan.Skipped} fuori mappa, saltate":"")+".";
+            }
+            catch(Exception e){return "Disegno fatto, ma le quote no: "+e.Message;}
+        }
         public int MapId=>mapId;
         public ZiapStudio.Services.Traversal.TraversalPlacement? Plan;
         private bool _existed;
@@ -50,25 +64,88 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
         public JsonObject? Add(JsonObject? entry)=>ZiapStudio.Services.Traversal.TraversalStamp.Add(entry,Plan!,width,height);
         public JsonObject? Remove(JsonObject? entry)=>Plan is null?entry:ZiapStudio.Services.Traversal.TraversalStamp.Remove(entry,Plan,_existed,width,height);
     }
-    private void MoveQuotes(StampQuotes stamp,bool add)
+    private void Move(IAttached attached,bool add)
     {
         var previous=QuoteWork;
         QuoteWork=Run();
-        async Task<string?> Run()
+        async Task<string?> Run(){await previous;return await attached.MoveAsync(this,add);}
+    }
+
+    // ---------------------------------------------------------------- eventi prefabbricati
+    /// <summary>Un evento creato, cambiato o tolto, con il suo piano nelle quote.</summary>
+    private sealed class PrefabChange(int mapId,int id,JsonObject? before,JsonObject? after,JsonNode? planeBefore,JsonNode? planeAfter,bool quotesExisted,int width,int height):IAttached
+    {
+        public int MapId=>mapId;
+        public async Task ApplyAsync(MapDrawingDocumentViewModel model,bool forward)
         {
-            await previous;
-            if(ChangeQuotes is null)return null;
-            try
-            {
-                if(!add){await ChangeQuotes(stamp.MapId,stamp.Remove);return "Tolte anche le quote dello stampo.";}
-                if(stamp.Plan is null)stamp.Decide(ReadQuotes is null?null:await ReadQuotes(stamp.MapId));
-                var placed=stamp.Plan!;
-                if(placed.Count>0)await ChangeQuotes(stamp.MapId,stamp.Add);
-                return $"Quote salvate (piattaforme: {placed.Surfaces.Count}, pareti: {placed.Walls.Count})"+(placed.Skipped>0?$" · {placed.Skipped} fuori mappa, saltate":"")+".";
-            }
-            catch(Exception e){return "Disegno fatto, ma le quote no: "+e.Message;}
+            await model.Prefabs.WriteAsync(model.ProjectPath,mapId,id,forward?before:after,forward?after:before);
+            var from=forward?planeBefore:planeAfter;var to=forward?planeAfter:planeBefore;
+            if(!JsonNode.DeepEquals(from,to)&&model.ChangeQuotes is not null)
+                await model.ChangeQuotes(mapId,entry=>ZiapStudio.Services.Traversal.TraversalStamp.SetPlane(entry,id,to,quotesExisted,width,height));
+        }
+        public async Task<string?> MoveAsync(MapDrawingDocumentViewModel model,bool add)
+        {
+            try{await ApplyAsync(model,add);model.PrefabsChanged=true;return add?"Evento ripristinato.":"Modifica all'evento annullata.";}
+            catch(Exception e){return "L'evento non è cambiato: "+e.Message;}
         }
     }
+    private ZiapStudio.Services.Maps.MapPrefabService Prefabs=>service.Prefabs;
+    private string ProjectPath=>document.ProjectPath;
+    /// <summary>Annulla o Ripeti ha toccato un evento: la pagina deve rileggerli.</summary>
+    public bool PrefabsChanged {get;set;}
+    public async Task<object> PrefabsAsync(int mapId,int? selected=null)
+    {
+        var map=await Prefabs.MapAsync(ProjectPath,mapId);
+        var quotes=ReadQuotes is null?null:await ReadQuotes(mapId);
+        var items=ZiapStudio.Services.Maps.MapPrefabService.Hookshots(map).Select(h=>new{id=h.Id,name=h.Name,x=h.X,y=h.Y,switchId=h.SwitchId,editable=h.Editable,removable=h.Removable,
+            z=quotes?["events"]?[h.Id.ToString()]?["z"]?.GetValue<double>()??0}).ToArray();
+        return new{mapId,items,events=map["events"]!.DeepClone(),switches=await Prefabs.SwitchesAsync(ProjectPath),range=await Prefabs.RangeAsync(ProjectPath),
+            traversal=map["note"]?.GetValue<string>().Contains("<fusionTraversal:on>",StringComparison.OrdinalIgnoreCase)==true,selected};
+    }
+    /// <summary>Aggiunge, cambia o toglie un Hookshot. Restituisce l'ID dell'evento.</summary>
+    public async Task<int> EditPrefabAsync(int mapId,JsonObject request)
+    {
+        service.Safety.AssertEditable();
+        await QuoteWork;
+        if(mapId!=_mapId||_session is null||_session.Saving)throw new InvalidOperationException("Mappa non più selezionata.");
+        if(_session.Error(mapId) is { } blocked)throw new InvalidOperationException(blocked);
+        var map=await Prefabs.MapAsync(ProjectPath,mapId);
+        int width=map["width"]!.GetValue<int>(),height=map["height"]!.GetValue<int>();
+        var operation=request["op"]!.GetValue<string>();
+        var id=operation=="add"?ZiapStudio.Services.Maps.MapPrefabService.FreeId(map):request["id"]!.GetValue<int>();
+        var events=map["events"]!.AsArray();
+        var before=operation=="add"?null:(id>0&&id<events.Count?events[id] as JsonObject:null)??throw new InvalidOperationException("L'evento non c'è più: ricarica la mappa.");
+        if(before is not null&&!ZiapStudio.Services.Maps.MapPrefabService.IsHookshot(before))throw new InvalidOperationException("Quell'evento non è un Hookshot.");
+        var quotes=ReadQuotes is null?null:await ReadQuotes(mapId);
+        var planeBefore=quotes?["events"]?[id.ToString()]?.DeepClone();
+        JsonObject? after=null;JsonNode? planeAfter=null;
+        if(operation=="remove")
+        {
+            if(!ZiapStudio.Services.Maps.MapPrefabService.Hookshots(map).Single(h=>h.Id==id).Removable)
+                throw new InvalidOperationException("Questo evento ha altro oltre all'Hookshot: toglilo da RPG Maker.");
+        }
+        else
+        {
+            var name=request["name"]!.GetValue<string>();int x=request["x"]!.GetValue<int>(),y=request["y"]!.GetValue<int>();
+            var switchId=request["switchId"]?.GetValue<int>();var z=request["z"]!.GetValue<double>();
+            if(!double.IsFinite(z)||z is < 0 or > 4096)throw new InvalidOperationException("La quota va da 0 a 4096 pixel.");
+            if(events.OfType<JsonObject>().Any(e=>e["id"]!.GetValue<int>()!=id&&e["x"]!.GetValue<int>()==x&&e["y"]!.GetValue<int>()==y))
+                throw new InvalidOperationException("In quella casella c'è già un evento.");
+            after=operation=="add"?ZiapStudio.Services.Maps.MapPrefabService.NewHookshot(id,name,x,y,switchId):ZiapStudio.Services.Maps.MapPrefabService.Updated(before!,name,x,y,switchId);
+            if(z!=0||planeBefore is not null)
+            {
+                var plane=planeBefore?.DeepClone() as JsonObject??new JsonObject();
+                plane["z"]=z==Math.Floor(z)?JsonValue.Create((long)z):JsonValue.Create(z);
+                planeAfter=z==0&&plane["mobile"] is null?null:plane;
+            }
+            if(JsonNode.DeepEquals(before,after)&&JsonNode.DeepEquals(planeBefore,planeAfter))return id;
+        }
+        var change=new PrefabChange(mapId,id,before?.DeepClone() as JsonObject,after,planeBefore,planeAfter,quotes is not null,width,height);
+        await change.ApplyAsync(this,true);
+        _session.Record(mapId,change);Changed();
+        return id;
+    }
+
     /// <summary>Incolla con le quote: quelle dello stampo, o quelle dell'area da cui si è copiato.</summary>
     public async Task PasteAsync(int id,IReadOnlyList<FusionMapCell> cells,int revision,JsonObject stamp)
     {
@@ -79,7 +156,7 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
         var native=_session.Native(id);
         var attached=new StampQuotes(id,quotes.DeepClone().AsObject(),stamp["x"]!.GetValue<int>(),stamp["y"]!.GetValue<int>(),native["width"]!.GetValue<int>(),native["height"]!.GetValue<int>());
         _session.Apply(id,cells,document.Tilesets,document.TileSize,revision,attached);Changed();
-        MoveQuotes(attached,true);
+        Move(attached,true);
     }
     private async Task<JsonObject?> QuotesAsync(JsonObject? origin)=>origin is null||ReadQuotes is null?null:
         ZiapStudio.Services.Traversal.TraversalStamp.Extract(await ReadQuotes(origin["mapId"]!.GetValue<int>()),
@@ -163,7 +240,7 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
     public bool Redo()=>MoveHistory(true);
     private bool MoveHistory(bool redo)
     {
-        try{var changed=_session is not null&&(redo?_session.Redo(_mapId,document.Tilesets,document.TileSize):_session.Undo(_mapId,document.Tilesets,document.TileSize));if(changed){Changed();if(_session!.LastMoved is StampQuotes stamp)MoveQuotes(stamp,redo);}return changed;}
+        try{var changed=_session is not null&&(redo?_session.Redo(_mapId,document.Tilesets,document.TileSize):_session.Undo(_mapId,document.Tilesets,document.TileSize));if(changed){Changed();if(_session!.LastMoved is IAttached attached)Move(attached,redo);}return changed;}
         catch(ProjectWriteException){RefreshSafety();return false;}
     }
     public async Task<DocumentSaveResult> SaveAsync()

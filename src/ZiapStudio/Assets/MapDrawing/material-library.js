@@ -1,6 +1,6 @@
 (() => {
     'use strict';
-    window.ZiapMapMaterialLibrary = { create({ post, getStamp, getMaterial, use, thumbnail, remember }) {
+    window.ZiapMapMaterialLibrary = { create({ post, getStamp, getMaterial, use, thumbnail, remember , viewChanged}) {
         const $ = id => document.getElementById(id), dialog = $('library-dialog');
         let data = { entries: [], issues: {}, hash: null }, busy = false, blocked = true, canStamp = false, canMaterial = false;
         let view = 'palette', kind = 'all', search = '', category = '', onlyFavorites = false, limit = 60;
@@ -15,9 +15,10 @@
             for (const button of document.querySelectorAll('[data-library-id]')) button.disabled = disabled || button.classList.contains('library-use') && button.dataset.issue === 'true';
         }
         function setView(next, save = true) {
-            view = next === 'library' ? 'library' : 'palette';
+            view = next === 'library' || next === 'events' ? next : 'palette';
             document.querySelector('.sidebar').dataset.materials = view;
             $('material-library-panel').hidden = view !== 'library';
+            viewChanged?.(view);
             for (const button of document.querySelectorAll('[data-material-view]')) {
                 const active = button.dataset.materialView === view;
                 button.classList.toggle('active', active); button.setAttribute('aria-selected', String(active));

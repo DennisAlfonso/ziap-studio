@@ -48,7 +48,7 @@
 <div id="stale" role="alert" hidden><span id="stale-message"></span><button id="stale-keep" type="button" class="primary" title="Riapplica i tuoi tile sulla mappa e sui tileset di adesso">Riallinea il disegno</button><button id="stale-discard" type="button" title="Torna alla mappa di RPG Maker; una copia del disegno resta in .ziap/backups">Scarta il disegno</button></div>
 <main>
  <aside class="sidebar" aria-label="Materiali e mappe" data-materials="palette">
-  <div class="material-tabs" role="tablist" aria-label="Materiali"><button data-material-view="palette" role="tab" aria-selected="true" class="active">Palette</button><button data-material-view="library" role="tab" aria-selected="false">Biblioteca</button></div>
+  <div class="material-tabs" role="tablist" aria-label="Materiali"><button data-material-view="palette" role="tab" aria-selected="true" class="active">Palette</button><button data-material-view="library" role="tab" aria-selected="false">Biblioteca</button><button data-material-view="events" role="tab" aria-selected="false">Eventi</button></div>
   <div class="palette-controls"><div class="section-heading"><strong>Tileset</strong><button id="favorite-material" data-icon="star-outline" title="Aggiungi il materiale selezionato ai preferiti" aria-label="Aggiungi materiale preferito" disabled></button><span id="source-count" class="badge">—</span></div><input id="tileset-search" type="search" placeholder="Cerca fra tutti i tileset…" aria-label="Cerca tileset"><select id="tilesets" aria-label="Tileset della palette"></select></div>
   <div class="palette-area"><div id="source-chips" aria-label="Tileset usati nella mappa"></div><div id="palette-scroll"><canvas id="palette" aria-label="Palette dei tile; trascina per selezionare un gruppo"></canvas><div id="palette-selection" hidden></div></div></div>
   <div class="sheet-tabs" role="tablist" aria-label="Tipi di materiale"><button data-sheet="A" class="active" role="tab" aria-selected="true">A</button><button data-sheet="B" role="tab" aria-selected="false">B</button><button data-sheet="C" role="tab" aria-selected="false">C</button><button data-sheet="D" role="tab" aria-selected="false">D</button><button data-sheet="E" role="tab" aria-selected="false">E</button></div>
@@ -59,6 +59,21 @@
    <div class="library-filters"><select id="library-kind" aria-label="Tipo di elemento"><option value="all">Tutti i tipi</option><option value="stamp">Stampi</option><option value="material">Materiali</option></select><select id="library-category" aria-label="Categoria"><option value="">Tutte le categorie</option></select></div>
    <label class="library-favorite-filter"><input id="library-only-favorites" type="checkbox">Solo preferiti</label>
    <p id="library-error" class="library-warning" role="status" hidden></p><div id="library-items" aria-label="Elementi della biblioteca"></div><button id="library-more" hidden>Mostra altri</button>
+  </section>
+  <section id="prefab-panel" hidden>
+   <div class="section-heading"><strong>Prefabbricati</strong></div>
+   <button id="prefab-hookshot" type="button" title="Il bersaglio a cui si aggancia il rampino" disabled>◎ Hookshot</button>
+   <p id="prefab-hint" class="muted"></p>
+   <p id="prefab-off" class="library-warning" hidden>Il Traversal è spento su questa mappa: la quota non conta finché non la accendi da Quote.</p>
+   <div class="section-heading"><strong>Su questa mappa <span id="prefab-count" class="muted"></span></strong></div>
+   <div id="prefab-list"></div>
+   <form id="prefab-form" hidden>
+    <label>Nome<input id="prefab-name" type="text" maxlength="100" autocomplete="off"></label>
+    <label title="Altezza del bersaglio: 0 a terra, 48 è una casella">Quota (px)<input id="prefab-z" type="number" min="0" max="4096" step="1"></label>
+    <label>Compare<select id="prefab-switch"></select></label>
+    <p id="prefab-note" class="muted"></p>
+    <button id="prefab-remove" type="button">Elimina (Canc)</button>
+   </form>
   </section>
   <section class="map-navigation"><div class="section-heading"><strong>Mappe</strong><span id="map-count" class="muted"></span></div><input id="map-search" type="search" placeholder="Cerca una mappa…" aria-label="Cerca mappe"><div id="map-tree" role="tree" aria-label="Albero delle mappe"></div></section>
  </aside>
@@ -77,5 +92,5 @@
  <p id="library-delete-question" hidden></p><p id="library-dialog-error" class="library-warning" role="status" hidden></p>
  <div class="library-dialog-actions"><button id="library-dialog-save" type="submit" class="primary">Salva nella biblioteca</button><button id="library-dialog-cancel" type="button">Annulla</button></div>
 </form></dialog>
-<script src="https://studio.ziap/MapRuntime/ZDP_FusionMaps.js"></script><script src="map-authoring.js"></script><script src="map-review.js"></script><script src="material-library.js"></script><script src="https://studio.ziap/EditorUi/map-playtest.js"></script><script src="https://studio.ziap/EditorUi/map-context.js"></script><script src="https://studio.ziap/EditorUi/region-palette.js"></script><script src="https://studio.ziap/EditorUi/map-navigation-geometry.js"></script><script src="https://studio.ziap/EditorUi/map-navigation.js"></script><script src="drawing-editor.js"></script>
+<script src="https://studio.ziap/MapRuntime/ZDP_FusionMaps.js"></script><script src="map-authoring.js"></script><script src="map-review.js"></script><script src="material-library.js"></script><script src="prefabs.js"></script><script src="https://studio.ziap/EditorUi/map-playtest.js"></script><script src="https://studio.ziap/EditorUi/map-context.js"></script><script src="https://studio.ziap/EditorUi/region-palette.js"></script><script src="https://studio.ziap/EditorUi/map-navigation-geometry.js"></script><script src="https://studio.ziap/EditorUi/map-navigation.js"></script><script src="drawing-editor.js"></script>
 </body></html>

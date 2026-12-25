@@ -87,7 +87,9 @@ public sealed class MapDrawingEditorView : UserControl
     {
         var work=_model!.QuoteWork;if(work.IsCompletedSuccessfully&&work.Result is null)return;
         var message=await work;
-        if(generation==_generation&&message is not null)Post(new{type="quotes",message});
+        if(generation!=_generation)return;
+        if(message is not null)Post(new{type="quotes",message});
+        if(_model!.PrefabsChanged){_model.PrefabsChanged=false;var map=_model.SelectedMapId;var data=await _model.PrefabsAsync(map);if(generation==_generation)Post(new{type="prefabs",data,state=_model.EditingState()});}
     }
     private async void Message(object? sender,CoreWebView2WebMessageReceivedEventArgs args)
     {
@@ -112,6 +114,11 @@ public sealed class MapDrawingEditorView : UserControl
                     }
                     catch(Exception e){if(generation==_generation)Post(new{type="libraryError",message=e.Message});}
                     break;
+                case "prefabs":var listed=await _model.PrefabsAsync(m["mapId"]!.GetValue<int>());if(generation==_generation)Post(new{type="prefabs",data=listed,state=_model.EditingState()});break;
+                case "prefabEdit":
+                    var prefabMap=m["mapId"]!.GetValue<int>();var prefabId=await _model.EditPrefabAsync(prefabMap,m["change"]!.AsObject());
+                    var changed=await _model.PrefabsAsync(prefabMap,m["change"]!["op"]!.GetValue<string>()=="remove"?null:prefabId);
+                    if(generation==_generation)Post(new{type="prefabs",requestId=request,data=changed,state=_model.EditingState()});break;
                 case "loadMap":var data=await _model.LoadMapAsync(m["mapId"]!.GetValue<int>());if(generation==_generation)Post(new{type="map",requestId=request,data,state=_model.EditingState()});break;
                 case "edit":
                     var cells=m["cells"]!.AsArray().Select(c=>new FusionMapCell(c![0]!.GetValue<int>(),c[1]!.GetValue<int>(),c[2]!.GetValue<int>(),c[3]!.GetValue<int>(),c[4]!.GetValue<int>())).ToArray();

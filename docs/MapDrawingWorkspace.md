@@ -302,3 +302,14 @@ contati); **Scarta il disegno** torna alla mappa di RPG Maker, dopo una conferma
 Entrambi copiano prima la voce in `.ziap/backups/maps/`; poi va salvata la bozza.
 Una voce senza tile si riallinea da sola. Se un tileset è cambiato per più mappe
 già applicate, riallineale tutte prima di **Applica nel gioco**.
+
+## Scheda «Eventi»: prefabbricati
+
+Accanto a Palette e Biblioteca. Mentre è aperta, i clic sulla mappa lavorano sui prefabbricati e non sui tile.
+
+- **Hookshot** (bersaglio del rampino): evento con grafica `$Tool_Stake` e commento `CGMZDT hookshot`. Si posa con un
+  clic, si sposta trascinandolo, si regolano nome, quota (in `traversal.json`) e interruttore di comparsa. Il cerchio è la
+  portata letta dai parametri di `CGMZ_DungeonTools`. Vengono elencati anche quelli creati in RPG Maker.
+- **È l’unica scrittura di Disegno in `MapNNN.json`:** cambia solo l’elemento di quell’evento, subito (non è una bozza),
+  con RPG Maker chiuso. Annulla e Ripeti valgono anche per questi passi.
+- Eventi con più pagine: condizioni ed eliminazione restano a RPG Maker; con altri comandi non si eliminano da qui.

@@ -95,6 +95,54 @@ internal static class MapStampUiSmoke
                 await Until(() => Task.FromResult(Disk() == pasted), "Ripeti non rimette le quote.");
                 Check(true, "Ripeti le rimette");
 
+                // ---- Scheda «Eventi»: posa, quota, spostamento, interruttore, Annulla e Ripeti.
+                var mapPath = Path.Combine(root, "data", "Map900.json");
+                var mapBefore = File.ReadAllText(mapPath); var quotesBefore = Disk();
+                JsonObject[] Hooks() => JsonNode.Parse(File.ReadAllText(mapPath))!["events"]!.AsArray().OfType<JsonObject>().Where(MapPrefabService.IsHookshot).ToArray();
+                async Task Idle() => await Until(async () => await Js("!ZiapMapDrawingEditor.state.pending&&!ZiapMapDrawingEditor.state.loading&&document.getElementById('loading').hidden") == "true", "La pagina resta occupata.");
+                async Task Pointer(string type, int x, int y) => await Js($"(()=>{{const s=ZiapMapDrawingEditor.state,stage=document.getElementById('stage'),r=stage.getBoundingClientRect();s.camera.zoom=.5;s.camera.x=0;s.camera.y=0;stage.dispatchEvent(new PointerEvent('{type}',{{button:0,bubbles:true,pointerId:1,clientX:r.left+({x}*48+10)*.5,clientY:r.top+({y}*48+10)*.5}}));}})()");
+                await Js("document.querySelector('[data-material-view=events]').click()");
+                await Until(async () => await Js("document.querySelectorAll('#prefab-list button').length>0") == "true", "La scheda Eventi non elenca gli Hookshot.");
+                var existing = Hooks().Length;
+                Check(await Js("document.querySelectorAll('#prefab-list button').length") == existing.ToString(), "la scheda elenca gli Hookshot della mappa: " + existing);
+                await Idle(); await Js("document.getElementById('prefab-hookshot').click()");
+                await Pointer("pointerdown", 9, 3);
+                await Until(() => Task.FromResult(Hooks().Length == existing + 1), "L'Hookshot non si crea.");
+                await Idle();
+                await Until(async () => await Js("!document.getElementById('prefab-form').hidden") == "true", "Il nuovo Hookshot non è scelto.");
+                var id = Hooks().Last()["id"]!.GetValue<int>();
+                Check(Disk() == quotesBefore, "a terra non servono quote");
+                await Js("(()=>{const z=document.getElementById('prefab-z');z.value='96';z.dispatchEvent(new Event('change'));})()");
+                await Until(() => Task.FromResult(Entry()["events"]?[id.ToString()]?["z"]?.ToJsonString() == "96"), "La quota non si salva.");
+                Check(true, "la quota finisce in traversal.json");
+                await Idle(); await Pointer("pointerdown", 9, 3); await Pointer("pointermove", 11, 4); await Pointer("pointerup", 11, 4);
+                await Until(() => Task.FromResult(Hooks().Any(e => e["id"]!.GetValue<int>() == id && e["x"]!.GetValue<int>() == 11 && e["y"]!.GetValue<int>() == 4)), "Trascinare non sposta.");
+                Check(Entry()["events"]![id.ToString()]!["z"]!.ToJsonString() == "96", "spostato trascinando, la quota resta");
+                await Idle(); await Js("(()=>{const s=document.getElementById('prefab-switch');s.value=s.options[1].value;s.dispatchEvent(new Event('change'));})()");
+                await Until(() => Task.FromResult(Hooks().Single(e => e["id"]!.GetValue<int>() == id)["pages"]![0]!["conditions"]!["switch1Valid"]!.GetValue<bool>()), "L'interruttore non si salva.");
+                Check(true, "compare solo con l'interruttore scelto");
+                await Idle(); await Shot("events");
+                var mapAfter = File.ReadAllText(mapPath); var quotesAfter = Disk();
+                for (var step = 0; step < 4; step++)
+                {
+                    await Until(async () => await Js("!ZiapMapDrawingEditor.state.pending&&!document.getElementById('undo').disabled") == "true", "Annulla non è pronto.");
+                    var was = File.ReadAllText(mapPath) + Disk();
+                    await Js("document.getElementById('undo').click()");
+                    await Until(() => Task.FromResult(File.ReadAllText(mapPath) + Disk() != was && model.QuoteWork.IsCompleted), "Annulla non cambia nulla: " + step);
+                    await Task.Delay(500);
+                }
+                Check(File.ReadAllText(mapPath) == mapBefore && Disk() == quotesBefore, "quattro Annulla riportano mappa e quote byte per byte");
+                for (var step = 0; step < 4; step++)
+                {
+                    await Until(async () => await Js("!ZiapMapDrawingEditor.state.pending&&!document.getElementById('redo').disabled") == "true", "Ripeti non è pronto.");
+                    var was = File.ReadAllText(mapPath) + Disk();
+                    await Js("document.getElementById('redo').click()");
+                    await Until(() => Task.FromResult(File.ReadAllText(mapPath) + Disk() != was && model.QuoteWork.IsCompleted), "Ripeti non cambia nulla: " + step);
+                    await Task.Delay(500);
+                }
+                Check(File.ReadAllText(mapPath) == mapAfter && Disk() == quotesAfter, "Ripeti rimette tutto");
+                await File.WriteAllTextAsync(Path.Combine(output, "hook.txt"), id.ToString());
+
                 var session = await new MapPlaytestService().PrepareAsync(root, JsonNode.Parse("{\"mapId\":900,\"x\":6,\"y\":19,\"direction\":2,\"actorId\":1,\"switches\":{},\"variables\":{}}")!.AsObject(),
                     await model.PlaytestSceneAsync(900), Path.Combine(AppContext.BaseDirectory, "Assets"), Path.Combine(output, "session"));
                 await File.WriteAllTextAsync(Path.Combine(output, "session.txt"), session);
