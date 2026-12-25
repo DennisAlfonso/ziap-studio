@@ -37,6 +37,25 @@ public sealed class TraversalStampTests
     }
 
     [Fact]
+    public void MovingPlatformsTravelWithAllTheirStops()
+    {
+        var map = Map();
+        map["platforms"] = JsonNode.Parse("[{\"id\":\"piano-1b\",\"w\":2,\"h\":1,\"path\":[{\"x\":3,\"y\":6,\"z\":0},{\"x\":6,\"y\":6,\"z\":96}]}]");
+        Assert.Null(TraversalStamp.Extract(map, 3, 6, 4, 1)?["platforms"]);                  // una tappa fuori dall'area
+        var quotes = TraversalStamp.Extract(map, 3, 3, 5, 5)!;
+        Assert.Equal("{\"x\":3,\"y\":3,\"z\":96}", quotes["platforms"]![0]!["path"]![1]!.ToJsonString());
+        var plan = TraversalStamp.Plan(map, quotes, 9, 9, 20, 20);
+        Assert.Equal("piano-1b-2", plan.Platforms[0]!["id"]!.GetValue<string>());
+        Assert.Equal("{\"x\":12,\"y\":12,\"z\":96}", plan.Platforms[0]!["path"]![1]!.ToJsonString());
+        var placed = TraversalStamp.Add(map, plan, 20, 20)!;
+        TraversalFile.ValidateEntry(placed, 20, 20);
+        Assert.True(JsonNode.DeepEquals(map, TraversalStamp.Remove(placed, plan, existed: true, 20, 20)));
+        var alone = TraversalStamp.Plan(null, quotes, 0, 0, 20, 20);
+        var without = TraversalStamp.Add(null, alone, 20, 20)!;
+        Assert.Null(TraversalStamp.Remove(without, alone, existed: false, 20, 20));
+    }
+
+    [Fact]
     public void AMapWithoutQuotesGetsTheGroundAndUndoLeavesItWithoutQuotes()
     {
         var quotes = TraversalStamp.Extract(Map(), 3, 3, 5, 5)!;

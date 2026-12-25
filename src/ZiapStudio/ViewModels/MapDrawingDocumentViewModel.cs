@@ -52,7 +52,7 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
                 if(!add){await model.ChangeQuotes(MapId,Remove);return "Tolte anche le quote dello stampo.";}
                 if(Plan is null)Decide(model.ReadQuotes is null?null:await model.ReadQuotes(MapId));
                 if(Plan!.Count>0)await model.ChangeQuotes(MapId,Add);
-                return $"Quote salvate (piattaforme: {Plan.Surfaces.Count}, pareti: {Plan.Walls.Count})"+(Plan.Skipped>0?$" · {Plan.Skipped} fuori mappa, saltate":"")+".";
+                return $"Quote salvate (piattaforme: {Plan.Surfaces.Count}, pareti: {Plan.Walls.Count}{(Plan.Platforms.Count>0?$", mobili: {Plan.Platforms.Count}":"")})"+(Plan.Skipped>0?$" · {Plan.Skipped} fuori mappa, saltate":"")+".";
             }
             catch(Exception e){return "Disegno fatto, ma le quote no: "+e.Message;}
         }

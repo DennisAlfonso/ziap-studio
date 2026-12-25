@@ -63,6 +63,29 @@ public static class TraversalFile
             }
             if (s["art"] is JsonObject art) Rect(art, where + " (disegno)");
         }
+        // Superfici e piattaforme mobili dividono i nomi: nel gioco si sta «sopra» un nome.
+        var names = new HashSet<string>(ids, StringComparer.Ordinal);
+        foreach (var p in Objects(entry, "platforms"))
+        {
+            var id = p["id"]?.GetValue<string>() ?? "";
+            if (id.Length == 0 || !names.Add(id)) throw new InvalidOperationException($"Piattaforma mobile \"{id}\": serve un nome unico, diverso anche dalle superfici.");
+            var where = $"Piattaforma mobile {id}";
+            var w = Number(p, "w", where); var h = Number(p, "h", where);
+            if (w <= 0 || h <= 0) throw new InvalidOperationException($"{where}: larghezza e altezza devono essere positive.");
+            if (Number(p, "speed", where, 1.5) <= 0 || Number(p, "lift", where, 1.5) <= 0) throw new InvalidOperationException($"{where}: la velocità deve essere positiva.");
+            if (Number(p, "wait", where, 1.5) < 0) throw new InvalidOperationException($"{where}: la sosta non può essere negativa.");
+            if (p["pingpong"] is { } back && back.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
+                throw new InvalidOperationException($"{where}: \"pingpong\" è vero o falso.");
+            if (p["path"] is not JsonArray path || path.Count is < 2 or > 64 || path.Any(n => n is not JsonObject))
+                throw new InvalidOperationException($"{where}: servono da 2 a 64 tappe.");
+            foreach (var stop in path.Cast<JsonObject>())
+            {
+                var x = Number(stop, "x", where); var y = Number(stop, "y", where); Number(stop, "z", where, 0);
+                if (Number(stop, "wait", where, 0) < 0) throw new InvalidOperationException($"{where}: la sosta non può essere negativa.");
+                if (x < 0 || y < 0 || x + w > width + 1e-6 || y + h > height + 1e-6) throw new InvalidOperationException($"{where}: una tappa esce dalla mappa.");
+            }
+            if (p["art"] is JsonObject drawn) Rect(drawn, where + " (disegno)");
+        }
         ids.Clear();
         foreach (var w in Objects(entry, "walls"))
         {

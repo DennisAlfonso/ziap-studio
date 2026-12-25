@@ -83,7 +83,7 @@ internal static class TraversalUiSmoke
                     return web?.CoreWebView2 is not null && await Js("document.querySelectorAll('#items button').length>0") == "true";
                 }, "La pagina Quote non si è aperta.");
                 var count = int.Parse(await Js("document.querySelectorAll('#items button').length"), CultureInfo.InvariantCulture);
-                Check(count == 26, "mappa 900: 9 superfici, 10 pareti, 5 eventi, 1 caduta, 1 punto sicuro (" + count + ")");
+                Check(count == 27, "mappa 900: 9 superfici, 10 pareti, 1 piattaforma mobile, 5 eventi, 1 caduta, 1 punto sicuro (" + count + ")");
                 var message = await Js("document.getElementById('notice').hidden?'':document.getElementById('notice').textContent");
                 Check(message == "\"\"", "nessun errore nel disegno dei tile: " + message);
                 Check(await Js("document.getElementById('save').disabled") == "true" && !model.IsDirty, "appena aperta non ha modifiche");
@@ -175,6 +175,56 @@ internal static class TraversalUiSmoke
                 Check(ramp == "{\"axis\":\"y\",\"from\":96,\"to\":0}", "la rampa prende le altezze: " + ramp);
                 await Shot("ramp");
                 await Click("#undo"); await Until(() => Task.FromResult(!model.IsDirty), "Annulla rampa.");
+
+                // Piattaforme mobili (TR.9): la chiatta del gioco, con tappe, disegno e percorso.
+                await Js("[...document.querySelectorAll('#items button')].find(b=>b.textContent.includes('chiatta')).click()");
+                Check((await Js("document.getElementById('selection-title').textContent")) == "\"Piattaforma mobile\"", "la chiatta si apre come piattaforma mobile");
+                Check((await Js("document.querySelectorAll('.stops input[aria-label$=\"quota\"]').length")) == "4", "con le sue quattro tappe");
+                var text = await Js("document.getElementById('warnings').textContent");
+                Check(!text.Contains("chiatta"), "nessun avviso sulla chiatta (disegno presente, pareti libere): " + text);
+                Check((await Js("document.querySelector('.hint').textContent")).Contains("Giro completo: 21,5 s"), "il giro completo è calcolato: " + await Js("document.querySelector('.hint').textContent"));
+                await Shot("platform-raft");
+                var raft = File.ReadAllText(Path.Combine(root, TraversalFile.RelativePath)).Split('\n').Single(l => l.Contains("\"chiatta\"")).TrimEnd('\r');
+                // Una nuova, disegnata col mouse sul baratro: nasce con due tappe.
+                await Click("[data-tool=platform]"); await Js("(()=>{const i=document.getElementById('new-z');i.value=0;i.dispatchEvent(new Event('input'))})()"); await Click("#fit"); await Task.Delay(300);
+                var e = await At(22.2, 3.2); var g = await At(23.8, 4.8);
+                await Mouse("mousePressed", e.X, e.Y, 1); await Mouse("mouseMoved", g.X, g.Y, 1); await Mouse("mouseReleased", g.X, g.Y, 0);
+                await Until(() => Task.FromResult((model.Entry(900)!["platforms"] as JsonArray)?.Count == 2), "La piattaforma disegnata non è arrivata al documento.");
+                string Made() => model.Entry(900)!["platforms"]![1]!.ToJsonString();
+                Check(Made() == "{\"id\":\"piattaforma-1\",\"w\":2,\"h\":2,\"speed\":1.5,\"lift\":1.25,\"wait\":1.5,\"pingpong\":true,\"path\":[{\"x\":22,\"y\":3,\"z\":0},{\"x\":25,\"y\":3,\"z\":0}]}", "piattaforma disegnata: " + Made());
+                // La seconda tappa si trascina.
+                await Click("#fit"); await Task.Delay(300);
+                var h = await At(26, 4); var k = await At(26, 9);
+                await Mouse("mousePressed", h.X, h.Y, 1); await Mouse("mouseMoved", k.X, k.Y, 1); await Mouse("mouseReleased", k.X, k.Y, 0);
+                await Until(() => Task.FromResult(model.Entry(900)!["platforms"]![1]!["path"]![1]!.ToJsonString() == "{\"x\":25,\"y\":8,\"z\":0}"), "La tappa non si è spostata: " + Made());
+                Check(true, "la tappa 2 si trascina da sola");
+                await Js("[...document.querySelectorAll('#selection-actions button')].find(b=>b.textContent==='＋ Tappa').click()");
+                await Until(() => Task.FromResult(model.Entry(900)!["platforms"]![1]!["path"]!.AsArray().Count == 3), "Tappa non aggiunta.");
+                Task SetCell(string label, int value) => Js($"(()=>{{const i=document.querySelector('.stops input[aria-label=\"{label}\"]');i.value={value};i.dispatchEvent(new Event('change'))}})()");
+                await SetCell("Tappa 3 quota", 96);
+                await Until(() => Task.FromResult(model.Entry(900)!["platforms"]![1]!["path"]![2]!.ToJsonString() == "{\"x\":27,\"y\":8,\"z\":96}"), "La tappa 3 non sale: " + Made());
+                Check(true, "si aggiunge una tappa e la si alza a 96");
+                await Js("[...document.querySelectorAll('#selection-actions button')].find(b=>b.textContent.startsWith('▶')).click()");
+                await Task.Delay(1900);
+                await Shot("platform-preview");
+                await Js("[...document.querySelectorAll('#selection-actions button')].find(b=>b.textContent.startsWith('⏸')).click()");
+                Check((await Js("[...document.querySelectorAll('#selection-actions button')].some(b=>b.textContent.startsWith('▶'))")) == "true", "l'anteprima si ferma");
+                // Un percorso dentro una parete viene segnalato.
+                await SetCell("Tappa 2 X", 15); await SetCell("Tappa 2 Y", 8);
+                await Until(async () => (await Js("document.getElementById('warnings').textContent")).Contains("passa attraverso la parete"), "Manca l'avviso sulla parete.");
+                Check(true, "il percorso attraverso una parete è segnalato");
+                await Shot("platform-wall");
+                await Click("#undo"); await Click("#undo");
+                await Until(() => Task.FromResult(model.Entry(900)!["platforms"]![1]!["path"]![1]!.ToJsonString() == "{\"x\":25,\"y\":8,\"z\":0}"), "Annulla dello spostamento.");
+                await Click("#save"); await Until(() => Task.FromResult(!model.IsDirty), "Salvataggio della piattaforma non riuscito.");
+                var written = File.ReadAllText(Path.Combine(root, TraversalFile.RelativePath));
+                Check(written.Contains("\"piattaforma-1\"") && written.Split('\n').Any(l => l.TrimEnd('\r').TrimEnd(',') == raft.TrimEnd(',')), "salvata, e la riga della chiatta è rimasta com'era");
+                await Js("[...document.querySelectorAll('#items button')].find(b=>b.textContent.includes('piattaforma-1')).click()");
+                await Js("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Delete',bubbles:true}))");
+                await Until(() => Task.FromResult((model.Entry(900)!["platforms"] as JsonArray)?.Count == 1), "Canc non elimina la piattaforma.");
+                Check(true, "Canc elimina la piattaforma scelta");
+                await Click("#save"); await Until(() => Task.FromResult(!model.IsDirty), "Salvataggio dopo l'eliminazione.");
+                File.Copy(Path.Combine(root, TraversalFile.RelativePath), Path.Combine(output, "traversal.json"), true);
 
                 // La nota che accende il Traversal, senza passare da RPG Maker.
                 var mapFile = Path.Combine(root, "data", "Map901.json");

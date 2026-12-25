@@ -14,7 +14,10 @@ Le mappe RPG Maker sono in sola lettura.
 4. **Eventi**: clic su un evento per dargli la quota.
 5. **＋ Caduta**: trascinare sul vuoto, scegliere la mappa d'arrivo e il rettangolo dove si atterra. **Sicuro**: dove si
    torna se non c'è un punto migliore. I pali del rampino (commento `CGMZDT hookshot`) si vedono come rombi.
-6. **Salva**, poi **▶ Prova da qui**.
+6. **＋ Mobile** (M): trascinare la partenza di una **piattaforma mobile**; nasce con due tappe e va e torna. Le tappe si
+   trascinano (con Ctrl tutto il percorso); nel riquadro velocità, salita, sosta (anche per tappa), quota, **▶ Anteprima**.
+   Il suo disegno si prende dai livelli 3 e 4 alla partenza; senza, il gioco mostra una lastra.
+7. **Salva**, poi **▶ Prova da qui**.
 
 Il riquadro tratteggiato sopra una piattaforma indica dove vanno disegnati i suoi tile (livelli 3 e 4 di RPG Maker).
 La mappa deve avere la nota `<fusionTraversal:on>`: la pagina avvisa se manca, va aggiunta in RPG Maker.
@@ -35,8 +38,8 @@ Le altre mappe e i campi sconosciuti sono conservati; un elemento per riga.
 **Con Disegno:** la pagina mostra i tile disegnati (bozza o applicati, anche non salvati se la scheda Disegno è aperta),
 «Continua in…» passa dall'uno all'altro sulla stessa mappa, punto e zoom, e «Prova da qui» porta con sé il disegno.
 
-**Stampi con le quote:** uno stampo salvato in Disegno da un’area porta le superfici e le pareti che stanno
-**per intero** nell’area (non il terreno più grande, né cadute, eventi o punto sicuro). Posandolo, le quote si
+**Stampi con le quote:** uno stampo salvato in Disegno da un’area porta le superfici, le pareti e le piattaforme mobili
+(con tutte le tappe) che stanno **per intero** nell’area (non il terreno più grande, né cadute, eventi o punto sicuro). Posandolo, le quote si
 aggiungono subito a `traversal.json` con nomi liberi (Annulla e Ripeti valgono anche per loro); vale pure per
 copia e incolla. Il disegno resta una bozza: scartandola, le quote restano e vanno tolte da Quote. La mappa va
 comunque accesa da Quote.
@@ -48,7 +51,8 @@ riaprire il progetto prima di salvare da lì).
 
 **Portata** (casella nella barra): con una superficie scelta mostra fin dove si salta di corsa (bianco) e col doppio
 salto (giallo), il raggio dei pali (viola) e in rosso dove non si arriva. Gli avvisi elencano ciò che non si raggiunge
-e ciò da cui non si torna. È una stima: non considera le pareti che sbarrano il volo né la velocità dell'equipaggiamento
+e ciò da cui non si torna; per le piattaforme mobili anche disegno mancante, pareti sul percorso e tappe coincidenti.
+Alle tappe di una piattaforma la stima considera di poter salire e scendere. È una stima: non considera le pareti che sbarrano il volo né la velocità dell'equipaggiamento
 (`Assets/Traversal/reach.js`). Ogni caduta può avere un tema (abisso, cielo, grotta, nebbia) o un'immagine di
 `img/parallaxes`.
 L'anteprima non compone i tileset multipli di `maps.json`.

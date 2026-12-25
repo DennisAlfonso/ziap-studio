@@ -35,12 +35,11 @@
             if (wall.wallJump && gap(a, wall) <= WALL && gap(b, wall) <= WALL && zb[0] <= (wall.maxZ ?? 0) + STEP) return 'parete';
         return null;
     }
-    // poles: [{x, y, z}] in caselle, al centro dell'evento.
-    function graph(data, poles) {
-        const surfaces = data.surfaces || [];
+    // poles: [{x, y, z}] in caselle, al centro dell'evento. Le tappe di una stessa piattaforma mobile sono collegate.
+    function graph(data, surfaces, poles) {
         return surfaces.map((a, i) => {
             const out = new Map();
-            surfaces.forEach((b, j) => { if (i !== j) { const how = link(a, b, data); if (how) out.set(j, how); } });
+            surfaces.forEach((b, j) => { if (i !== j) { const how = a.platform !== undefined && a.platform === b.platform ? 'piattaforma' : link(a, b, data); if (how) out.set(j, how); } });
             for (const pole of poles) if (distance(a, pole.x, pole.y) <= HOOK)
                 surfaces.forEach((b, j) => { if (i !== j && !out.has(j) && inside(b, pole.x, pole.y) && Math.abs(heights(b, {x: pole.x, y: pole.y, w: 0, h: 0})[0] - pole.z) <= STEP) out.set(j, 'rampino'); });
             return out;
@@ -53,14 +52,18 @@
     }
     // arrivals: rettangoli dove si atterra cadendo da un'altra mappa.
     function analyse(data, poles, arrivals = []) {
-        const surfaces = data.surfaces || [], edges = graph(data, poles);
-        const at = (x, y) => surfaces.map((s, i) => [s, i]).filter(([s]) => inside(s, x, y)).sort((a, b) => (a[0].z || 0) - (b[0].z || 0))[0]?.[1];
+        const fixed = data.surfaces || [];
+        const stops = (data.platforms || []).flatMap((p, platform) => p.path.map(q => ({x: q.x, y: q.y, w: p.w, h: p.h, z: q.z || 0, platform})));
+        const surfaces = fixed.concat(stops), edges = graph(data, surfaces, poles);
+        // Si parte e si atterra solo sul terreno fermo.
+        const at = (x, y) => fixed.map((s, i) => [s, i]).filter(([s]) => inside(s, x, y)).sort((a, b) => (a[0].z || 0) - (b[0].z || 0))[0]?.[1];
         const seeds = [data.recovery && at(data.recovery.x, data.recovery.y), ...arrivals.map(r => at(r.x + r.w / 2, r.y + r.h / 2))].filter(i => i !== undefined && i !== null && i !== false);
-        if (!seeds.length && surfaces.length) seeds.push(surfaces.map((s, i) => [s, i]).sort((a, b) => (a[0].z || 0) - (b[0].z || 0) || b[0].w * b[0].h - a[0].w * a[0].h)[0][1]);
+        if (!seeds.length && fixed.length) seeds.push(fixed.map((s, i) => [s, i]).sort((a, b) => (a[0].z || 0) - (b[0].z || 0) || b[0].w * b[0].h - a[0].w * a[0].h)[0][1]);
         const reached = visit(edges, seeds);
         const reverse = surfaces.map((_, j) => new Map(edges.map((out, i) => [i, out.get(j)]).filter(e => e[1])));
         const back = visit(reverse, seeds);
-        return {edges, unreachable: surfaces.map((_, i) => i).filter(i => !reached.has(i)), stuck: [...reached].filter(i => !back.has(i))};
+        return {edges, unreachable: fixed.map((_, i) => i).filter(i => !reached.has(i)), stuck: [...reached].filter(i => i < fixed.length && !back.has(i)),
+            platforms: (data.platforms || []).map((_, i) => i).filter(i => stops.every((stop, k) => stop.platform !== i || !reached.has(fixed.length + k)))};
     }
     const api = {jump, link, analyse, SPEED, HOOK};
     if (typeof module === 'object' && module.exports) module.exports = api; else root.Reach = api;

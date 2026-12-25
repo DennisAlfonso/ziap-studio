@@ -97,6 +97,42 @@ public sealed class TraversalTests
         Assert.Equal(File, Disk(w));
     }
 
+    private const string Raft = "{\"id\":\"chiatta\",\"w\":2,\"h\":1,\"speed\":1.5,\"lift\":1.25,\"wait\":1.5,\"pingpong\":true,\"path\":[{\"x\":0,\"y\":0,\"z\":0},{\"x\":4,\"y\":3,\"z\":96,\"wait\":0}]}";
+
+    [Fact]
+    public async Task SavesAMovingPlatform()
+    {
+        using var w = new TestWorkspace(); var (s, p) = Setup(w);
+        var doc = await s.LoadAsync(p, new() { DisplayName = "Quote", ResourceId = new("traversal://workspace/") });
+        var root = doc.Root.DeepClone().AsObject(); root["maps"]!["1"] = JsonNode.Parse("{\"surfaces\":[],\"platforms\":[" + Raft + "]}");
+        await s.SaveAsync(doc, root, doc.ContentHash);
+        Assert.Contains("        " + Raft + "\n", Disk(w));
+    }
+
+    [Theory]
+    [InlineData("\"path\":[{\"x\":0,\"y\":0}]")]                                   // una tappa sola
+    [InlineData("\"path\":[{\"x\":0,\"y\":0},{\"x\":5,\"y\":0}]")]                     // esce dalla mappa (6 caselle, larga 2)
+    [InlineData("\"path\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":0,\"wait\":-1}]")]
+    [InlineData("\"speed\":0,\"path\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":0}]")]
+    [InlineData("\"wait\":-2,\"path\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":0}]")]
+    [InlineData("\"pingpong\":\"sì\",\"path\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":0}]")]
+    public async Task InvalidPlatformsAreNotWritten(string extra)
+    {
+        using var w = new TestWorkspace(); var (s, p) = Setup(w);
+        var doc = await s.LoadAsync(p, new() { DisplayName = "Quote", ResourceId = new("traversal://workspace/") });
+        var root = doc.Root.DeepClone().AsObject();
+        root["maps"]!["1"] = JsonNode.Parse("{\"surfaces\":[],\"platforms\":[{\"id\":\"m\",\"w\":2,\"h\":1," + extra + "}]}");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => s.SaveAsync(doc, root, doc.ContentHash));
+        Assert.Equal(File, Disk(w));
+    }
+
+    [Fact]
+    public void PlatformNamesAreDifferentFromSurfaceNames()
+    {
+        var entry = JsonNode.Parse("{\"surfaces\":[{\"id\":\"chiatta\",\"x\":0,\"y\":0,\"w\":1,\"h\":1}],\"platforms\":[" + Raft + "]}")!.AsObject();
+        Assert.Throws<InvalidOperationException>(() => TraversalFile.ValidateEntry(entry, 10, 10));
+    }
+
     [Fact]
     public async Task SavesAFallTowardAnotherMap()
     {

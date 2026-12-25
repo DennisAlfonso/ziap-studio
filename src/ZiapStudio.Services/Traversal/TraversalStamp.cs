@@ -3,26 +3,31 @@ using System.Text.Json.Nodes;
 
 namespace ZiapStudio.Services.Traversal;
 
-public sealed record TraversalPlacement(JsonArray Surfaces, JsonArray Walls, int Skipped)
+public sealed record TraversalPlacement(JsonArray Surfaces, JsonArray Walls, int Skipped, JsonArray Platforms)
 {
-    public int Count => Surfaces.Count + Walls.Count;
+    public int Count => Surfaces.Count + Walls.Count + Platforms.Count;
 }
 
-/// <summary>Le quote che viaggiano con uno stampo di Disegno: superfici e pareti, con x e y relative all'area.</summary>
+/// <summary>Le quote che viaggiano con uno stampo di Disegno: superfici, pareti e piattaforme mobili, con x e y relative all'area.</summary>
 public static class TraversalStamp
 {
     private const double Edge = 1e-6;
     private static double Number(JsonNode? node) => double.Parse(node!.ToJsonString(), CultureInfo.InvariantCulture);
     private static JsonNode Value(double n) => n == Math.Floor(n) ? JsonValue.Create((long)n) : JsonValue.Create(n);
-    private static bool Inside(JsonObject r, double x, double y, double width, double height) =>
-        Number(r["x"]) >= x - Edge && Number(r["y"]) >= y - Edge &&
-        Number(r["x"]) + Number(r["w"]) <= x + width + Edge && Number(r["y"]) + Number(r["h"]) <= y + height + Edge;
+    private static bool Within(JsonNode? left, JsonNode? top, JsonObject size, double x, double y, double width, double height) =>
+        Number(left) >= x - Edge && Number(top) >= y - Edge &&
+        Number(left) + Number(size["w"]) <= x + width + Edge && Number(top) + Number(size["h"]) <= y + height + Edge;
+    // Una piattaforma mobile sta nell'area solo se ci stanno tutte le sue tappe.
+    private static bool Inside(JsonObject r, double x, double y, double width, double height) => r["path"] is JsonArray path
+        ? path.OfType<JsonObject>().All(stop => Within(stop["x"], stop["y"], r, x, y, width, height))
+        : Within(r["x"], r["y"], r, x, y, width, height);
     private static IEnumerable<JsonObject> Objects(JsonObject? node, string key) => (node?[key] as JsonArray)?.OfType<JsonObject>() ?? [];
     private static JsonObject Moved(JsonObject source, double dx, double dy)
     {
         var copy = source.DeepClone().AsObject();
-        foreach (var rect in new[] { copy, copy["art"] as JsonObject })
-            if (rect is not null) { rect["x"] = Value(Number(rect["x"]) + dx); rect["y"] = Value(Number(rect["y"]) + dy); }
+        var places = copy["path"] is JsonArray path ? path.OfType<JsonObject>().ToList() : [copy];
+        if (copy["art"] is JsonObject art) places.Add(art);
+        foreach (var place in places) { place["x"] = Value(Number(place["x"]) + dx); place["y"] = Value(Number(place["y"]) + dy); }
         return copy;
     }
 
@@ -40,8 +45,11 @@ public static class TraversalStamp
             }
             return list;
         }
-        var surfaces = Take("surfaces"); var walls = Take("walls");
-        return surfaces.Count + walls.Count == 0 ? null : new() { ["surfaces"] = surfaces, ["walls"] = walls };
+        var surfaces = Take("surfaces"); var walls = Take("walls"); var platforms = Take("platforms");
+        if (surfaces.Count + walls.Count + platforms.Count == 0) return null;
+        var quotes = new JsonObject { ["surfaces"] = surfaces, ["walls"] = walls };
+        if (platforms.Count > 0) quotes["platforms"] = platforms;
+        return quotes;
     }
 
     /// <summary>Scrive (o toglie, con null) il piano di un evento. Una mappa senza quote riceve il terreno.</summary>
@@ -65,13 +73,15 @@ public static class TraversalStamp
     public static TraversalPlacement Plan(JsonObject? entry, JsonObject quotes, int x, int y, int width, int height)
     {
         var current = entry ?? Default(width, height);
-        var added = new Dictionary<string, JsonArray> { ["surfaces"] = [], ["walls"] = [] };
+        var added = new Dictionary<string, JsonArray> { ["surfaces"] = [], ["walls"] = [], ["platforms"] = [] };
         var names = new Dictionary<string, string>();
         var skipped = 0;
-        foreach (var key in new[] { "surfaces", "walls" })
+        // Superfici e piattaforme mobili dividono i nomi.
+        var floors = Objects(current, "surfaces").Concat(Objects(current, "platforms")).Select(o => o["id"]!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+        foreach (var key in new[] { "surfaces", "walls", "platforms" })
         {
             var existing = Objects(current, key).ToList();
-            var used = existing.Select(o => o["id"]!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+            var used = key == "walls" ? existing.Select(o => o["id"]!.GetValue<string>()).ToHashSet(StringComparer.Ordinal) : floors;
             foreach (var source in Objects(quotes, key))
             {
                 var copy = Moved(source, x, y);
@@ -88,7 +98,7 @@ public static class TraversalStamp
                 copy["id"] = free; used.Add(free); added[key].Add((JsonNode)copy);
             }
         }
-        return new(added["surfaces"], added["walls"], skipped);
+        return new(added["surfaces"], added["walls"], skipped, added["platforms"]);
     }
 
     private static bool Same(JsonObject a, JsonObject b)
@@ -102,8 +112,9 @@ public static class TraversalStamp
     {
         if (plan.Count == 0) return entry;
         var next = entry?.DeepClone().AsObject() ?? Default(width, height);
-        foreach (var (key, items) in new[] { ("surfaces", plan.Surfaces), ("walls", plan.Walls) })
+        foreach (var (key, items) in new[] { ("surfaces", plan.Surfaces), ("walls", plan.Walls), ("platforms", plan.Platforms) })
         {
+            if (items.Count == 0) continue;
             var list = next[key] as JsonArray; if (list is null) next[key] = list = [];
             foreach (var item in items.OfType<JsonObject>())
                 if (!list.OfType<JsonObject>().Any(o => o["id"]!.GetValue<string>() == item["id"]!.GetValue<string>())) list.Add(item.DeepClone());
@@ -116,12 +127,13 @@ public static class TraversalStamp
     {
         if (entry is null) return null;
         var next = entry.DeepClone().AsObject();
-        foreach (var (key, items) in new[] { ("surfaces", plan.Surfaces), ("walls", plan.Walls) })
+        foreach (var (key, items) in new[] { ("surfaces", plan.Surfaces), ("walls", plan.Walls), ("platforms", plan.Platforms) })
         {
             var ids = items.OfType<JsonObject>().Select(o => o["id"]!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
             if (next[key] is JsonArray list)
                 foreach (var item in list.OfType<JsonObject>().Where(o => ids.Contains(o["id"]!.GetValue<string>())).ToList()) list.Remove(item);
         }
+        if (plan.Platforms.Count > 0 && next["platforms"] is JsonArray { Count: 0 }) next.Remove("platforms");
         return !existed && JsonNode.DeepEquals(next, Default(width, height)) ? null : next;
     }
 }

@@ -4,7 +4,9 @@
     const post = message => window.chrome.webview.postMessage(message);
     const canvas = $('canvas'), ctx = canvas.getContext('2d'), viewport = $('viewport');
     const state = {maps: [], mapId: 0, map: null, picture: null, entries: {}, tool: 'select', selected: null, drag: null,
-        landing: null, pick: null, parallaxes: [], view: {x: 0, y: 0, scale: 1}, dirty: false, canUndo: false, canRedo: false, saving: false, installed: true, pan: null};
+        landing: null, pick: null, parallaxes: [], view: {x: 0, y: 0, scale: 1}, dirty: false, canUndo: false, canRedo: false, saving: false, installed: true, pan: null,
+        drawing: null, preview: null};
+    const MOBILE = '#e07cff', SPEED = 1.5, LIFT = 1.25, WAIT = 1.5;   // piattaforme mobili: colore e valori di partenza
     const clone = value => value === undefined || value === null ? value : JSON.parse(JSON.stringify(value));
     const entry = () => state.entries[state.mapId] || null;
     const round = v => Math.round(v * 1000) / 1000;
@@ -21,17 +23,20 @@
         refresh();
     }
     function change(mutate) { const next = clone(entry()); if (!next) return; mutate(next); commit(next); }
-    const list = (data, kind) => data[{surface: 'surfaces', wall: 'walls', fall: 'falls'}[kind]] ||= [];
+    const KEYS = {surface: 'surfaces', wall: 'walls', fall: 'falls', platform: 'platforms'};
+    const list = (data, kind) => data[KEYS[kind]] ||= [];
     const isPole = event => event.pages.some(p => p.list.some(c => c.code === 108 && String(c.parameters[0]).trim() === 'CGMZDT hookshot'));
     const mapName = id => state.maps.find(m => m.id === id)?.name || `Mappa ${id}`;
     function element(data = entry(), selection = state.selected) {
         if (!data || !selection) return null;
         if (selection.kind === 'event') return data.events?.[selection.id] || null;
         if (selection.kind === 'recovery') return data.recovery || null;
-        return list(data, selection.kind)[selection.index] || null;
+        return (data[KEYS[selection.kind]] || [])[selection.index] || null;
     }
+    // Superfici e piattaforme mobili dividono i nomi: nel gioco si sta «sopra» un nome.
+    const named = (data, kind) => kind === 'surface' || kind === 'platform' ? [...(data.surfaces || []), ...(data.platforms || [])] : data[KEYS[kind]] || [];
     function freeName(data, kind, base) {
-        const used = new Set(list(data, kind).map(o => o.id));
+        const used = new Set(named(data, kind).map(o => o.id));
         for (let i = 1; ; i++) if (!used.has(base + '-' + i)) return base + '-' + i;
     }
     // La parete "sotto" una piattaforma è quella con la stessa pianta e la cima alla sua altezza: la segue ovunque.
@@ -54,8 +59,71 @@
         if (!dx && !dy) return r.h >= r.w ? {axis: 'y', from: fallback, to: 0} : {axis: 'x', from: 0, to: fallback};
         return dx > dy || dx === dy && r.w > r.h ? across : along;
     }
+    // ---------------------------------------------------------------- piattaforme mobili
+    // Come il gioco: sosta a una tappa, poi dritto alla successiva; piano e quota arrivano insieme (decide il più lento).
+    function legs(p) {
+        const stops = p.pingpong ? p.path.concat(p.path.slice(1, -1).reverse()) : p.path;
+        const speed = p.speed > 0 ? p.speed : SPEED, lift = p.lift > 0 ? p.lift : speed;
+        return stops.map((a, i) => {
+            const b = stops[(i + 1) % stops.length];
+            return {a, b, wait: a.wait ?? p.wait ?? WAIT, move: Math.max(Math.hypot(b.x - a.x, b.y - a.y) / speed, Math.abs((b.z || 0) - (a.z || 0)) / 48 / lift)};
+        });
+    }
+    const period = p => legs(p).reduce((n, l) => n + l.wait + l.move, 0);
+    function platformAt(p, seconds) {
+        let left = period(p) > 0 ? seconds % period(p) : 0;
+        for (const {a, b, wait, move} of legs(p)) {
+            if (left < wait) return {x: a.x, y: a.y, z: a.z || 0};
+            left -= wait;
+            if (left < move) { const k = left / move; return {x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: (a.z || 0) + ((b.z || 0) - (a.z || 0)) * k}; }
+            left -= move;
+        }
+        return {x: p.path[0].x, y: p.path[0].y, z: p.path[0].z || 0};
+    }
+    // Il disegno preso dalla mappa: nella posizione di partenza, alzato come i piani alti.
+    const platformArt = p => p.art || {x: p.path[0].x, y: p.path[0].y - (p.path[0].z || 0) / 48, w: p.w, h: p.h};
+    function hasArt(r) {
+        const {width, height, data} = state.map, drawing = state.drawing, over = new Map();
+        if (drawing && drawing.width === width && drawing.height === height) for (const [x, y, z, , id] of drawing.cells) over.set((z * height + y) * width + x, id);
+        for (let y = Math.max(0, Math.floor(r.y)); y < Math.min(height, Math.ceil(r.y + r.h)); y++)
+            for (let x = Math.max(0, Math.floor(r.x)); x < Math.min(width, Math.ceil(r.x + r.w)); x++)
+                for (const z of [2, 3]) { const k = (z * height + y) * width + x; if (over.has(k) ? over.get(k) : data[k]) return true; }
+        return false;
+    }
+    // La prima parete attiva che il percorso attraversa: chi sta sopra lì verrebbe fermato.
+    function blockingWall(data, p) {
+        for (const {a, b} of legs(p)) {
+            const dz = (b.z || 0) - (a.z || 0), steps = Math.max(1, Math.ceil(Math.max(Math.hypot(b.x - a.x, b.y - a.y) * 4, Math.abs(dz) / 12)));
+            for (let i = 0; i <= steps; i++) {
+                const k = i / steps, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k, z = (a.z || 0) + dz * k;
+                const hit = (data.walls || []).find(w => z >= (w.minZ || 0) - .01 && z < w.maxZ - .01 &&
+                    x < w.x + w.w - .01 && x + p.w > w.x + .01 && y < w.y + w.h - .01 && y + p.h > w.y + .01);
+                if (hit) return hit;
+            }
+        }
+        return null;
+    }
+    // Una tappa nuova due caselle più in là di quella data, dove c'è posto.
+    function nextStop(p, from, distance = 2) {
+        const {width, height} = state.map;
+        const spots = [[distance, 0], [-distance, 0], [0, distance], [0, -distance]].map(([dx, dy]) => ({x: from.x + dx, y: from.y + dy}));
+        const spot = spots.find(q => q.x >= 0 && q.y >= 0 && q.x + p.w <= width && q.y + p.h <= height) || {x: from.x, y: from.y};
+        return {...spot, z: from.z || 0};
+    }
+    // Spostando tappe il disegno scelto a mano segue la partenza.
+    const shiftArt = (p, dx, dy) => { if (p.art) { p.art.x = round(p.art.x + dx); p.art.y = round(p.art.y + dy); } };
+    function removeStop(index, point) {
+        state.selected = {kind: 'platform', index, point: Math.max(0, point - 1)};
+        change(d => { const p = d.platforms[index], home = {...p.path[0]}; p.path.splice(point, 1); shiftArt(p, p.path[0].x - home.x, p.path[0].y - home.y); });
+    }
     function remove() {
         const s = state.selected; if (!s) return;
+        if (s.kind === 'platform') {
+            if (s.point > 0 && element().path.length > 2) return removeStop(s.index, s.point);
+            state.selected = null;
+            change(data => { data.platforms.splice(s.index, 1); if (!data.platforms.length) delete data.platforms; });
+            return;
+        }
         change(data => {
             if (s.kind === 'event') delete data.events[s.id]; else if (s.kind === 'recovery') delete data.recovery;
             else {
@@ -109,6 +177,7 @@
             box(fall, '#5fb4ff', on ? '#5fb4ff55' : '#5fb4ff2c', [8, 4], on ? 3 : 1.5);
             label(`caduta → ${fall.to.mapId}`, fall.x * t + 3, (fall.y + fall.h / 2) * t - 8, '#a9d6ff');
         });
+        (data?.platforms || []).forEach((p, i) => drawPlatform(p, selected?.kind === 'platform' && selected.index === i ? selected.point : -1, t, box, label));
         // Dove si arriva su questa mappa, cadendo da un'altra (o da questa).
         for (const [source, other] of Object.entries(state.entries)) for (const fall of other.falls || []) if (fall.to.mapId === state.mapId) {
             box(fall.to, '#5ff0c8', '#5ff0c81c', [2, 3], 2);
@@ -130,9 +199,53 @@
             ctx.fillStyle = plane ? color(plane.z || 0) : '#79bfff'; ctx.fill(); ctx.lineWidth = on ? 3 : 1; ctx.strokeStyle = on ? '#fff' : '#080d16'; ctx.stroke();
             if ((plane || pole) && t >= 20 && (on || pole || $('show-details').checked)) label(`${pole ? 'palo ' : ''}${plane ? 'z ' + (plane.z || 0) : 'senza quota'}`, cx + t * .25, cy - 8, plane ? color(plane.z || 0) : '#ffb0b8');
         }
-        const current = selected && ['surface', 'wall', 'fall'].includes(selected.kind) && element();
-        if (current) { ctx.fillStyle = '#fff'; ctx.fillRect((current.x + current.w) * t - 6, (current.y + current.h) * t - 6, 12, 12); }
+        const corner = resizeCorner();
+        if (corner) { ctx.fillStyle = '#fff'; ctx.fillRect(corner.x * t - 6, corner.y * t - 6, 12, 12); }
         if (state.drag?.mode === 'create' && state.drag.rect) box(state.drag.rect, '#fff', '#ffffff22', [4, 3], 2);
+    }
+    // Il rettangolo che si ridimensiona dall'angolo in basso a destra (per una piattaforma mobile, la partenza).
+    function resizeCorner() {
+        const s = state.selected;
+        if (!s || !['surface', 'wall', 'fall', 'platform'].includes(s.kind)) return null;
+        const o = element(); if (!o) return null;
+        const at = s.kind === 'platform' ? o.path[0] : o;
+        return {x: at.x + o.w, y: at.y + o.h};
+    }
+    function drawPlatform(p, active, t, box, label) {
+        const centre = q => [(q.x + p.w / 2) * t, (q.y + p.h / 2) * t], on = active >= 0;
+        // Il percorso, con la direzione; senza «torna indietro» l'ultima tappa va dritta alla prima.
+        ctx.save(); ctx.strokeStyle = MOBILE; ctx.fillStyle = MOBILE; ctx.lineWidth = on ? 3 : 1.5; ctx.setLineDash([]);
+        for (let j = 0; j < p.path.length - (p.pingpong ? 1 : 0); j++) {
+            const [ax, ay] = centre(p.path[j]), [bx, by] = centre(p.path[(j + 1) % p.path.length]), length = Math.hypot(bx - ax, by - ay);
+            if (length < 1) continue;
+            ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+            const ux = (bx - ax) / length, uy = (by - ay) / length, mx = (ax + bx) / 2, my = (ay + by) / 2, size = Math.max(6, t * .18);
+            ctx.beginPath(); ctx.moveTo(mx + ux * size, my + uy * size); ctx.lineTo(mx - ux * size - uy * size, my - uy * size + ux * size);
+            ctx.lineTo(mx - ux * size + uy * size, my - uy * size - ux * size); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+        const stacked = new Map();
+        p.path.forEach((q, j) => {
+            const here = j === active, key = q.x + ',' + q.y, line = stacked.get(key) || 0; stacked.set(key, line + 1);
+            box({x: q.x, y: q.y, w: p.w, h: p.h}, here ? '#ffffff' : MOBILE, j === 0 ? MOBILE + (on ? '55' : '33') : on ? MOBILE + '18' : null, j ? [6, 4] : null, here ? 3 : 1.5);
+            if (on || j === 0) label(j === 0 ? `⇆ ${p.id} · z ${q.z || 0}` : `${j + 1} · z ${q.z || 0}`, q.x * t + 3, q.y * t + 3 + line * 17, '#f3c9ff');
+        });
+        if (on || (p.path[0].z || 0) > 0 && $('show-art').checked) box(platformArt(p), MOBILE, null, [2, 3], 1);
+        if (on && state.preview) {
+            const q = platformAt(p, (performance.now() - state.preview.start) / 1000);
+            box({x: q.x, y: q.y - q.z / 48, w: p.w, h: p.h}, '#ffffff', MOBILE + '99', null, 2);
+            if (q.z > 0) box({x: q.x, y: q.y, w: p.w, h: p.h}, '#00000000', '#00000055', null, 1);
+        }
+    }
+    // Anteprima del movimento: gira finché la piattaforma resta scelta.
+    function animate() {
+        if (!state.preview) return;
+        if (state.selected?.kind !== 'platform') { state.preview = null; refresh(); return; }
+        draw(); state.preview.frame = requestAnimationFrame(animate);
+    }
+    function togglePreview() {
+        if (state.preview) { cancelAnimationFrame(state.preview.frame); state.preview = null; refresh(); }
+        else { state.preview = {start: performance.now()}; refresh(); animate(); }
     }
     function fit() {
         if (!state.map) return;
@@ -149,7 +262,7 @@
     // ---------------------------------------------------------------- pannelli
     const poles = () => state.map.events.filter(e => e && isPole(e)).map(e => ({x: e.x + .5, y: e.y + .5, z: entry()?.events?.[e.id]?.z || 0}));
     const arrivals = () => Object.values(state.entries).flatMap(other => (other.falls || []).filter(f => f.to.mapId === state.mapId).map(f => f.to));
-    const reach = data => data && data.surfaces.length ? Reach.analyse(data, poles(), arrivals()) : {unreachable: [], stuck: []};
+    const reach = data => data && data.surfaces.length ? Reach.analyse(data, poles(), arrivals()) : {unreachable: [], stuck: [], platforms: []};
     // Anelli attorno alla superficie scelta, raggio dei pali e superfici dove non si arriva.
     function drawReach(data, t) {
         if (!data || !$('show-reach').checked) return;
@@ -186,13 +299,23 @@
         if (data.recovery && !data.surfaces.some(s => data.recovery.x >= s.x && data.recovery.x <= s.x + s.w && data.recovery.y >= s.y && data.recovery.y <= s.y + s.h))
             out.push('Il punto sicuro non sta su una superficie: il gioco lo ignora.');
         const found = reach(data), names = list => list.map(i => data.surfaces[i].id).join(', ');
-        if (found.unreachable.length) out.push(`Non ci si arriva (stima): ${names(found.unreachable)}.`);
+        const lost = found.unreachable.map(i => data.surfaces[i].id).concat(found.platforms.map(i => data.platforms[i].id));
+        if (lost.length) out.push(`Non ci si arriva (stima): ${lost.join(', ')}.`);
         if (found.stuck.length) out.push(`Si arriva ma non si torna indietro (stima): ${names(found.stuck)}.`);
         for (const event of state.map.events.filter(Boolean)) if (isPole(event) && !data.events?.[event.id]) out.push(`Il palo (evento ${event.id}) non ha una quota: vale 0.`);
         const raised = data.surfaces.filter(s => (s.z || 0) > 0 && !s.ramp);
         const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-        for (let i = 0; i < raised.length; i++) for (let j = i + 1; j < raised.length; j++)
-            if (overlap(artRect(raised[i]), artRect(raised[j]))) out.push(`${raised[i].id} e ${raised[j].id}: i disegni si sovrappongono a schermo; per casella si può disegnare un solo piano alto.`);
+        const mobile = data.platforms || [];
+        const drawn = raised.map(s => ({id: s.id, rect: artRect(s)})).concat(mobile.map(p => ({id: p.id, rect: platformArt(p)})));
+        for (let i = 0; i < drawn.length; i++) for (let j = i + 1; j < drawn.length; j++)
+            if (overlap(drawn[i].rect, drawn[j].rect)) out.push(`${drawn[i].id} e ${drawn[j].id}: i disegni si sovrappongono a schermo; per casella si può disegnare un solo piano alto.`);
+        if (mobile.length && data.tileCollision !== false) out.push('Con «Vale anche la passabilità dei tile», sulle piattaforme mobili il gioco userebbe i tile che hanno sotto: conviene toglierla.');
+        for (const p of mobile) {
+            if (!hasArt(platformArt(p))) out.push(`${p.id}: nessun disegno sui livelli 3-4 nella posizione di partenza; il gioco mostra una lastra semplice.`);
+            if (new Set(p.path.map(q => `${q.x},${q.y},${q.z || 0}`)).size < 2) out.push(`${p.id}: le tappe coincidono, non si muove.`);
+            const wall = blockingWall(data, p);
+            if (wall) out.push(`${p.id} passa attraverso la parete ${wall.id}: chi ci sta sopra lì resta indietro.`);
+        }
         if (!data.surfaces.some(s => (s.z || 0) === 0)) out.push('Nessuna superficie a quota 0: fuori dalle superfici c\'è il vuoto.');
         return out;
     }
@@ -228,9 +351,10 @@
             for (const key of ['x', 'y']) fields.append(field(key.toUpperCase() + ' (caselle)', current[key], v => edit(o => { o[key] = v; })));
             actions.append(action('Elimina', remove)); return;
         }
+        if (s.kind === 'platform') return platformInspector(data, current, s, fields, actions, edit);
         if (s.kind === 'fall') {
             $('selection-title').textContent = 'Caduta in un\'altra mappa';
-            fields.append(field('Nome', current.id, v => { if (v && !list(data, 'fall').some(o => o !== current && o.id === v)) edit(o => { o.id = v; }); else { notice('Il nome deve essere unico.', true); refresh(); } }, {type: 'text'}));
+            fields.append(nameField(data, current, s, edit));
             for (const [key, label] of [['x', 'X'], ['y', 'Y'], ['w', 'Larghezza'], ['h', 'Profondità']])
                 fields.append(field(label + ' del vuoto', current[key], v => { if ((key === 'w' || key === 'h') && v <= 0) refresh(); else edit(o => { o[key] = v; }); }));
             const row = field('Arrivo nella mappa', current.to.mapId, v => edit(o => { o.to.mapId = +v; }), {choices: []});
@@ -261,7 +385,7 @@
             actions.append(action('Togli la quota', remove)); return;
         }
         $('selection-title').textContent = s.kind === 'wall' ? 'Parete' : current.ramp ? 'Rampa' : 'Piattaforma';
-        fields.append(field('Nome', current.id, v => { if (v && !list(data, s.kind).some(o => o !== current && o.id === v)) edit(o => { o.id = v; }); else { notice('Il nome deve essere unico.', true); refresh(); } }, {type: 'text'}));
+        fields.append(nameField(data, current, s, edit));
         for (const [key, label] of [['x', 'X'], ['y', 'Y'], ['w', 'Larghezza'], ['h', 'Profondità']])
             fields.append(field(label + ' (caselle)', current[key], v => { if ((key === 'w' || key === 'h') && v <= 0) refresh(); else edit(o => { o[key] = v; }); }));
         if (s.kind === 'wall') {
@@ -284,6 +408,64 @@
             copy.x = Math.min(state.map.width - copy.w, copy.x + 1); delete copy.art; list(d, s.kind).push(copy); if (wall >= 0) d.walls.push(wallUnder(d, copy)); }); state.selected = {kind: s.kind, index: list(entry(), s.kind).length - 1}; refresh(); }),
             action('Elimina', remove));
     }
+    const nameField = (data, current, s, edit) => field('Nome', current.id, v => {
+        if (v && !named(data, s.kind).some(o => o !== current && o.id === v)) edit(o => { o.id = v; });
+        else { notice('Il nome deve essere unico.', true); refresh(); }
+    }, {type: 'text'});
+    function platformInspector(data, current, s, fields, actions, edit) {
+        $('selection-title').textContent = 'Piattaforma mobile';
+        fields.append(nameField(data, current, s, edit));
+        const {width, height} = state.map, home = current.path[0];
+        for (const [key, label, max] of [['w', 'Larghezza', width - Math.max(...current.path.map(q => q.x))], ['h', 'Profondità', height - Math.max(...current.path.map(q => q.y))]])
+            fields.append(field(label + ' (caselle)', current[key], v => { if (v <= 0) refresh(); else edit(o => { o[key] = Math.min(v, max); }); }));
+        for (const [key, label, fallback] of [['speed', 'Velocità (caselle al secondo)', SPEED], ['lift', 'Salita e discesa (caselle al secondo)', current.speed ?? LIFT]])
+            fields.append(field(label, current[key] ?? fallback, v => { if (v <= 0) refresh(); else edit(o => { o[key] = v; }); }, {step: .25}));
+        fields.append(field('Sosta a ogni tappa (secondi)', current.wait ?? WAIT, v => { if (v < 0) refresh(); else edit(o => { o.wait = v; }); }, {step: .5}),
+            field('Torna indietro per la stessa strada', current.pingpong, v => edit(o => { if (v) o.pingpong = true; else delete o.pingpong; }), {type: 'checkbox'}));
+        const table = document.createElement('div'); table.className = 'stops';
+        for (const text of ['Tappa', 'X', 'Y', 'Quota', 'Sosta', '']) table.append(Object.assign(document.createElement('span'), {textContent: text}));
+        const move = (point, axis, value) => edit(o => {
+            const limit = axis === 'x' ? width - o.w : height - o.h, next = Math.max(0, Math.min(limit, value)), before = o.path[point][axis];
+            o.path[point][axis] = next;
+            if (point === 0) shiftArt(o, axis === 'x' ? next - before : 0, axis === 'y' ? next - before : 0);
+        });
+        current.path.forEach((q, j) => {
+            const pick = action(String(j + 1), () => { state.selected = {kind: 'platform', index: s.index, point: j}; refresh(); });
+            pick.setAttribute('aria-current', j === s.point); pick.title = j ? `Tappa ${j + 1}` : 'Partenza';
+            const cell = (label, value, apply, fallback) => {
+                const input = document.createElement('input'); input.type = 'number'; input.step = 'any'; input.value = value ?? '';
+                input.setAttribute('aria-label', `Tappa ${j + 1} ${label}`); if (fallback !== undefined) input.placeholder = String(fallback);
+                input.onchange = () => {
+                    if (input.value === '' && fallback !== undefined) return apply(undefined);
+                    if (input.value === '' || !Number.isFinite(+input.value)) return refresh();
+                    apply(+input.value);
+                };
+                return input;
+            };
+            table.append(pick, cell('X', q.x, v => move(j, 'x', v)), cell('Y', q.y, v => move(j, 'y', v)),
+                cell('quota', q.z || 0, v => edit(o => { o.path[j].z = v; })),
+                cell('sosta', q.wait, v => edit(o => { if (v === undefined) delete o.path[j].wait; else o.path[j].wait = Math.max(0, v); }), current.wait ?? WAIT),
+                current.path.length > 2 ? action('✕', () => removeStop(s.index, j)) : document.createElement('span'));
+        });
+        const hint = document.createElement('small'); hint.className = 'hint';
+        hint.textContent = `Giro completo: ${period(current).toFixed(1).replace('.', ',')} s. Trascina le tappe sulla mappa; con Ctrl si sposta tutto il percorso. ` +
+            `Il disegno si prende dai livelli 3-4 alla partenza${(home.z || 0) > 0 ? ', alzato come i piani alti' : ''}.`;
+        fields.append(table, hint);
+        actions.append(action(state.preview ? '⏸ Ferma anteprima' : '▶ Anteprima', togglePreview), action('＋ Tappa', () => {
+            const at = Math.min(s.point ?? current.path.length - 1, current.path.length - 1), stop = nextStop(current, current.path[at]);
+            state.selected = {kind: 'platform', index: s.index, point: at + 1};
+            edit(o => { o.path.splice(at + 1, 0, stop); });
+        }), action('Duplica', () => {
+            const index = data.platforms.length;
+            state.selected = {kind: 'platform', index, point: 0};
+            change(d => {
+                const copy = clone(d.platforms[s.index]); copy.id = freeName(d, 'platform', copy.id); delete copy.art;
+                const dx = Math.min(1, width - copy.w - Math.max(...copy.path.map(q => q.x)));
+                for (const q of copy.path) q.x = round(q.x + dx);
+                d.platforms.push(copy);
+            });
+        }), action('Elimina', () => { state.selected = {kind: 'platform', index: s.index, point: 0}; remove(); }));
+    }
     function items(data) {
         const box = $('items'); box.replaceChildren(); $('list').hidden = !data;
         if (!data) return;
@@ -291,6 +473,7 @@
         const s = state.selected;
         data.surfaces.forEach((o, i) => add(`${o.ramp ? '◢' : '▭'} ${o.id} · ${o.ramp ? o.ramp.from + '→' + o.ramp.to : 'z ' + (o.z || 0)}`, {kind: 'surface', index: i}, s?.kind === 'surface' && s.index === i));
         (data.walls || []).forEach((o, i) => add(`▮ ${o.id} · ${o.minZ || 0}–${o.maxZ}`, {kind: 'wall', index: i}, s?.kind === 'wall' && s.index === i));
+        (data.platforms || []).forEach((o, i) => add(`⇆ ${o.id} · ${o.path.length} tappe`, {kind: 'platform', index: i, point: 0}, s?.kind === 'platform' && s.index === i));
         (data.falls || []).forEach((o, i) => add(`▼ ${o.id} · → mappa ${o.to.mapId}`, {kind: 'fall', index: i}, s?.kind === 'fall' && s.index === i));
         if (data.recovery) add(`⊕ punto sicuro · ${data.recovery.x}, ${data.recovery.y}`, {kind: 'recovery'}, s?.kind === 'recovery');
         for (const [id, plane] of Object.entries(data.events || {})) add(`● evento ${id} · z ${plane.z || 0}`, {kind: 'event', id}, s?.kind === 'event' && s.id === id);
@@ -305,6 +488,8 @@
     }
     function refresh() {
         if (state.selected && !element()) state.selected = null;
+        if (state.selected?.kind === 'platform') state.selected.point = Math.max(0, Math.min(state.selected.point ?? 0, element().path.length - 1));
+        else if (state.preview) { cancelAnimationFrame(state.preview.frame); state.preview = null; }
         const data = entry();
         $('start').hidden = !state.map || !!data; $('map-settings').hidden = !data;
         if (data) { $('tile-collision').checked = data.tileCollision !== false; $('fall-limit').value = data.fallLimitZ ?? -288; }
@@ -331,12 +516,15 @@
         if (data.recovery && Math.hypot(p.x - data.recovery.x, p.y - data.recovery.y) < .4) return {kind: 'recovery'};
         // il più piccolo sotto il puntatore: il suolo a tutta mappa non copre gli altri
         const found = [];
+        (data.platforms || []).forEach((o, index) => o.path.forEach((q, point) => { if (inside({x: q.x, y: q.y, w: o.w, h: o.h}, p)) found.push({kind: 'platform', index, point, area: o.w * o.h - .003}); }));
         data.surfaces.forEach((o, index) => { if (inside(o, p)) found.push({kind: 'surface', index, area: o.w * o.h}); });
         (data.walls || []).forEach((o, index) => { if (inside(o, p)) found.push({kind: 'wall', index, area: o.w * o.h - .001}); });
         (data.falls || []).forEach((o, index) => { if (inside(o, p)) found.push({kind: 'fall', index, area: o.w * o.h - .002}); });
-        if (state.selected && found.some(f => f.kind === state.selected.kind && f.index === state.selected.index)) return state.selected;
+        if (state.selected && found.some(f => f.kind === state.selected.kind && f.index === state.selected.index && f.point === state.selected.point)) return state.selected;
         found.sort((a, b) => a.area - b.area);
-        return found.length ? {kind: found[0].kind, index: found[0].index} : null;
+        if (!found.length) return null;
+        const {kind, index, point} = found[0];
+        return point === undefined ? {kind, index} : {kind, index, point};
     }
     canvas.addEventListener('pointerdown', e => {
         if (!state.map) return;
@@ -363,10 +551,11 @@
             state.drag = {mode: 'create', from: p, rect: null}; return;
         }
         const sized = () => state.selected && ['surface', 'wall', 'fall'].includes(state.selected.kind) && element();
-        const current = sized(), grab = 9 / (48 * state.view.scale);
+        const corner = resizeCorner(), grab = 9 / (48 * state.view.scale);
         const attached = () => state.selected?.kind === 'surface' ? under(entry(), element()) : -1;
-        if (current && Math.abs(p.x - current.x - current.w) < grab && Math.abs(p.y - current.y - current.h) < grab) { state.drag = {mode: 'resize', original: clone(current), wall: attached()}; return; }
+        if (corner && Math.abs(p.x - corner.x) < grab && Math.abs(p.y - corner.y) < grab) { state.drag = {mode: 'resize', original: clone(element()), wall: attached()}; return; }
         state.selected = hit(p);
+        if (state.selected?.kind === 'platform') { state.drag = {mode: 'stop', from: p, original: clone(element()), whole: e.ctrlKey}; refresh(); return; }
         const picked = sized();
         state.drag = picked ? {mode: 'move', from: p, original: clone(picked), wall: attached()} : null;
         refresh();
@@ -383,6 +572,8 @@
             const bx = snap(Math.max(drag.from.x, p.x), e, false), by = snap(Math.max(drag.from.y, p.y), e, false);
             const x = limit(ax, state.map.width), y = limit(ay, state.map.height);
             drag.rect = {x, y, w: limit(bx, state.map.width) - x, h: limit(by, state.map.height) - y};
+        } else if (drag.mode === 'stop' || drag.original.path) {
+            const o = element(); if (o) drag.moved = movePlatform(drag, o, p, e);
         } else {
             const o = element(); if (!o) return;
             const original = drag.original;
@@ -398,6 +589,22 @@
         }
         draw();
     });
+    // Trascinamento di una tappa (o di tutto il percorso con Ctrl) e ridimensionamento, restando dentro la mappa.
+    function movePlatform(drag, o, p, e) {
+        const original = drag.original, {width, height} = state.map;
+        if (drag.mode === 'resize') {
+            const home = o.path[0];
+            o.w = round(Math.max(.5, Math.min(snap(p.x, e) - home.x, width - Math.max(...o.path.map(q => q.x)))));
+            o.h = round(Math.max(.5, Math.min(snap(p.y, e) - home.y, height - Math.max(...o.path.map(q => q.y)))));
+            return o.w !== original.w || o.h !== original.h;
+        }
+        const moved = drag.whole ? original.path.map((_, j) => j) : [state.selected.point];
+        const clampTo = (value, key, max) => Math.max(-Math.min(...moved.map(j => original.path[j][key])), Math.min(max - Math.max(...moved.map(j => original.path[j][key])), value));
+        const dx = clampTo(snap(p.x - drag.from.x, e), 'x', width - o.w), dy = clampTo(snap(p.y - drag.from.y, e), 'y', height - o.h);
+        for (const j of moved) { o.path[j].x = round(original.path[j].x + dx); o.path[j].y = round(original.path[j].y + dy); }
+        if (original.art && moved.includes(0)) o.art = {...original.art, x: round(original.art.x + dx), y: round(original.art.y + dy)};
+        return dx !== 0 || dy !== 0;
+    }
     canvas.addEventListener('pointerup', () => {
         state.pan = null; const drag = state.drag; state.drag = null; if (!drag) return;
         if (drag.mode === 'create') {
@@ -407,6 +614,18 @@
                 const other = state.maps.find(m => m.id !== state.mapId && state.entries[m.id]) || state.maps.find(m => m.id !== state.mapId);
                 change(d => { list(d, 'fall').push({id: freeName(d, 'fall', 'caduta'), ...r, to: {mapId: other?.id || state.mapId, x: 0, y: 0, w: Math.min(r.w, 6), h: Math.min(r.h, 6), height: 420}}); });
                 state.selected = {kind: 'fall', index: list(entry(), 'fall').length - 1}; state.tool = 'select'; refresh(); return;
+            }
+            if (state.tool === 'platform') {
+                // Nasce con due tappe: si muove subito, poi le tappe si spostano dove serve.
+                const z = +$('new-z').value || 0;
+                state.tool = 'select';
+                state.selected = {kind: 'platform', index: (entry().platforms || []).length, point: 1};
+                change(d => {
+                    const made = {id: freeName(d, 'platform', 'piattaforma'), w: r.w, h: r.h, speed: SPEED, lift: LIFT, wait: WAIT, pingpong: true, path: [{x: r.x, y: r.y, z}]};
+                    made.path.push(nextStop(made, made.path[0], Math.max(3, r.w + 1)));
+                    list(d, 'platform').push(made);
+                });
+                return;
             }
             const kind = state.tool === 'wall' ? 'wall' : 'surface', z = +$('new-z').value || 0;
             change(d => {
@@ -448,7 +667,7 @@
     $('zoom-in').onclick = () => zoom(1.25); $('zoom-out').onclick = () => zoom(.8); $('fit').onclick = fit;
     $('map-search').oninput = mapList;
     window.addEventListener('resize', draw);
-    const TOOLS = {v: 'select', s: 'surface', r: 'ramp', p: 'wall', e: 'event', c: 'fall', o: 'recovery'};
+    const TOOLS = {v: 'select', s: 'surface', r: 'ramp', p: 'wall', m: 'platform', e: 'event', c: 'fall', o: 'recovery'};
     window.addEventListener('keydown', e => {
         if (e.target.matches('input,select,textarea') || document.querySelector('dialog[open]')) return;
         const key = e.key.toLowerCase();
@@ -501,7 +720,7 @@
         } else if (m.type === 'map') {
             if (m.mapId !== requested) return;
             const picture = await window.ZiapTraversalRender(m.map, m.drawing); if (m.mapId !== requested) return;
-            state.mapId = m.mapId; state.map = m.map; state.picture = picture.canvas; state.selected = state.pick; state.pick = null; state.drag = null;
+            state.mapId = m.mapId; state.map = m.map; state.drawing = m.drawing; state.picture = picture.canvas; state.selected = state.pick; state.pick = null; state.drag = null;
             viewport.dataset.drawn = picture.drawn;
             if (picture.issues.length) notice(picture.issues.join(' · '), true);
             post({type: 'viewState', state: {mapId: m.mapId}}); refresh(); fit();

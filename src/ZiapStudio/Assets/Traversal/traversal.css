@@ -31,3 +31,9 @@ summary{margin:12px 0 6px;font-size:12px;text-transform:uppercase;color:#92a5bd;
 .height{margin:5px 0 9px}.height label{margin:0}.height .presets{display:flex;justify-content:flex-end;gap:4px;margin-top:4px}
 .height .presets button{padding:1px 8px;font-size:12px}.height small{display:block;text-align:right;color:#92a5bd;margin-top:2px}
 #warnings button{margin:0 0 8px;width:100%}
+.stops{display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr)) auto;gap:3px;align-items:center;margin:8px 0 6px}
+.stops>span{font-size:11px;color:#92a5bd;text-align:center}
+.stops input[type=number]{width:100%;min-width:0;padding:3px 4px;-moz-appearance:textfield}
+.stops input::-webkit-inner-spin-button{display:none}
+.stops button{padding:2px 7px}.stops button[aria-current=true]{background:#4a2d5c;border-color:#e07cff}
+.hint{display:block;color:#92a5bd;margin-bottom:4px}
