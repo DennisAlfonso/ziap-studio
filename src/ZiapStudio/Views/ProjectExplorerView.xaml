@@ -22,17 +22,55 @@
                 </TreeViewItem.Content>
             </TreeViewItem>
         </DataTemplate>
+        <DataTemplate x:Key="HitTemplate" x:DataType="viewModels:ExplorerHit">
+            <Grid Padding="0,4" ColumnSpacing="8" ToolTipService.ToolTip="{x:Bind Item.Path}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <ImageIcon controls:Ionicons.Name="{x:Bind Item.IconName}" Width="18" Height="18" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="{x:Bind Item.Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind Context}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <TextBox
+            x:Name="Search"
+            Margin="4,0,4,8"
+            AutomationProperties.Name="Cerca nel progetto"
+            PlaceholderText="Cerca nel progetto"
+            KeyDown="Search_KeyDown"
+            TextChanged="Search_TextChanged" />
         <SelectorBar
             x:Name="Sections"
+            Grid.Row="1"
             Margin="0,0,0,6"
             AutomationProperties.Name="Sezioni del progetto"
             SelectionChanged="Sections_SelectionChanged" />
-        <Grid x:Name="Trees" Grid.Row="1" />
+        <Grid x:Name="Trees" Grid.Row="2" />
+        <ListView
+            x:Name="Results"
+            Grid.Row="2"
+            AutomationProperties.Name="Risultati della ricerca"
+            IsItemClickEnabled="True"
+            ItemClick="Results_ItemClick"
+            ItemTemplate="{StaticResource HitTemplate}"
+            SelectionMode="None"
+            Visibility="Collapsed" />
+        <TextBlock
+            x:Name="NoResults"
+            Grid.Row="2"
+            Margin="8"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Text="Nessun risultato"
+            Visibility="Collapsed" />
     </Grid>
 </UserControl>

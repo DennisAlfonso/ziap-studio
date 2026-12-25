@@ -7,7 +7,7 @@ namespace ZiapStudio.Services.Providers;
 
 internal sealed class RpgMakerMzProjectProvider : IProjectProvider
 {
-    private const int MaximumPlugins = 100;
+    private const int MaximumPluginDepth = 4;
     private const int MaximumCustomDatabases = 40;
     private const int MaximumAudioAssets = 2500;
 
@@ -218,16 +218,7 @@ internal sealed class RpgMakerMzProjectProvider : IProjectProvider
         var pluginsPath = Path.Combine(projectPath, "js", "plugins");
         if (_fileSystem.DirectoryExists(pluginsPath))
         {
-            var plugins = _fileSystem.EnumerateFiles(pluginsPath, "*.js")
-                .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
-                .Take(MaximumPlugins)
-                .Select(path => new ProjectExplorerNode
-                {
-                    Name = Path.GetFileNameWithoutExtension(path),
-                    Kind = ProjectExplorerNodeKind.Plugin,
-                    Path = path,
-                })
-                .ToArray();
+            var plugins = BuildPluginNodes(pluginsPath, depth: 0);
             children.Add(new ProjectExplorerNode
             {
                 Name = "Plugin",
@@ -267,6 +258,30 @@ internal sealed class RpgMakerMzProjectProvider : IProjectProvider
             Path = projectPath,
             Children = children,
         };
+    }
+
+    // Tutti i plugin, anche nelle sottocartelle (lì stanno quelli del progetto): prima le cartelle, poi i file.
+    private IReadOnlyList<ProjectExplorerNode> BuildPluginNodes(string path, int depth)
+    {
+        var folders = depth >= MaximumPluginDepth ? [] : _fileSystem.EnumerateDirectories(path)
+            .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+            .Select(directory => new ProjectExplorerNode
+            {
+                Name = Path.GetFileName(directory),
+                Kind = ProjectExplorerNodeKind.Directory,
+                Path = directory,
+                Children = BuildPluginNodes(directory, depth + 1),
+            })
+            .Where(folder => folder.Children.Count > 0)
+            .ToArray();
+        return folders.Concat(_fileSystem.EnumerateFiles(path, "*.js")
+            .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+            .Select(file => new ProjectExplorerNode
+            {
+                Name = Path.GetFileNameWithoutExtension(file),
+                Kind = ProjectExplorerNodeKind.Plugin,
+                Path = file,
+            })).ToArray();
     }
 
     private ProjectExplorerNode BuildAssetsNode(string projectPath)

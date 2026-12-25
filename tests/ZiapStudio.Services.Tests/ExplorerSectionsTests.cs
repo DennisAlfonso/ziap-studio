@@ -39,6 +39,39 @@ public sealed class ExplorerSectionsTests
     }
 
     [Fact]
+    public async Task Plugins_IncludeEveryFileAndSubfolder()
+    {
+        using var w = new TestWorkspace();
+        for (var i = 0; i < 130; i++) w.WriteFile($"js/plugins/P{i:000}.js");
+        w.WriteFile("js/plugins/nostri/Mio.js");
+        var project = new ZiapProject { Id = "p", Name = "P", Path = w.RootPath, ProjectType = KnownProjectTypes.RpgMakerMz };
+        var roots = await new ProjectProviderService(new FileSystemService()).BuildExplorerAsync(project);
+        var plugins = All(roots).Single(n => n.Name == "Plugin").Children;
+        Assert.Equal("nostri", plugins[0].Name);
+        Assert.Equal("Mio", Assert.Single(plugins[0].Children).Name);
+        Assert.Equal(131, plugins.Count);
+    }
+
+    [Fact]
+    public void Search_IgnoresAccentsAndHidesDuplicateFiles()
+    {
+        ProjectExplorerNode Leaf(string name, string path, Core.Documents.DocumentDescriptor? document = null) =>
+            new() { Name = name, Path = path, Document = document };
+        var table = new Core.Documents.DocumentDescriptor { Id = new("t"), DisplayName = "Abilità", ResourceId = new Uri("rpgmaker://database/skills") };
+        IReadOnlyList<ProjectExplorerNode> roots =
+        [
+            new() { Name = "Dati", Children = [Leaf("Abilità", "data/Skills.json", table)] },
+            new() { Name = "File", Children = [new() { Name = "data", Children = [Leaf("Skills.json", "data/Skills.json")] }, Leaf("Mio", "js/nostri/Mio.js")] },
+        ];
+        string[] Names(string query) => ExplorerSearch.Find(roots, query, n => n.Name, n => n.Children, n => n.Path, n => n.Document?.ResourceId)
+            .Select(h => h.Item.Name).ToArray();
+        Assert.Equal(["Abilità"], Names("ABILITA"));
+        Assert.Empty(Names("skills"));
+        Assert.Equal(["Mio"], Names("file mio"));
+        Assert.Empty(Names("file"));
+    }
+
+    [Fact]
     public void Arrange_KeepsUnknownToolsAndGenericTrees()
     {
         IReadOnlyList<ProjectExplorerNode> generic = [new() { Name = "Files", Kind = ProjectExplorerNodeKind.Category }];

@@ -78,6 +78,14 @@ internal static class ExplorerUiSmoke
                     log.Add(label + ": " + (found ? "mostrato" : "NON mostrato"));
                     await Shot("explorer-" + label);
                 }
+                foreach (var (name, query) in new[] { ("cerca", "travers"), ("cerca-vuota", "zzzz") })
+                {
+                    view.Query = query;
+                    log.Add(name + ": " + view.Hits.Count + " risultati");
+                    await Shot("explorer-" + name);
+                }
+                view.Query = "";
+                await Shot("explorer-dopo-ricerca");
                 File.WriteAllLines(Path.Combine(output, "explorer.txt"), log);
             }
             catch (Exception error) { log.Add(error.ToString()); File.WriteAllLines(Path.Combine(output, "explorer.txt"), log); }
