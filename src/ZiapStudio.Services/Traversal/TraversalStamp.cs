@@ -64,7 +64,7 @@ public static class TraversalStamp
 
     private static JsonObject Default(int width, int height) => new()
     {
-        ["tileCollision"] = false, ["fallLimitZ"] = -288,
+        ["tileCollision"] = true, ["fallLimitZ"] = -288,      // la stanza conserva i suoi muri di tile
         ["surfaces"] = new JsonArray(new JsonObject { ["id"] = "suolo", ["z"] = 0, ["x"] = 0, ["y"] = 0, ["w"] = width, ["h"] = height }),
         ["walls"] = new JsonArray(), ["events"] = new JsonObject()
     };

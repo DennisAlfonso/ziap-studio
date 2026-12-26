@@ -298,6 +298,7 @@
         if (!state.installed) out.push('Il plugin FHD_TraversalMaps non è attivo nel progetto: il gioco non leggerà queste quote.');
         if (data && info && !info.enabled) out.push('La mappa non ha la nota <fusionTraversal:on>: aggiungila in RPG Maker (Proprietà mappa → Nota), altrimenti il Traversal resta spento.');
         if (!data) return out;
+        if (![data.surfaces, data.platforms, data.falls].some(list => list?.length)) out.push('Senza superfici tutta la mappa sarebbe vuoto: aggiungi il suolo o togli le quote della mappa.');
         for (const fall of data.falls || []) {
             const target = state.entries[fall.to.mapId], info = state.maps.find(m => m.id === fall.to.mapId);
             const cx = fall.to.x + fall.to.w / 2, cy = fall.to.y + fall.to.h / 2;
@@ -526,7 +527,14 @@
         else if (state.preview) { cancelAnimationFrame(state.preview.frame); state.preview = null; }
         const data = entry();
         $('start').hidden = !state.map || !!data; $('map-settings').hidden = !data;
-        if (data) { $('tile-collision').checked = data.tileCollision !== false; $('fall-limit').value = data.fallLimitZ ?? -288; }
+        // Col motore attuale una mappa senza quote è già giocabile: si aggiunge geometria solo quando serve.
+        $('start-text').textContent = state.needsNote ? 'Questa mappa non ha ancora quote.' : 'Terreno piano a quota 0. Movimento e salto già disponibili.';
+        if (data) {
+            $('tile-collision').checked = data.tileCollision !== false; $('fall-limit').value = data.fallLimitZ ?? -288;
+            $('tile-hint').textContent = data.tileCollision !== false
+                ? 'I muri disegnati coi tile continuano a fermare Yato.'
+                : 'I tile non fermano più nessuno: decidono solo le superfici e le pareti disegnate qui.';
+        }
         $('undo').disabled = !state.canUndo; $('redo').disabled = !state.canRedo; $('save').disabled = !state.dirty || state.saving;
         $('identity').textContent = (state.map ? `Mappa ${state.mapId} · ${state.map.width}×${state.map.height}` : '') + (state.dirty ? ' · modifiche non salvate' : '');
         const box = $('warnings'); box.replaceChildren(...(state.map ? warnings(data) : []).map(text => Object.assign(document.createElement('p'), {textContent: text})));
@@ -688,7 +696,8 @@
     $('undo').onclick = () => post({type: 'undo'});
     $('redo').onclick = () => post({type: 'redo'});
     $('save').onclick = () => post({type: 'save'});
-    $('enable').onclick = () => commit({tileCollision: false, fallLimitZ: -288,
+    // Il suolo nasce con la passabilità dei tile: la stanza resta com'era finché non si aggiunge altro.
+    $('enable').onclick = () => commit({tileCollision: true, fallLimitZ: -288,
         surfaces: [{id: 'suolo', z: 0, x: 0, y: 0, w: state.map.width, h: state.map.height}], walls: [], events: {}});
     let armed = 0;
     $('disable').onclick = () => {
@@ -748,7 +757,7 @@
         if (m.type === 'mapPlaytest') { playtest?.receive(m); return; }
         if (shared.receive(m)) return;
         if (m.type === 'catalog') {
-            state.maps = m.maps; state.parallaxes = m.parallaxes || []; state.installed = m.runtimeInstalled; apply(m.state); ensurePlaytest(); refresh();
+            state.maps = m.maps; state.parallaxes = m.parallaxes || []; state.installed = m.runtimeInstalled; state.needsNote = m.needsNote; apply(m.state); ensurePlaytest(); refresh();
             const first = m.viewState?.mapId || Number(Object.keys(state.entries)[0]) || state.maps[0]?.id; if (first) load(first);
             shared.configure(m);
         } else if (m.type === 'map') {

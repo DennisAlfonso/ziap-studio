@@ -27,7 +27,7 @@
 <button id="zoom-out" title="Riduci">−</button><span id="zoom"></span><button id="zoom-in" title="Ingrandisci">＋</button><button id="fit">Adatta</button>
 </div>
 <div id="viewport" tabindex="0"><canvas id="canvas" aria-label="Mappa con superfici e quote"></canvas>
-<div id="start" hidden><p>Questa mappa non ha ancora quote.</p><button id="enable" class="primary">Comincia: tutta la mappa a quota 0</button></div></div>
+<div id="start" hidden><p id="start-text">Questa mappa non ha ancora quote.</p><button id="enable" class="primary">Comincia: tutta la mappa a quota 0</button></div></div>
 <footer><span id="new-hint"></span><span id="cursor"></span><span class="grow"></span><span>Trascina per disegnare · Maiusc: mezze caselle · rotellina: zoom · tasto centrale: sposta · Canc: elimina</span></footer>
 </section>
 <aside class="inspector">
@@ -35,6 +35,7 @@
 <fieldset id="selection" hidden><legend id="selection-title"></legend><div id="fields"></div><div id="selection-actions"></div></fieldset>
 <fieldset id="map-settings" hidden><legend>Mappa</legend>
 <label><input id="tile-collision" type="checkbox"> Vale anche la passabilità dei tile</label>
+<p id="tile-hint" class="hint"></p>
 <label>Caduta nel vuoto sotto <input id="fall-limit" type="number" step="24"></label>
 <button id="disable">Togli tutte le quote di questa mappa</button></fieldset>
 <details id="list" hidden><summary id="list-title">Elementi</summary><div id="items"></div></details>

@@ -75,7 +75,7 @@ public sealed class TraversalDocumentView : UserControl
             if (await MapContextHost.HandleAsync(model.MapContext, m)) return;
             switch (m["type"]?.GetValue<string>())
             {
-                case "ready": Post(new { type = "catalog", maps = model.MapList, parallaxes = model.Document.Parallaxes, runtimeInstalled = model.Document.RuntimeInstalled, viewState = model.ViewState, state = model.EditingState(), sharedContext = model.MapContext.Envelope, localContext = model.MapContext.Current, contextTools = model.MapContext.AvailableTools }); break;
+                case "ready": Post(new { type = "catalog", maps = model.MapList, parallaxes = model.Document.Parallaxes, runtimeInstalled = model.Document.RuntimeInstalled, needsNote = model.Document.EngineNeedsNote, viewState = model.ViewState, state = model.EditingState(), sharedContext = model.MapContext.Envelope, localContext = model.MapContext.Current, contextTools = model.MapContext.AvailableTools }); break;
                 case "loadMap":
                     var id = m["mapId"]!.GetValue<int>(); var map = await model.MapAsync(id);
                     var drawing = await model.DrawingAsync(id);

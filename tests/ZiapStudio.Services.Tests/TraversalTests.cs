@@ -178,6 +178,49 @@ public sealed class TraversalTests
         Assert.Equal(after, System.IO.File.ReadAllText(path));
     }
 
+    private static void Engine(TestWorkspace w, string version) =>
+        w.WriteFile("js/plugins/zenkaiDevPlugins/ZDP_FusionTraversal.js", $"(() => {{\n    const VERSION = \"{version}\";\n}})();\n");
+
+    [Theory]
+    [InlineData("0.28.0", false)]
+    [InlineData("1.2.0", false)]
+    [InlineData("0.27.1", true)]
+    public async Task OnlyOlderEnginesNeedTheMapNote(string version, bool needsNote)
+    {
+        using var w = new TestWorkspace(); var (s, p) = Setup(w); Engine(w, version);
+        Assert.Equal(needsNote, TraversalWorkspaceService.EngineNeedsNote(p.Path));
+        var path = Path.Combine(p.Path, "data", "Map002.json"); var before = System.IO.File.ReadAllBytes(path);
+        var doc = await s.LoadAsync(p, new() { DisplayName = "Quote", ResourceId = new("traversal://workspace/") });
+        Assert.Equal(needsNote, doc.EngineNeedsNote);
+        Assert.Equal(new[] { true, !needsNote }, doc.Maps.Select(m => m.Enabled));
+        await s.EnableMapAsync(doc, 2);
+        Assert.Equal(needsNote, !before.AsSpan().SequenceEqual(System.IO.File.ReadAllBytes(path)));
+    }
+
+    [Fact]
+    public void AnUnknownEngineKeepsTheNote()
+    {
+        using var w = new TestWorkspace(); var (_, p) = Setup(w);
+        Assert.True(TraversalWorkspaceService.EngineNeedsNote(p.Path));
+        w.WriteFile("js/plugins/zenkaiDevPlugins/ZDP_FusionTraversal.js", "// niente versione");
+        Assert.True(TraversalWorkspaceService.EngineNeedsNote(p.Path));
+    }
+
+    [Fact]
+    public async Task OpeningAFlatMapWritesNothingAndAnEmptyFloorIsRefused()
+    {
+        using var w = new TestWorkspace(); var (s, p) = Setup(w, false); Engine(w, "0.28.0");
+        var maps = new[] { "Map001.json", "Map002.json" }.Select(n => Path.Combine(p.Path, "data", n)).ToArray();
+        var before = maps.Select(System.IO.File.ReadAllText).ToArray();
+        var doc = await s.LoadAsync(p, new() { DisplayName = "Quote", ResourceId = new("traversal://workspace/") });
+        await s.MapAsync(doc, 2);
+        Assert.Equal(before, maps.Select(System.IO.File.ReadAllText));
+        Assert.False(System.IO.File.Exists(Path.Combine(p.Path, "data", "fusion", "traversal.json")));
+        var root = doc.Root.DeepClone().AsObject(); root["maps"]!["2"] = Entry("[]");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => s.SaveAsync(doc, root, doc.ContentHash));
+        Assert.False(System.IO.File.Exists(Path.Combine(p.Path, "data", "fusion", "traversal.json")));
+    }
+
     [Fact]
     public void RejectsAnotherSchema() => Assert.Throws<JsonException>(() => TraversalFile.Parse(Encoding.UTF8.GetBytes("{\"schema\":\"x\",\"maps\":{}}")));
 }

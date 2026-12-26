@@ -100,7 +100,8 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
         var items=ZiapStudio.Services.Maps.MapPrefabService.Hookshots(map).Select(h=>new{id=h.Id,name=h.Name,x=h.X,y=h.Y,switchId=h.SwitchId,editable=h.Editable,removable=h.Removable,animated=h.Animated,
             z=quotes?["events"]?[h.Id.ToString()]?["z"]?.GetValue<double>()??0}).ToArray();
         return new{mapId,items,events=map["events"]!.DeepClone(),switches=await Prefabs.SwitchesAsync(ProjectPath),range=await Prefabs.RangeAsync(ProjectPath),
-            traversal=map["note"]?.GetValue<string>().Contains("<fusionTraversal:on>",StringComparison.OrdinalIgnoreCase)==true,selected};
+            traversal=!ZiapStudio.Services.Traversal.TraversalWorkspaceService.EngineNeedsNote(ProjectPath)
+                ||map["note"]?.GetValue<string>().Contains(ZiapStudio.Services.Traversal.TraversalWorkspaceService.Tag,StringComparison.OrdinalIgnoreCase)==true,selected};
     }
     /// <summary>Aggiunge, cambia o toglie un Hookshot. Restituisce l'ID dell'evento.</summary>
     public async Task<int> EditPrefabAsync(int mapId,JsonObject request)

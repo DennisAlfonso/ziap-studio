@@ -48,7 +48,10 @@ public static class TraversalFile
             _ => throw new InvalidOperationException($"\"{key}\" deve essere un elenco di oggetti (massimo 2000)."),
         };
         Number(entry, "fallLimitZ", "Mappa", -288);
-        if (entry["surfaces"] is not JsonArray) throw new InvalidOperationException("Mappa: manca \"surfaces\".");
+        if (entry["surfaces"] is not JsonArray floors) throw new InvalidOperationException("Mappa: manca \"surfaces\".");
+        // Solo vuoto, senza piattaforme né cadute che portino altrove: il gioco rifiuta la voce. Per tornare piani si tolgono le quote.
+        if (floors.Count == 0 && (entry["platforms"] as JsonArray)?.Count is not > 0 && (entry["falls"] as JsonArray)?.Count is not > 0)
+            throw new InvalidOperationException("Senza superfici tutta la mappa sarebbe vuoto: aggiungi il suolo oppure togli le quote della mappa (torna terreno piano).");
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var s in Objects(entry, "surfaces"))
         {

@@ -192,6 +192,7 @@ internal static class TraversalUiSmoke
                 // Le condizioni si scelgono dal riquadro, con i nomi del progetto, e si tolgono.
                 Task Condition(string start, string value) => Js($"(()=>{{const i=[...document.querySelectorAll('#fields label')].find(l=>l.textContent.startsWith('{start}')).querySelector('select');i.value='{value}';i.dispatchEvent(new Event('change'))}})()");
                 string When() => model.Entry(900)!["platforms"]![0]!["when"]?.ToJsonString() ?? "";
+                var startWhen = When();   // la chiatta può avere già la sua condizione (la leva): alla fine torna com'era
                 await Condition("Solo con", "1");
                 await Until(() => Task.FromResult(When() == "{\"switch\":1}"), "L'interruttore non arriva al documento: " + When());
                 await Until(async () => await Js("document.querySelector('.hint').textContent.includes('condizione')") == "true", "Il riquadro non dice della condizione.");
@@ -203,6 +204,8 @@ internal static class TraversalUiSmoke
                 await Condition("Solo se", "");
                 await Until(() => Task.FromResult(When() == ""), "La condizione non si toglie: " + When());
                 Check(true, "una piattaforma si mette a condizione di interruttore e variabile, e si toglie");
+                for (var i = 0; i < 4; i++) await Click("#undo");
+                await Until(() => Task.FromResult(When() == startWhen), "Annulla non riporta la condizione di partenza: " + When());
                 var raft = File.ReadAllText(Path.Combine(root, TraversalFile.RelativePath)).Split('\n').Single(l => l.Contains("\"chiatta\"")).TrimEnd('\r');
                 // Una nuova, disegnata col mouse sul baratro: nasce con due tappe.
                 await Click("[data-tool=platform]"); await Js("(()=>{const i=document.getElementById('new-z');i.value=0;i.dispatchEvent(new Event('input'))})()"); await Click("#fit"); await Task.Delay(300);
@@ -247,13 +250,65 @@ internal static class TraversalUiSmoke
                 await Click("#save"); await Until(() => Task.FromResult(!model.IsDirty), "Salvataggio dopo l'eliminazione.");
                 File.Copy(Path.Combine(root, TraversalFile.RelativePath), Path.Combine(output, "traversal.json"), true);
 
-                // La nota che accende il Traversal, senza passare da RPG Maker.
+                // TR.10: una mappa senza quote è terreno piano a quota 0, con movimento e salto; aprirla non scrive nulla.
+                var quotesFile = Path.Combine(root, TraversalFile.RelativePath);
+                var flatFile = Path.Combine(root, "data", "Map025.json");
+                var quotesBefore = File.ReadAllBytes(quotesFile); var flatBefore = File.ReadAllBytes(flatFile);
+                await Js("[...document.querySelectorAll('#maps button')].find(b=>b.textContent.startsWith('025')).click()");
+                await Until(async () => (await Js("document.getElementById('identity').textContent")).Contains("Mappa 25 "), "Mappa 25.");
+                var startText = await Js("document.getElementById('start-text').textContent");
+                Check(await Js("document.getElementById('start').hidden") == "false" && startText.Contains("Terreno piano a quota 0. Movimento e salto gi"), "mappa senza quote: " + startText);
+                Check(await Js("[...document.querySelectorAll('#warnings button')].some(b=>b.textContent.includes('Accendi'))") == "false", "nessun avviso di nota né «Accendi»");
+                await Click("#fit"); await Click("#show-reach"); await Task.Delay(200); await Click("#show-reach");
+                await Shot("flat-map");
+                Check(!model.IsDirty && File.ReadAllBytes(quotesFile).AsSpan().SequenceEqual(quotesBefore) && File.ReadAllBytes(flatFile).AsSpan().SequenceEqual(flatBefore), "aprire ed esplorare non scrive nulla");
+                // «Comincia» crea il suolo solo su richiesta; poi un piano a 24 accanto a dove parte Yato.
+                await Click("#enable");
+                await Until(() => Task.FromResult(model.IsDirty && model.Entry(25) is not null), "«Comincia» non arriva al documento.");
+                Check(model.Entry(25)!["tileCollision"]!.ToJsonString() == "true" && model.Entry(25)!["surfaces"]!.AsArray().Single()!.ToJsonString() == "{\"id\":\"suolo\",\"z\":0,\"x\":0,\"y\":0,\"w\":48,\"h\":30}",
+                    "suolo a quota 0 con le collisioni dei tile: " + model.Entry(25)!.ToJsonString());
+                await Js("(()=>{const i=document.getElementById('new-z');i.value=24;i.dispatchEvent(new Event('input'))})()");
+                await Click("[data-tool=surface]"); await Click("#fit"); await Task.Delay(300);
+                async Task<(double X, double Y)> Flat(double tileX, double tileY)
+                {
+                    var r = JsonSerializer.Deserialize<double[]>(await Js("(()=>{const c=document.getElementById('canvas').getBoundingClientRect();return [c.left,c.top,c.width,c.height]})()"))!;
+                    var scale = Math.Min((r[2] - 40) / (48 * 48), (r[3] - 40) / (30 * 48));
+                    return (r[0] + (r[2] - 48 * 48 * scale) / 2 + tileX * 48 * scale, r[1] + (r[3] - 30 * 48 * scale) / 2 + tileY * 48 * scale);
+                }
+                var p1 = await Flat(8.2, 22.2); var p2 = await Flat(9.8, 25.8);
+                await Mouse("mousePressed", p1.X, p1.Y, 1); await Mouse("mouseMoved", p2.X, p2.Y, 1); await Mouse("mouseReleased", p2.X, p2.Y, 0);
+                await Until(() => Task.FromResult(model.Entry(25)!["surfaces"]!.AsArray().Count == 2), "Il piano alto non è arrivato al documento.");
+                var raised = model.Entry(25)!["surfaces"]!.AsArray()[1]!.ToJsonString();
+                Check(raised == "{\"id\":\"piano-1\",\"z\":24,\"x\":8,\"y\":22,\"w\":2,\"h\":4}", "piano a 24: " + raised);
+                await Click("#save"); await Until(() => Task.FromResult(!model.IsDirty), "Salvataggio della mappa 25 non riuscito.");
+                var reopened = new TraversalDocumentViewModel(await service.LoadAsync(project, descriptor), service);
+                Check(reopened.Entry(25)!.ToJsonString() == model.Entry(25)!.ToJsonString(), "riaperta, la mappa 25 ha il suolo e il piano alto");
+                Check(File.ReadAllBytes(flatFile).AsSpan().SequenceEqual(flatBefore), "la mappa di RPG Maker resta intatta");
+                File.Copy(quotesFile, Path.Combine(output, "raised-25.json"), true);
+                await Shot("flat-raised");
+                // Tolte le quote torna terreno piano, e il file torna com'era.
+                await Click("#disable"); await Click("#disable");
+                await Until(() => Task.FromResult(model.Entry(25) is null), "«Togli tutte le quote» non arriva al documento.");
+                await Click("#save"); await Until(() => Task.FromResult(!model.IsDirty), "Salvataggio senza quote non riuscito.");
+                Check(File.ReadAllBytes(quotesFile).AsSpan().SequenceEqual(quotesBefore), "tolte le quote, traversal.json torna identico");
+                await Js("[...document.querySelectorAll('#maps button')].find(b=>b.textContent.startsWith('900')).click()");
+                await Until(async () => (await Js("document.getElementById('identity').textContent")).Contains("900"), "Ritorno sulla 900.");
+
+                // Il motore attuale non usa note: «Accendi» non scrive nulla.
                 var mapFile = Path.Combine(root, "data", "Map901.json");
                 var original = File.ReadAllText(mapFile);
-                File.WriteAllText(mapFile, original.Replace("<fusionTraversal:on>", ""));
-                var off = new TraversalDocumentViewModel(await service.LoadAsync(project, descriptor), service);
-                await off.EnableMapAsync(901);
-                Check(off.MapList.Single(m => m.Id == 901).Enabled && File.ReadAllText(mapFile) == original, "accendere la mappa cambia solo la nota");
+                var current = new TraversalDocumentViewModel(await service.LoadAsync(project, descriptor), service);
+                await current.EnableMapAsync(901);
+                Check(current.MapList.Single(m => m.Id == 901).Enabled && File.ReadAllText(mapFile) == original && !original.Contains("<fusionTraversal"), "senza nota la 901 è attiva e il file della mappa non cambia");
+                // Con un motore precedente la nota serve ancora: la si aggiunge da qui, e solo quella.
+                var engine = Path.Combine(root, "js", "plugins", "zenkaiDevPlugins", "ZDP_FusionTraversal.js");
+                var engineBytes = File.ReadAllBytes(engine);
+                File.WriteAllText(engine, "const VERSION = \"0.14.2\";\n");
+                var older = new TraversalDocumentViewModel(await service.LoadAsync(project, descriptor), service);
+                Check(!older.MapList.Single(m => m.Id == 901).Enabled, "motore precedente: senza nota la 901 risulta spenta");
+                await older.EnableMapAsync(901);
+                Check(older.MapList.Single(m => m.Id == 901).Enabled && File.ReadAllText(mapFile).Contains("<fusionTraversal:on>"), "motore precedente: «Accendi» scrive la nota");
+                File.WriteAllText(mapFile, original); File.WriteAllBytes(engine, engineBytes);
 
                 await Until(async () => await Js("!!document.getElementById('map-playtest')") == "true", "Manca Prova da qui.");
                 await Click("#map-playtest");
