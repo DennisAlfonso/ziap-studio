@@ -149,7 +149,7 @@ try{
     async function ready(id){for(let i=0;i<400;i++){const r=await evaluate(`({ready:!!window.ZiapLightingRuntime?.state.sprites&&!window.ZiapLightingEditor?.state.loading,id:window.ZiapLightingEditor?.state.mapId,error:document.getElementById('loading')?.textContent})`);if(r.ready&&(!id||r.id===id))return;await delay(50);}throw new Error('Preview timeout: '+await evaluate(`document.getElementById('loading').textContent+' | '+document.getElementById('notice').textContent`));}
     await ready();
     await checkEditorUi({send,evaluate,output,mode:'lighting',width:1510,height:950});
-    assert.deepEqual(await evaluate(`({version:Community.Lighting.version,width:Graphics.width,height:Graphics.height,mask:ZiapLightingRuntime.state.sprites._lightmask._maskBitmap.width})`),{version:4.6,width:1920,height:1080,mask:1932});
+    assert.deepEqual(await evaluate(`({version:Community.Lighting.version,width:Graphics.width,height:Graphics.height,mask:ZiapLightingRuntime.state.sprites._lightmask._maskBitmap.width})`),{version:4.6,width:1920,height:1080,mask:1952});
     for(const id of [7,8,9,28,69]){
         await evaluate(`document.getElementById('maps').value='${id}';document.getElementById('maps').dispatchEvent(new Event('change'))`);await ready(id);
         console.log(`Map ${id}: ${await evaluate(`document.getElementById('scene-status').textContent`)}; diagnostics: ${await evaluate(`ZiapLightingRuntime.state.diagnostics.length`)}`);
@@ -179,6 +179,13 @@ try{
     await evaluate(`ZiapLightingRuntime.clearComparison()`);
     const before=await evaluate(`ZiapLightingRuntime.capture()`);await send('Emulation.setDeviceMetricsOverride',{width:1250,height:800,deviceScaleFactor:1,mobile:false});await delay(100);
     const after=await evaluate(`ZiapLightingRuntime.capture()`);assert.equal(before,after,'Resizing the editor must not change logical rendering');
+    // Screen formats: the mask follows the chosen frame and 16:9 comes back identical.
+    const pick=id=>evaluate(`(async()=>{const s=document.getElementById('screen-format');s.value='${id}';await s.onchange();return{width:Graphics.width,height:Graphics.height,canvas:document.getElementById('stage').width,mask:ZiapLightingRuntime.state.sprites._lightmask._maskBitmap.width,image:ZiapLightingRuntime.capture()}})()`);
+    await evaluate(`ZiapLightingRuntime.state.playing=false`);
+    const native=await pick('project'),wide=await pick('21x9'),tall=await pick('16x10'),back=await pick('project');
+    assert.equal(wide.width,2560);assert.equal(wide.canvas,2560);assert(wide.mask>=2560,`mask ${wide.mask}`);
+    assert.equal(tall.height,1200);assert.equal(back.width,native.width);assert.equal(back.canvas,native.width);
+    await fs.writeFile(path.join(output,'format-21x9.png'),Buffer.from(wide.image.split(',')[1],'base64'));
     await checkNavigation({evaluate,send});
     await evaluate(`(async()=>{const r=ZiapLightingRuntime,snapshot=r.snapshot();await r.loadMap(${finalMap},$dataMap,{runtime:snapshot});r.state.playing=false;})()`);
     assert.equal(await evaluate(`ZiapLightingRuntime.state.diagnostics.length`),0,'Imported runtime state resolves partial initialization');

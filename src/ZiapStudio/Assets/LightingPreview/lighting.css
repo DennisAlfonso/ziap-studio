@@ -6,6 +6,7 @@
 
 #when-conditions{margin:0 0 14px} .when-rule{border:1px solid var(--line,#343a46);border-radius:6px;padding:8px;margin:8px 0;display:grid;grid-template-columns:1fr 1fr;gap:6px} .when-rule select:nth-child(1),.when-rule select:nth-child(2){grid-column:1 / -1} .when-rule select,.when-rule input{min-width:0;width:100%;margin:0} .when-rule button{justify-self:end;grid-column:2} #light-id[readonly]{opacity:.65} .when-rule [hidden]{display:none}
 #stage{transform:none}
+#screen-format{width:auto;margin:0;padding:3px 6px;font-size:11px}
 #viewport{touch-action:none;overscroll-behavior:contain;cursor:grab}
 #viewport.dragging,#viewport.dragging #stage{cursor:grabbing}
 #viewport.pan-ready,#viewport.pan-ready #stage{cursor:grab}

@@ -39,7 +39,7 @@
         map:()=>state.map&&!state.loading&&runtime.state.sprites?{id:state.mapId,width:state.map.width,height:state.map.height,tw:$gameMap.tileWidth(),th:$gameMap.tileHeight(),loopX:[2,3].includes(state.map.scrollType),loopY:[1,3].includes(state.map.scrollType),wrapDisplay:true}:null,
         clip:()=>{const c=$('stage').getBoundingClientRect(),v=$('viewport').getBoundingClientRect();return{x:c.left-v.left,y:c.top-v.top,width:c.width,height:c.height};},
         project:(x,y)=>{if(!runtime.state.sprites)return null;const c=$('stage').getBoundingClientRect(),v=$('viewport').getBoundingClientRect(),z=runtime.navigation.scale();return{x:c.left-v.left+(x-$gameMap.displayX())*$gameMap.tileWidth()*z,y:c.top-v.top+(y-$gameMap.displayY())*$gameMap.tileHeight()*z};},
-        screen:()=>({width:window.$dataSystem?.advanced?.screenWidth||816,height:window.$dataSystem?.advanced?.screenHeight||624})
+        screen:()=>({width:window.Graphics?.width||816,height:window.Graphics?.height||624})
     }});
     function post(message) { const m = {mapId:state.mapId,...message}; if(window.chrome?.webview)window.chrome.webview.postMessage(m); else window.ZIAP_TEST_HOST?.(m); }
     function notice(message, error = false) { $("notice").textContent = message || ""; $("notice").classList.toggle("error", error); }
@@ -78,7 +78,7 @@
             $("parameters").innerHTML=Object.entries(state.workspace.parameters).filter(([key])=>!key.startsWith("---")).map(([k,v])=>`<dt>${escape(k)}</dt><dd>${escape(v)}</dd>`).join("");
             $("hash").textContent=`SHA-256 plugin: ${state.workspace.pluginHash}`;
             $("visual-plugins").textContent=state.workspace.visualPlugins.join("\n")||"Nessun altro plugin visivo rilevato.";
-            buildMaps(); await runtime.initialize(state.workspace);
+            buildMaps(); await runtime.initialize(state.workspace); fillFormats();
             const id=sharedContext.pending?.mapId||message.viewState?.mapId||state.workspace.maps[0]?.id;
             if(id){$("maps").value=String(id);post({type:"loadMap",mapId:id});}else $("loading").textContent="Il progetto non contiene mappe.";
             if(message.viewState?.activeTab)tab(message.viewState.activeTab);
@@ -400,6 +400,28 @@
     $("zoom-in").onclick=()=>runtime.zoom(canvasScale()*1.2);$("zoom-out").onclick=()=>runtime.zoom(Math.max(.05,canvasScale()/1.2));
     for(const id of ["grid","markers","map-bounds"])$(id).onchange=()=>runtime.tick(false);
     function canvasScale(){return $("stage").getBoundingClientRect().width/Graphics.width;}
+    function formatKey(){return memoryKey()+":screen";}
+    function chosenFormat(){const formats=runtime.frameFormats();return formats.find(f=>f.id===$("screen-format").value)||formats[0];}
+    function fillFormats(){
+        $("screen-format").innerHTML=runtime.frameFormats().map(f=>`<option value="${f.id}">${escape(`${f.label} · ${f.width}×${f.height}`)}</option>`).join("");
+        $("screen-format").value=localStorage.getItem(formatKey())||"project";if(!$("screen-format").value)$("screen-format").value="project";
+        const format=chosenFormat();runtime.setFrame(format.width,format.height);
+    }
+    $("screen-format").onchange=async()=>{
+        const format=chosenFormat();localStorage.setItem(formatKey(),format.id);
+        if(!state.map||!runtime.state.sprites){runtime.setFrame(format.width,format.height);return;}
+        if(state.loading)return;
+        const {fit,zoom,playing}=runtime.state,center=runtime.navigation.center(),scene=runtime.snapshot(),diagnostics=[...runtime.state.diagnostics];
+        if(!runtime.setFrame(format.width,format.height))return;
+        state.loading=true;$("screen-format").disabled=true;runtime.state.playing=false;
+        try{
+            await runtime.loadMap(state.mapId,currentMap(),{...state.scenario,runtime:scene});
+            runtime.state.diagnostics=diagnostics;runtime.select(state.selected,$("pin-page").checked);tileUi.sceneChanged();
+            runtime.zoom(fit?"fit":zoom);runtime.navigation.moveTo(center.x,center.y);
+        }catch(error){notice(error.message,true);}
+        finally{state.loading=false;$("screen-format").disabled=false;runtime.state.playing=playing;updateSceneStatus();}
+        remember();
+    };
     $("play").onclick=()=>{runtime.state.playing=!runtime.state.playing;updateSceneStatus();};$("step").onclick=()=>{runtime.state.playing=false;runtime.tick(true);updateSceneStatus();};
     $("save").onclick=()=>post({type:"save"});$("undo").onclick=()=>history("undo");$("redo").onclick=()=>history("redo");
     $("discard").onclick=()=>$("discard-dialog").showModal();$("cancel-discard").onclick=()=>$("discard-dialog").close();$("confirm-discard").onclick=()=>{post({type:"discard"});$("discard-dialog").close();};

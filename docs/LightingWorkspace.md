@@ -135,6 +135,12 @@ l’intero fotogramma alla risoluzione del gioco. Posizione, ritaglio e zoom ven
 conservati quando si modificano le condizioni o lo stato e quando si sgancia la
 finestra; importare un fotogramma dal playtest applica invece la camera acquisita.
 
+**Schermo** sceglie il formato su cui provare le luci: quello del progetto, 21:9,
+2,4:1 o 16:10, con le misure che il gioco assume su quegli schermi. La mappa si
+ricarica conservando stato di prova, selezione, zoom e posizione; la scelta resta
+salvata per progetto. Cambia solo l’anteprima: il progetto non viene modificato.
+Lo zoom di camera applicato dai plugin del gioco non è riprodotto.
+
 ## Finestra separata
 
 **Sgancia da ZIAP Studio** apre l'intera pagina Illuminazione in una finestra

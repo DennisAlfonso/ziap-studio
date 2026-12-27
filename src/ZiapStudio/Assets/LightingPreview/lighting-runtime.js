@@ -64,6 +64,23 @@
         }
         requestAnimationFrame(loop); resize();
     }
+    // Il formato del progetto e quelli che il gioco assume sugli schermi più larghi o più alti.
+    function frameFormats() {
+        const advanced = $dataSystem.advanced || {};
+        const width = advanced.screenWidth || 816, height = advanced.screenHeight || 624;
+        return [{ id: "project", label: "Progetto", width, height },
+            { id: "21x9", label: "21:9", width: Math.round(height * 64 / 27), height },
+            { id: "24x10", label: "2,4:1", width: Math.round(height * 2.4), height },
+            { id: "16x10", label: "16:10", width, height: Math.round(width * 10 / 16) }];
+    }
+    // La Lightmask prende la misura quando nasce: dopo un cambio la mappa va ricaricata.
+    function setFrame(width, height) {
+        if (width === Graphics.width && height === Graphics.height) return false;
+        Graphics.boxWidth += width - Graphics.width; Graphics.boxHeight += height - Graphics.height;
+        Graphics._width = width; Graphics._height = height;
+        state.app.renderer.resize(width, height);
+        return true;
+    }
     function resize() {
         navigation.resize();
         if (state.overlay) drawOverlay();
@@ -398,7 +415,7 @@
     document.addEventListener("keydown",event=>{if(event.code==="Space"&&!event.target.closest("input,textarea,select,button")){spaceHeld=true;viewport.classList.add("pan-ready");event.preventDefault();}});
     document.addEventListener("keyup",event=>{if(event.code==="Space"){spaceHeld=false;viewport.classList.remove("pan-ready");}});
     window.addEventListener("blur",()=>{spaceHeld=false;viewport.classList.remove("pan-ready");if(drag)stop({pointerId:drag.pointerId});});
-    window.ZiapLightingRuntime = { state, initialize, loadMap, parse, updateTag, select, focus, command, tick, snapshot, capture, compare, clearComparison, setHour, resize, position, isEnabled,
+    window.ZiapLightingRuntime = { state, initialize, loadMap, parse, updateTag, select, focus, command, tick, snapshot, capture, compare, clearComparison, setHour, resize, frameFormats, setFrame, position, isEnabled,
         captureMask(){return state.sprites._lightmask._maskBitmap.canvas.toDataURL("image/png");},
         setCallbacks(callbacks){onChange=callbacks.change;onSelect=callbacks.select;onDrag=callbacks.drag;}, json,
         zoom:navigation.zoom,navigation,tiles,
