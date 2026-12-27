@@ -94,6 +94,12 @@ public partial class App : Application
             _window.Activate();
             return;
         }
+        if (Environment.GetCommandLineArgs().Contains("--psychic-smoke", StringComparer.Ordinal))
+        {
+            _window = Diagnostics.PsychicUiSmoke.CreateWindow();
+            _window.Activate();
+            return;
+        }
         if (Environment.GetCommandLineArgs().Contains("--traversal-smoke", StringComparer.Ordinal))
         {
             _window = Diagnostics.TraversalUiSmoke.CreateWindow();

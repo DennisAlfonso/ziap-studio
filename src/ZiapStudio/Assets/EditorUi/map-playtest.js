@@ -11,6 +11,10 @@
             <p id="mpt-error" role="alert" hidden></p><p id="mpt-status" role="status"></p><div class="mpt-actions"><button type="button" data-action="reload">Ricarica preset</button><span></span><button type="button" data-action="close">Annulla</button><button id="mpt-launch" type="submit" class="primary">▶ Avvia prova</button></div></form>`;
         document.body.appendChild(dialog);
         const $ = id => dialog.querySelector('#mpt-' + id), form = dialog.querySelector('form');
+        const tuner = document.createElement('label'); tuner.className = 'mpt-tuner';
+        tuner.innerHTML = '<input id="mpt-tuner" type="checkbox"> Concedi l’Accordatore Psichico solo per questa prova';
+        tuner.title = 'Senza, i terminali Risonanza Psichica restano chiusi come per un giocatore che non lo ha';
+        dialog.querySelector('#mpt-error').before(tuner);
         const button = document.createElement('button'); button.id = 'map-playtest'; button.type = 'button'; button.textContent = '▶ Prova da qui';
         button.title = 'Scegli posizione, personaggio e stato iniziale per provare la mappa nel gioco';
         (document.querySelector('header .document-actions') || document.querySelector('header')).appendChild(button);
@@ -53,7 +57,7 @@
             $('direction').value = String(scene.direction || 2); $('name').value = ''; $('status').textContent = ''; $('switches').replaceChildren(); $('variables').replaceChildren();
             error(''); dialog.showModal(); send('load');
         }
-        function request() { return {mapId:scene.mapId,x:+$('x').value,y:+$('y').value,direction:+$('direction').value,actorId:+$('actor').value,switches:values.switches,variables:values.variables,snapshot:scene.snapshot?.()}; }
+        function request() { return {psychic:dialog.querySelector("#mpt-tuner")?.checked?{grant:true}:undefined,mapId:scene.mapId,x:+$('x').value,y:+$('y').value,direction:+$('direction').value,actorId:+$('actor').value,switches:values.switches,variables:values.variables,snapshot:scene.snapshot?.()}; }
         function pick() { if (busy) return; picking = true; chosen = request(); dialog.close(); button.classList.add('mpt-picking'); viewport.style.cursor = 'crosshair'; notice('Prova da qui: clicca una casella di partenza. Esc annulla la scelta.'); }
         function finishPick() { picking = false; button.classList.remove('mpt-picking'); viewport.style.cursor = ''; notice(''); dialog.showModal(); $('x').focus(); }
         viewport.addEventListener('pointerdown', e => {

@@ -8,7 +8,9 @@
     let app,world,tilemap,grid,ink,markers,areaInk,changeInk,reviewCache,pastePreview,planKey='',eventSprites=[],paletteRecords=[],paletteSelection=null,paletteGeneration=0,visualGeneration=0,serial=0,materialIntent=0,prefabs=null,prefabInk=null;
     const bitmapCache=new Map(),palettes=new Map();let viewState=null;
     const library=window.ZiapMapMaterialLibrary.create({post,getStamp:libraryStamp,getMaterial:()=>state.brush?{brush:structuredClone(state.brush),fixed:!!state.fixedBrush}:null,use:useLibrary,thumbnail:libraryThumbnail,remember,viewChanged:view=>{$('prefab-panel').hidden=view!=='events';if(view==='events'&&['paste','select'].includes(state.tool))setTool('pencil');if(view==='events'){ink?.clear();if(state.area){state.area=null;drawArea();}}prefabs?.setActive(view==='events');if(state.map)controls();}});
+    const psychic=window.ZiapPsychicEditor.create({post,mapId:()=>state.mapId,assign:(event,id)=>prefabs.assignPuzzle(event,id),closed:()=>{if(prefabs?.active&&state.mapId)post({type:'prefabs',mapId:state.mapId});}});
     // Scheda «Eventi»: mentre è aperta i clic sulla mappa lavorano sui prefabbricati, non sui tile.
+    window.ZiapMapPrefabs.editor=psychic;
     prefabs=window.ZiapMapPrefabs.create({post,requestId:()=>++serial,
         ready:()=>!!state.model&&!state.loading&&!state.pending&&!state.safety.blocked&&!state.error&&state.review.view==='draft',
         mapId:()=>state.mapId,mapSize:()=>state.map||{width:0,height:0},occupied:p=>state.map.events.some(e=>e&&e.x===p.x&&e.y===p.y),
@@ -142,6 +144,7 @@
         if(sharedContext.receive(message))return;
         try{
             if(message.type==='library'||message.type==='libraryError'){library.receive(message);return;}
+            if(psychic.receive(message))return;
             if(message.type==='quotes'){notice(message.message);return;}
             if(message.type==='prefabs'){
                 applySafety(message.state?.safety);state.pending=false;applyEditing(message.state);

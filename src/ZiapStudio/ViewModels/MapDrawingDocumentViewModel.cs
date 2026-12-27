@@ -97,13 +97,76 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
     {
         var map=await Prefabs.MapAsync(ProjectPath,mapId);
         var quotes=ReadQuotes is null?null:await ReadQuotes(mapId);
-        var items=ZiapStudio.Services.Maps.MapPrefabService.Hookshots(map).Select(h=>new{id=h.Id,name=h.Name,x=h.X,y=h.Y,switchId=h.SwitchId,editable=h.Editable,removable=h.Removable,animated=h.Animated,
-            z=quotes?["events"]?[h.Id.ToString()]?["z"]?.GetValue<double>()??0}).ToArray();
-        return new{mapId,items,events=map["events"]!.DeepClone(),switches=await Prefabs.SwitchesAsync(ProjectPath),range=await Prefabs.RangeAsync(ProjectPath),
+        double Plane(int id)=>quotes?["events"]?[id.ToString()]?["z"]?.GetValue<double>()??0;
+        var psychic=await service.Psychic.LoadAsync(ProjectPath,usage:false);
+        var puzzles=psychic["puzzles"]!.AsArray().OfType<JsonObject>().ToList();
+        var valid=puzzles.Where(p=>p["valid"]!.GetValue<bool>()).Select(p=>(string)p["id"]!).ToHashSet(StringComparer.Ordinal);
+        var events=map["events"]!.AsArray();
+        var hooks=ZiapStudio.Services.Maps.MapPrefabService.Hookshots(map).Select(h=>(object)new{kind="hookshot",id=h.Id,name=h.Name,x=h.X,y=h.Y,switchId=h.SwitchId,editable=h.Editable,removable=h.Removable,animated=h.Animated,z=Plane(h.Id)});
+        var terminals=ZiapStudio.Services.Maps.MapPrefabService.Terminals(map).Select(h=>
+        {
+            var e=events[h.Id]!.AsObject();var record=ZiapStudio.Services.Maps.MapPrefabService.ReadTerminal(e)!;var image=e["pages"]![0]!["image"]!;
+            return (object)new{kind="psychic",id=h.Id,name=h.Name,x=h.X,y=h.Y,switchId=h.SwitchId,editable=h.Editable,removable=h.Removable,animated=h.Animated,z=Plane(h.Id),
+                puzzleId=record.PuzzleId,targetEventId=record.TargetEventId,channel=record.Channel,instanceId=record.InstanceId,
+                graphic=(string)image["characterName"]!,graphicIndex=image["characterIndex"]!.GetValue<int>(),
+                problems=ZiapStudio.Services.Maps.MapPrefabService.TerminalProblems(map,e,valid)};
+        });
+        var targets=events.OfType<JsonObject>().Where(e=>!ZiapStudio.Services.Maps.MapPrefabService.IsTerminal(e)).Select(e=>new{id=e["id"]!.GetValue<int>(),name=e["name"]!.GetValue<string>(),x=e["x"]!.GetValue<int>(),y=e["y"]!.GetValue<int>(),
+            channels=new[]{"A","B","C","D"}.Where(c=>ZiapStudio.Services.Maps.MapPrefabService.HasSwitchPage(e,c)).ToArray()}).ToArray();
+        return new{mapId,items=hooks.Concat(terminals).ToArray(),events=map["events"]!.DeepClone(),switches=await Prefabs.SwitchesAsync(ProjectPath),range=await Prefabs.RangeAsync(ProjectPath),
             traversal=!ZiapStudio.Services.Traversal.TraversalWorkspaceService.EngineNeedsNote(ProjectPath)
-                ||map["note"]?.GetValue<string>().Contains(ZiapStudio.Services.Traversal.TraversalWorkspaceService.Tag,StringComparison.OrdinalIgnoreCase)==true,selected};
+                ||map["note"]?.GetValue<string>().Contains(ZiapStudio.Services.Traversal.TraversalWorkspaceService.Tag,StringComparison.OrdinalIgnoreCase)==true,selected,
+            psychic=new{supported=psychic["supported"]!.GetValue<bool>(),reason=(string)psychic["reason"]!,
+                puzzles=puzzles.Select(p=>new{id=(string)p["id"]!,title=(string)p["title"]!,valid=p["valid"]!.GetValue<bool>(),baseline=p["baseline"]!.GetValue<bool>(),rings=p["definition"]!["rings"]!.AsArray().Count}).ToArray(),
+                targets,graphics=service.CharacterSheets(ProjectPath)}};
     }
-    /// <summary>Aggiunge, cambia o toglie un Hookshot. Restituisce l'ID dell'evento.</summary>
+    private CancellationTokenSource? _solving;
+    /// <summary>Catalogo, verifica, generazione e scrittura dei rompicapi: la pagina non decide nulla da sola.</summary>
+    public async Task<JsonObject> PsychicAsync(JsonObject request)
+    {
+        var action=request["action"]!.GetValue<string>();var response=new JsonObject{["type"]="psychic",["action"]=action,["seq"]=request["seq"]?.DeepClone()};
+        try
+        {
+            switch(action)
+            {
+                case "catalog":response["catalog"]=await service.Psychic.LoadAsync(ProjectPath);break;
+                case "check":case "generate":
+                    _solving?.Cancel();_solving=new CancellationTokenSource(TimeSpan.FromSeconds(20));var cancel=_solving.Token;
+                    var draft=request["puzzle"]!.AsObject().DeepClone().AsObject();
+                    if(action=="generate")
+                    {
+                        // Fasi provvisorie diverse dal bersaglio: la validazione non deve rifiutare «parte già risolto».
+                        foreach(var ring in draft["rings"]!.AsArray())ring!["phase"]=(ring["target"]!.GetValue<int>()+1)%8;
+                        var errors=ZiapStudio.Services.Maps.PsychicResonanceModel.Validate(draft);
+                        if(errors.Count>0){response["error"]=string.Join(" ",errors);break;}
+                        var seed=request["seed"]!.GetValue<int>();var difficulty=(string)draft["difficulty"]!;
+                        var made=await Task.Run(()=>ZiapStudio.Services.Maps.PsychicResonanceModel.Generate(draft,difficulty,seed,cancel),cancel);
+                        response["success"]=made.Success;response["message"]=made.Message;response["moves"]=made.Moves;response["longest"]=made.Longest;
+                        if(made.Phases is not null)response["phases"]=new JsonArray(made.Phases.Select(p=>(JsonNode)p).ToArray());
+                    }
+                    else
+                    {
+                        var title=request["title"]?.GetValue<string>()??"";
+                        var (errors,moves)=await Task.Run(()=>ZiapStudio.Services.Maps.PsychicResonanceCatalogService.Check(draft,title,cancel),cancel);
+                        response["errors"]=new JsonArray(errors.Select(e=>(JsonNode)e).ToArray());response["moves"]=moves;
+                        if(moves is { } m)response["category"]=ZiapStudio.Services.Maps.PsychicResonanceModel.Difficulties[ZiapStudio.Services.Maps.PsychicResonanceModel.CategoryOf(m)];
+                    }
+                    break;
+                case "save":
+                    service.Safety.AssertEditable();
+                    response["id"]=await service.Psychic.SaveAsync(ProjectPath,request["puzzle"]!.AsObject(),request["title"]!.GetValue<string>(),request["hash"]!.GetValue<string>());
+                    response["catalog"]=await service.Psychic.LoadAsync(ProjectPath);break;
+                case "delete":
+                    await service.Psychic.DeleteAsync(ProjectPath,request["id"]!.GetValue<string>(),request["hash"]!.GetValue<string>());
+                    response["catalog"]=await service.Psychic.LoadAsync(ProjectPath);break;
+                default:throw new InvalidOperationException("Comando sconosciuto.");
+            }
+        }
+        catch(OperationCanceledException){response["cancelled"]=true;}
+        catch(Exception e){response["error"]=e.Message;}
+        return response;
+    }
+    /// <summary>Aggiunge, cambia o toglie un prefabbricato. Restituisce l'ID dell'evento.</summary>
     public async Task<int> EditPrefabAsync(int mapId,JsonObject request)
     {
         service.Safety.AssertEditable();
@@ -113,17 +176,19 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
         var map=await Prefabs.MapAsync(ProjectPath,mapId);
         int width=map["width"]!.GetValue<int>(),height=map["height"]!.GetValue<int>();
         var operation=request["op"]!.GetValue<string>();
+        var psychic=request["kind"]?.GetValue<string>()=="psychic";
         var id=operation=="add"?ZiapStudio.Services.Maps.MapPrefabService.FreeId(map):request["id"]!.GetValue<int>();
         var events=map["events"]!.AsArray();
         var before=operation=="add"?null:(id>0&&id<events.Count?events[id] as JsonObject:null)??throw new InvalidOperationException("L'evento non c'è più: ricarica la mappa.");
-        if(before is not null&&!ZiapStudio.Services.Maps.MapPrefabService.IsHookshot(before))throw new InvalidOperationException("Quell'evento non è un Hookshot.");
+        if(before is not null&&!(psychic?ZiapStudio.Services.Maps.MapPrefabService.IsTerminal(before):ZiapStudio.Services.Maps.MapPrefabService.IsHookshot(before)))
+            throw new InvalidOperationException("Quell'evento non è un prefabbricato di questo tipo.");
         var quotes=ReadQuotes is null?null:await ReadQuotes(mapId);
         var planeBefore=quotes?["events"]?[id.ToString()]?.DeepClone();
         JsonObject? after=null;JsonNode? planeAfter=null;
         if(operation=="remove")
         {
-            if(!ZiapStudio.Services.Maps.MapPrefabService.Hookshots(map).Single(h=>h.Id==id).Removable)
-                throw new InvalidOperationException("Questo evento ha altro oltre all'Hookshot: toglilo da RPG Maker.");
+            var items=psychic?ZiapStudio.Services.Maps.MapPrefabService.Terminals(map):ZiapStudio.Services.Maps.MapPrefabService.Hookshots(map);
+            if(!items.Single(h=>h.Id==id).Removable)throw new InvalidOperationException("Questo evento ha altro oltre al prefabbricato: toglilo da RPG Maker.");
         }
         else
         {
@@ -132,7 +197,29 @@ public sealed class MapDrawingDocumentViewModel(MapDrawingWorkspaceDocument docu
             if(!double.IsFinite(z)||z is < 0 or > 4096)throw new InvalidOperationException("La quota va da 0 a 4096 pixel.");
             if(events.OfType<JsonObject>().Any(e=>e["id"]!.GetValue<int>()!=id&&e["x"]!.GetValue<int>()==x&&e["y"]!.GetValue<int>()==y))
                 throw new InvalidOperationException("In quella casella c'è già un evento.");
-            after=operation=="add"?ZiapStudio.Services.Maps.MapPrefabService.NewHookshot(id,name,x,y,switchId,animated??true):ZiapStudio.Services.Maps.MapPrefabService.Updated(before!,name,x,y,switchId,animated);
+            if(psychic)
+            {
+                if(before is not null&&!ZiapStudio.Services.Maps.MapPrefabService.IsPureTerminal(before))
+                    throw new InvalidOperationException("Questo terminale ha contenuti aggiunti in RPG Maker: si modifica da lì.");
+                var puzzleId=request["puzzleId"]!.GetValue<string>();var target=request["targetEventId"]?.GetValue<int>();var channel=request["channel"]?.GetValue<string>();
+                var old=before is null?null:ZiapStudio.Services.Maps.MapPrefabService.ReadTerminal(before);
+                // Si controlla ciò che si sta assegnando: uno spostamento non resta bloccato da un problema preesistente.
+                if(old is null||old.PuzzleId!=puzzleId)
+                {
+                    var catalog=await service.Psychic.LoadAsync(ProjectPath,usage:false);
+                    if(!catalog["supported"]!.GetValue<bool>())throw new InvalidOperationException((string)catalog["reason"]!);
+                    if(!catalog["puzzles"]!.AsArray().Any(p=>p!["id"]!.GetValue<string>()==puzzleId&&p["valid"]!.GetValue<bool>()))throw new InvalidOperationException("Scegli un rompicapo valido.");
+                }
+                if(target is { } t&&(old is null||old.TargetEventId!=t||old.Channel!=channel))
+                {
+                    if(t==id||t<=0||t>=events.Count||events[t] is not JsonObject other)throw new InvalidOperationException("Scegli un evento della mappa diverso dal terminale.");
+                    if(channel is null||!ZiapStudio.Services.Maps.MapPrefabService.HasSwitchPage(other,channel))
+                        throw new InvalidOperationException($"L'evento «{other["name"]}» non ha una pagina con Self Switch {channel}: aggiungila in RPG Maker o scegli un altro evento.");
+                }
+                after=ZiapStudio.Services.Maps.MapPrefabService.Terminal(before,id,name,x,y,switchId,animated,old?.InstanceId??ZiapStudio.Services.Maps.MapPrefabService.NewInstanceId(),
+                    puzzleId,target,channel,request["graphic"]?.GetValue<string>()??ZiapStudio.Services.Maps.MapPrefabService.TerminalImage,request["graphicIndex"]?.GetValue<int>()??0);
+            }
+            else after=operation=="add"?ZiapStudio.Services.Maps.MapPrefabService.NewHookshot(id,name,x,y,switchId,animated??true):ZiapStudio.Services.Maps.MapPrefabService.Updated(before!,name,x,y,switchId,animated);
             if(z!=0||planeBefore is not null)
             {
                 var plane=planeBefore?.DeepClone() as JsonObject??new JsonObject();

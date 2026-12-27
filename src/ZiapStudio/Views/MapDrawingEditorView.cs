@@ -91,6 +91,22 @@ public sealed class MapDrawingEditorView : UserControl
         if(message is not null)Post(new{type="quotes",message});
         if(_model!.PrefabsChanged){_model.PrefabsChanged=false;var map=_model.SelectedMapId;var data=await _model.PrefabsAsync(map);if(generation==_generation)Post(new{type="prefabs",data,state=_model.EditingState()});}
     }
+    // «Prova rompicapo»: la bozza va solo nella sessione temporanea, sulla mappa aperta.
+    private async Task<JsonObject> PsychicTrialAsync(JsonObject m)
+    {
+        var request=new JsonObject{["type"]="mapPlaytest",["action"]="launch",["mapId"]=m["mapId"]!.DeepClone()};
+        try
+        {
+            var scene=await _model!.PlaytestSceneAsync(m["mapId"]!.GetValue<int>());
+            var presets=await new ZiapStudio.Services.Maps.MapPlaytestService().LoadAsync(_model.Document.ProjectPath);
+            request["x"]=scene.Map["width"]!.GetValue<int>()/2;request["y"]=scene.Map["height"]!.GetValue<int>()/2;request["direction"]=2;
+            request["actorId"]=presets["defaultActorId"]!.DeepClone();request["switches"]=new JsonObject();request["variables"]=new JsonObject();
+            request["psychic"]=new JsonObject{["open"]=true,["puzzle"]=m["puzzle"]!.DeepClone(),["title"]=m["title"]?.DeepClone()};
+            var response=await MapPlaytestHost.HandleAsync(_model.Document.ProjectPath,request,_model.PlaytestSceneAsync);
+            return new(){["type"]="psychic",["action"]="try",["error"]=response["error"]?.DeepClone(),["folder"]=response["folder"]?.DeepClone()};
+        }
+        catch(Exception e){return new(){["type"]="psychic",["action"]="try",["error"]=e.Message};}
+    }
     private async void Message(object? sender,CoreWebView2WebMessageReceivedEventArgs args)
     {
         if(_model is null||_closed)return;var generation=_generation;int? request=null;
@@ -115,6 +131,9 @@ public sealed class MapDrawingEditorView : UserControl
                     catch(Exception e){if(generation==_generation)Post(new{type="libraryError",message=e.Message});}
                     break;
                 case "prefabs":var listed=await _model.PrefabsAsync(m["mapId"]!.GetValue<int>());if(generation==_generation)Post(new{type="prefabs",data=listed,state=_model.EditingState()});break;
+                case "psychic":var answer=await _model.PsychicAsync(m);if(generation==_generation)Post(answer);break;
+                case "psychicTry":
+                    var trial=await PsychicTrialAsync(m);if(generation==_generation)Post(trial);break;
                 case "prefabEdit":
                     var prefabMap=m["mapId"]!.GetValue<int>();var prefabId=await _model.EditPrefabAsync(prefabMap,m["change"]!.AsObject());
                     var changed=await _model.PrefabsAsync(prefabMap,m["change"]!["op"]!.GetValue<string>()=="remove"?null:prefabId);

@@ -34,5 +34,27 @@
         // A map test must not overwrite save slots, autosaves, or global save metadata.
         DataManager.saveGame = () => Promise.resolve(false);
         StorageManager.saveObject = () => Promise.resolve();
+        if (preview.psychic) preparePsychic(preview.psychic);
     };
+    // Risonanza Psichica (contratto v1): bozza e gadget esistono solo in questo processo.
+    function preparePsychic(test) {
+        const resonance = window.FHD && FHD.PsychicResonance, terminals = window.FHD && FHD.PsychicTerminals;
+        if (!resonance || !terminals) throw Error('Il progetto non ha il runtime di Risonanza Psichica.');
+        terminals.testSession = true;
+        const puzzle = test.puzzle;
+        if (puzzle) {
+            const database = resonance.database();
+            database.puzzles = database.puzzles.filter(entry => entry.id !== puzzle.id && entry.order !== puzzle.order).concat(puzzle);
+            resonance.titleOverrides[puzzle.titleKey] = test.title;
+        }
+        let pending = !!(test.grant || test.open);
+        const update = Scene_Map.prototype.update;
+        Scene_Map.prototype.update = function() {
+            update.call(this);
+            if (!pending || !this.isActive() || SceneManager.isSceneChanging()) return;
+            pending = false;
+            if (test.grant) terminals.grant();
+            if (test.open && puzzle) resonance.open(puzzle.id);
+        };
+    }
 })();
