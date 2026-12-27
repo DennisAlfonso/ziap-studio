@@ -11,6 +11,9 @@ namespace ZiapStudio.Services.Maps;
 
 public sealed record MapPrefabItem(int Id, string Name, int X, int Y, int? SwitchId, bool Editable, bool Removable, bool Animated);
 
+/// <summary>Il record di un terminale Risonanza Psichica letto dai commenti dell'evento (contratto v1).</summary>
+public sealed record PsychicTerminalRecord(string InstanceId, string PuzzleId, int? TargetEventId, string? Channel, bool Supported);
+
 /// <summary>
 /// Eventi prefabbricati di Disegno. È l'unico punto in cui lo Studio scrive in MapNNN.json da Disegno: cambia
 /// soltanto l'elemento dell'evento toccato, il resto del file resta byte per byte.
@@ -21,6 +24,8 @@ public sealed class MapPrefabService(FileSystemService files, AtomicJsonFileWrit
     public const string HookshotComment = "CGMZDT hookshot";
     public const string HookshotImage = "GadgetWeapon/$Tool_Stake";
     public const int DefaultRange = 8;
+    public const string TerminalHeader = "FHD_PsychicTerminal v1";
+    public const string TerminalImage = "!Crystal";
     private static readonly JsonSerializerOptions Compact = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static string MapFile(string root, int mapId) => Path.Combine(root, "data", $"Map{mapId:000}.json");
     private static JsonNode Parse(byte[] bytes) => JsonNode.Parse(bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? bytes.AsSpan(3) : bytes.AsSpan())!;
@@ -31,6 +36,88 @@ public sealed class MapPrefabService(FileSystemService files, AtomicJsonFileWrit
         e["pages"]!.AsArray().OfType<JsonObject>().SelectMany(p => p["list"]!.AsArray().OfType<JsonObject>());
     private static bool IsComment(JsonObject c) => c["code"]!.GetValue<int>() is 108 or 408;
     public static bool IsHookshot(JsonObject e) => Commands(e).Any(c => IsComment(c) && c["parameters"]![0]!.ToString().Trim() == HookshotComment);
+
+    private static List<string> FirstPageComments(JsonObject e) => ((e["pages"] as JsonArray)?.FirstOrDefault()?["list"] as JsonArray)?.OfType<JsonObject>()
+        .Where(IsComment).Select(c => c["parameters"]![0]!.ToString().Trim()).ToList() ?? [];
+
+    /// <summary>null se l'evento non è un terminale.</summary>
+    public static PsychicTerminalRecord? ReadTerminal(JsonObject e)
+    {
+        var lines = FirstPageComments(e);
+        var start = lines.FindIndex(l => l.StartsWith("FHD_PsychicTerminal", StringComparison.Ordinal));
+        if (start < 0) return null;
+        string Value(string key) => lines.Skip(start + 1).FirstOrDefault(l => l.StartsWith(key + ":", StringComparison.Ordinal))?[(key.Length + 1)..].Trim() ?? "";
+        var target = Regex.Match(Value("target"), "^([0-9]+) ([A-D])$");
+        return new(Value("instance"), Value("puzzle"), target.Success ? int.Parse(target.Groups[1].Value) : null,
+            target.Success ? target.Groups[2].Value : null, lines[start] == TerminalHeader);
+    }
+
+    public static bool IsTerminal(JsonObject e) => ReadTerminal(e) is not null;
+
+    /// <summary>Puro: una pagina sola con i commenti del record e lo Script vuoto. Solo questi si cambiano da qui.</summary>
+    public static bool IsPureTerminal(JsonObject e) => e["pages"]!.AsArray().Count == 1 && ReadTerminal(e) is { Supported: true } && Commands(e).All(c =>
+        c["code"]!.GetValue<int>() == 0 || c["code"]!.GetValue<int>() == 355 && string.IsNullOrWhiteSpace(c["parameters"]![0]!.ToString()) ||
+        IsComment(c) && Regex.IsMatch(c["parameters"]![0]!.ToString().Trim(), "^(FHD_PsychicTerminal v1|(instance|puzzle|target):.*)$"));
+
+    public static string NewInstanceId() => "pr-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+
+    private static JsonArray TerminalCommands(string instanceId, string puzzleId, int? targetEventId, string? channel)
+    {
+        JsonObject Command(int code, params JsonNode?[] parameters) => new() { ["code"] = code, ["indent"] = 0, ["parameters"] = new JsonArray(parameters) };
+        var target = targetEventId is { } id ? $"{id} {channel}" : "none";
+        return [Command(108, TerminalHeader), Command(408, "instance: " + instanceId), Command(408, "puzzle: " + puzzleId),
+            Command(408, "target: " + target), Command(355, ""), Command(0)];
+    }
+
+    /// <summary>Scrive il record e la grafica in un terminale puro (o nuovo); nome, posto e interruttore come ogni prefabbricato.</summary>
+    public static JsonObject Terminal(JsonObject? source, int id, string name, int x, int y, int? switchId, bool? animated,
+        string instanceId, string puzzleId, int? targetEventId, string? channel, string graphic, int graphicIndex)
+    {
+        if (!Regex.IsMatch(instanceId, "^pr-[0-9a-f]{16}$")) throw new InvalidOperationException("Identificatore del terminale non valido.");
+        if (!Regex.IsMatch(puzzleId, "^[A-Za-z][A-Za-z0-9_-]*$")) throw new InvalidOperationException("Scegli un rompicapo.");
+        if (targetEventId is not null && channel is not ("A" or "B" or "C" or "D")) throw new InvalidOperationException("Scegli il Self Switch del collegamento.");
+        if (graphic.Length is 0 or > 100 || graphic.Contains('\\') || graphic.Contains("..") || graphic.StartsWith('/')) throw new InvalidOperationException("Grafica non valida.");
+        if (graphicIndex is < 0 or > 7) throw new InvalidOperationException("Grafica non valida.");
+        var e = source?.DeepClone().AsObject();
+        if (e is null)
+        {
+            e = NewHookshot(id, name, x, y, null, false);
+            var page = e["pages"]![0]!.AsObject();
+            page["directionFix"] = true; page["stepAnime"] = false;
+        }
+        var first = e["pages"]![0]!.AsObject();
+        first["list"] = TerminalCommands(instanceId, puzzleId, targetEventId, channel);
+        first["image"]!["characterName"] = graphic; first["image"]!["characterIndex"] = graphicIndex;
+        return Updated(e, name, x, y, switchId, animated);
+    }
+
+    public static IReadOnlyList<MapPrefabItem> Terminals(JsonObject map) => map["events"]!.AsArray().OfType<JsonObject>().Where(IsTerminal).Select(e =>
+    {
+        var pages = e["pages"]!.AsArray(); var single = pages.Count == 1; var conditions = pages[0]!["conditions"]!; var pure = IsPureTerminal(e);
+        return new MapPrefabItem(e["id"]!.GetValue<int>(), e["name"]!.GetValue<string>(), e["x"]!.GetValue<int>(), e["y"]!.GetValue<int>(),
+            single && conditions["switch1Valid"]!.GetValue<bool>() ? conditions["switch1Id"]!.GetValue<int>() : null, pure, pure,
+            pages[0]!["stepAnime"]?.GetValue<bool>() == true);
+    }).ToList();
+
+    /// <summary>Problemi di un terminale sulla sua mappa; elenco vuoto se è collegato bene (o senza collegamento).</summary>
+    public static IReadOnlyList<string> TerminalProblems(JsonObject map, JsonObject e, IReadOnlySet<string> validPuzzles)
+    {
+        var record = ReadTerminal(e)!; var problems = new List<string>();
+        if (!record.Supported) problems.Add("Versione del terminale non supportata.");
+        var events = map["events"]!.AsArray();
+        if (events.OfType<JsonObject>().Any(o => o["id"]!.GetValue<int>() != e["id"]!.GetValue<int>() && ReadTerminal(o)?.InstanceId == record.InstanceId))
+            problems.Add("Identità ripetuta (copia incollata in RPG Maker): duplicalo da qui ed elimina la copia.");
+        if (!validPuzzles.Contains(record.PuzzleId)) problems.Add("Il rompicapo assegnato manca o non è valido.");
+        if (record.TargetEventId is { } target)
+        {
+            if (target >= events.Count || events[target] is not JsonObject other) problems.Add($"L'evento collegato {target} non c'è più.");
+            else if (!HasSwitchPage(other, record.Channel!)) problems.Add($"L'evento «{other["name"]}» non ha una pagina con Self Switch {record.Channel}.");
+        }
+        return problems;
+    }
+
+    public static bool HasSwitchPage(JsonObject e, string channel) => e["pages"]!.AsArray().Any(p =>
+        p!["conditions"]!["selfSwitchValid"]!.GetValue<bool>() && p["conditions"]!["selfSwitchCh"]!.GetValue<string>() == channel);
 
     public static IReadOnlyList<MapPrefabItem> Hookshots(JsonObject map) => map["events"]!.AsArray().OfType<JsonObject>().Where(IsHookshot).Select(e =>
     {

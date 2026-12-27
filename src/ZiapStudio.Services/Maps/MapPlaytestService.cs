@@ -110,6 +110,21 @@ public sealed class MapPlaytestService(ProjectWriteCoordinator? writes = null)
         Directory.CreateDirectory(folder);
         var preview = new JsonObject { ["runtimePath"] = Path.Combine(assetsRoot, "EditorUi/map-playtest-runtime.js"), ["actorId"] = actorId,
             ["switches"] = request["switches"]?.DeepClone() ?? new JsonObject(), ["variables"] = request["variables"]?.DeepClone() ?? new JsonObject() };
+        if (request["psychic"] is JsonObject psychic)
+        {
+            var test = new JsonObject { ["grant"] = psychic["grant"]?.GetValue<bool>() == true, ["open"] = psychic["open"]?.GetValue<bool>() == true };
+            if (psychic["puzzle"] is JsonObject draft)
+            {
+                var puzzle = draft.DeepClone().AsObject();
+                if (string.IsNullOrEmpty(puzzle["id"]?.GetValue<string>())) { puzzle["id"] = "rp-draft"; puzzle["titleKey"] = "rpDraftTitle"; puzzle["order"] = 9999; }
+                var title = psychic["title"]?.GetValue<string>();
+                if (string.IsNullOrWhiteSpace(title)) title = "Bozza";
+                var (errors, _) = PsychicResonanceCatalogService.Check(puzzle, title);
+                if (errors.Count > 0) throw new InvalidOperationException(string.Join(" ", errors));
+                test["puzzle"] = puzzle; test["title"] = title;
+            }
+            preview["psychic"] = test;
+        }
         async Task Write(string name, JsonObject value) { var path = Path.Combine(folder, name + ".json"); await File.WriteAllTextAsync(path, value.ToJsonString(Options)); preview[name + "Path"] = path; }
         await Write("map", scene.Map);
         if (scene.Maps is not null) { await Write("maps", scene.Maps); preview["mapsRuntimePath"] = Path.Combine(assetsRoot, "MapRuntime/ZDP_FusionMaps.js"); }
