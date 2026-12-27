@@ -55,6 +55,12 @@ La sessione può essere avviata entro 15 minuti. Il punto iniziale del progetto,
 i file nativi MZ e i dati pubblicati restano invariati. Salvataggi manuali,
 autosave e scritture di StorageManager sono disabilitati nel processo temporaneo.
 
+## Risonanza Psichica
+
+La sessione può portare `mapPreview.psychic`: `grant` concede l'Accordatore Psichico (spunta in «Prova da qui»),
+`open` con `puzzle` e `title` apre subito la scena con la bozza («Prova rompicapo» dell'editor). Il protocollo resta
+`ZIAP_MAP_PLAYTEST_V1`; il contratto è in [PsychicResonanceAuthoringContract.md](PsychicResonanceAuthoringContract.md).
+
 ## Verifica
 
 `MapPlaytestTests` copre persistenza e conflitti dei preset, OFF/zero, input non

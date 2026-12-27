@@ -312,6 +312,9 @@ Accanto a Palette e Biblioteca. Mentre è aperta, i clic sulla mappa lavorano su
   portata letta dai parametri di `CGMZ_DungeonTools`. Vengono elencati anche quelli creati in RPG Maker.
 - **Schede:** come quelle degli stampi, con la grafica dell’evento; gli eventi «passo-passo» sono animati nella scheda e
   sulla mappa (spunta «Animazioni»). I nuovi Hookshot nascono animati.
+- **Risonanza Psichica** (FHD): terminale che apre un rompicapo e, risolto, attiva il Self Switch di un altro evento.
+  Catalogo, editor visuale, generazione e prova sono nella stessa scheda: vedi
+  [PsychicResonanceEditor.md](PsychicResonanceEditor.md). Disattivato, con il motivo, se il progetto non ha il plugin.
 - **È l’unica scrittura di Disegno in `MapNNN.json`:** cambia solo l’elemento di quell’evento, subito (non è una bozza),
   con RPG Maker chiuso. Annulla e Ripeti valgono anche per questi passi.
 - Eventi con più pagine: condizioni ed eliminazione restano a RPG Maker; con altri comandi non si eliminano da qui.
