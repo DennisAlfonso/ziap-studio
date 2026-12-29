@@ -1,0 +1,22 @@
+{
+  "$schema": "./manifest.schema.json",
+  "schemaVersion": 1,
+  "appId": "ziap-studio",
+  "channel": "stable",
+  "version": "0.8.0",
+  "build": 14,
+  "publishedAt": "2026-12-29T16:58:22Z",
+  "releaseNotes": "# ZIAP Studio 0.8.0 · build 14\n\n- **Classi (nuova):** leggi e modifica abilità e stati delle classi, con anteprima prima del\n  salvataggio, catalogo delle formule e matematica visibile anche senza rete.\n  Nota: le abilità di Edre non sono ancora interpretate del tutto; alcuni parametri nuovi\n  non si modificano da qui.\n- **Quote (nuova):** superfici, rampe, pareti, cadute tra mappe, punti sicuri, pali per il rampino\n  e piattaforme mobili, con stima di cosa si raggiunge. Non servono più note sulla mappa.\n- **Disegno:** i timbri portano con sé superfici e pareti; nuova scheda **Eventi** con il rampino\n  pronto e le immagini animate.\n- **Risonanza psichica (in prova):** terminali, editor del rompicapo e prova in gioco.\n- **Esplora progetto:** quattro sezioni, ricerca nel progetto e tutti i plugin.\n- **Illuminazione:** anteprima a 21:9, 2,4:1 e 16:10 oltre al formato del progetto.\n",
+  "minimumWindowsBuild": 19041,
+  "minimumUpdaterVersion": "1.0.0",
+  "packages": [
+    {
+      "rid": "win-x64",
+      "format": "zip",
+      "fileName": "ZIAP-Studio-0.8.0-win-x64.zip",
+      "size": 126337236,
+      "sha256": "a58eab1841e368789245e33b3ce91684d26192a1d833990983413ead5e34cab9",
+      "archiveRoot": "ZIAP-Studio-0.8.0-win-x64"
+    }
+  ]
+}

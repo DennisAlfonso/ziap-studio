@@ -3,20 +3,20 @@
   "schemaVersion": 1,
   "appId": "ziap-studio",
   "channel": "stable",
-  "version": "0.7.1",
-  "build": 13,
-  "publishedAt": "2026-12-14T22:33:38Z",
-  "releaseNotes": "# ZIAP Studio 0.7.1 · build 13\n\n- **Disegno:** quando una mappa o un tileset cambiano fuori da Studio, la barra dice cosa è\n  cambiato e permette di **riallineare** il disegno alle sorgenti attuali o di **scartarlo**,\n  con una copia di sicurezza. Prima la mappa restava bloccata anche dopo il riavvio.\n- **Applica nel gioco:** un tileset modificato e usato da più mappe non blocca più la pubblicazione.\n- **Prova da qui:** il personaggio parte visibile anche nei giochi che iniziano trasparenti.\n- **Aspetto personaggio → Armi:** ora mostra cosa manca da disegnare, con filtri, ricerca e prova\n  al clic. I livelli marcati come accessorio non contano e i bonus dei set non sono più scudi.\n",
+  "version": "0.8.0",
+  "build": 14,
+  "publishedAt": "2026-12-29T16:58:22Z",
+  "releaseNotes": "# ZIAP Studio 0.8.0 · build 14\n\n- **Classi (nuova):** leggi e modifica abilità e stati delle classi, con anteprima prima del\n  salvataggio, catalogo delle formule e matematica visibile anche senza rete.\n  Nota: le abilità di Edre non sono ancora interpretate del tutto; alcuni parametri nuovi\n  non si modificano da qui.\n- **Quote (nuova):** superfici, rampe, pareti, cadute tra mappe, punti sicuri, pali per il rampino\n  e piattaforme mobili, con stima di cosa si raggiunge. Non servono più note sulla mappa.\n- **Disegno:** i timbri portano con sé superfici e pareti; nuova scheda **Eventi** con il rampino\n  pronto e le immagini animate.\n- **Risonanza psichica (in prova):** terminali, editor del rompicapo e prova in gioco.\n- **Esplora progetto:** quattro sezioni, ricerca nel progetto e tutti i plugin.\n- **Illuminazione:** anteprima a 21:9, 2,4:1 e 16:10 oltre al formato del progetto.\n",
   "minimumWindowsBuild": 19041,
   "minimumUpdaterVersion": "1.0.0",
   "packages": [
     {
       "rid": "win-x64",
       "format": "zip",
-      "fileName": "ZIAP-Studio-0.7.1-win-x64.zip",
-      "size": 125029159,
-      "sha256": "6f4060a97d4bb3302f730d149538b235277a29f4294ead24d4a2781e3260a48b",
-      "archiveRoot": "ZIAP-Studio-0.7.1-win-x64"
+      "fileName": "ZIAP-Studio-0.8.0-win-x64.zip",
+      "size": 126337236,
+      "sha256": "a58eab1841e368789245e33b3ce91684d26192a1d833990983413ead5e34cab9",
+      "archiveRoot": "ZIAP-Studio-0.8.0-win-x64"
     }
   ]
 }
