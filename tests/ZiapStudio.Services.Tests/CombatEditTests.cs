@@ -780,6 +780,24 @@ public sealed class CombatEditTests : IDisposable
         Assert.NotEqual(_real, _copy.RootPath);
     }
 
+    [FusionProjectFact]
+    public async Task Edre_PercentagesMultiplierListsAndWalls_AreEditedInTheirStoredForm()
+    {
+        var (store, editor) = await OpenAsync();
+        var workspace = await LoadAsync(store);
+        var damage = AllFields(workspace).First(field => field.Edit?.Key == "Skills:58:tag:FHD_SEQUENCE_DAMAGE").Edit!;
+        Assert.Equal(("numbers", "%"), (damage.Control, damage.Unit));
+        Assert.StartsWith("100, ", damage.Value);
+
+        Assert.True((await editor.ApplyAsync(workspace,
+            [Change(damage.Key, "100, 150, 300"), Change("Skills:51:tag:FHD_WALL_HP_RATE", "30"), Change("Skills:58:prop:damage.elementId", "0")], "Edre")).CanApply);
+        Assert.True((await store.SaveAllAsync()).IsSuccess);
+
+        var skills = File.ReadAllText(Path_("data/Skills.json"));
+        Assert.Contains("<FHD_SEQUENCE_DAMAGE:1,1.5,3>", skills);
+        Assert.Contains("<FHD_WALL_HP_RATE:0.3>", skills);
+    }
+
     // ---- Copertura dei coefficienti numerici ---------------------------------------------------------
 
     private static readonly System.Text.RegularExpressions.Regex NumericTag = new(@"^<(?<name>[A-Za-z_0-9]+):\s*(?<value>-?\d+(\.\d+)?(,\s*-?\d+(\.\d+)?)*)>\s*$");
@@ -814,9 +832,10 @@ public sealed class CombatEditTests : IDisposable
             "FHD_CONVERGENCE_MARK", "FHD_SPIRIT_DATA", "FHD_SELF_STATE_ON_CAST", "FHD_WHISPER_DATA", "FHD_SINGLE_PRIMARY", "FHD_WHISPER_PRECAST",
             "FHD_SWEEP_VISUAL_RADIUS", "FHD_GUARANTEED_CRITICAL", "FHD_SPIRIT_MARK", "FHD_SPIRIT_REQUIRED_STATE", "FHD_WHISPER_REQUIRED_STATE",
             "FHD_DAMAGE_IMMUNITY", "FHD_DEBUFF_IMMUNITY", "FHD_CLEANSE_DEBUFFS", "FHD_CONFUSION", "FHD_MOVEMENT_LOCK", "FHD_RESOURCE_CONVERSION", "FHD_PROPORTIONAL_HP",
+            "FHD_GOLEM_PREFAB", "FHD_RETALIATE_SKILL", "FHD_CRYSTAL_STATE",   // Edre: riferimenti e interruttori
             "FHD_PROJECTILE_ARRIVAL_SNAP",   // PAB.6.13a: interruttore del proiettile, non un coefficiente
             "FHD_BUBBLE_AIMED", "FHD_BUBBLE_ONLY_ASSIGNED", "FHD_NO_RENEW", "FHD_ONE_CHECK_PER_CAST" };   // PAB.6.14a: interruttori delle bolle e dello stato 107
-        var missing = (await UncoveredNumbersAsync()).Where(entry => !structural.Any(name => entry.Contains($"<{name}:")) && !entry.StartsWith("States #101 <FHD_DOT_")).ToArray();
+        var missing = (await UncoveredNumbersAsync()).Where(entry => !structural.Any(name => entry.Contains($"<{name}:")) && !entry.StartsWith("States #101 <FHD_DOT_") && !entry.StartsWith("States #259 <FHD_DOT_")).ToArray();
         if (Environment.GetEnvironmentVariable("FCA2C_COVERAGE_OUT") is { Length: > 0 } output) File.WriteAllLines(output, missing);
         Assert.Empty(missing);
     }
@@ -972,7 +991,7 @@ public sealed class CombatEditTests : IDisposable
         // Stati: Sussurro, Frattura, Annegamento e potenziamenti hanno la loro sezione.
         foreach (var (state, model) in new[] { (103, "whisper"), (104, "fracture"), (107, "ressaw.drowning"), (114, "buff.traits"), (101, "dot.priority") })
             Assert.Contains(workspace.States.Single(entry => entry.Id == state).Formulas, application => application.ModelId == model);
-        Assert.Empty(workspace.Classes.Where(entry => entry.Id >= 3).SelectMany(entry => entry.Abilities));     // Edre e Dniw: nessuna formula inventata
+        Assert.Empty(workspace.Classes.Where(entry => entry.Id >= 4).SelectMany(entry => entry.Abilities));     // Dniw: nessuna formula inventata
         if (Environment.GetEnvironmentVariable("FCA_FORMULA_MATRIX_OUT") is { Length: > 0 } output)
         {
             var builder = new StringBuilder("| Elemento | Modelli (classificazione · bilanciamento) |\n| --- | --- |\n");
@@ -1128,7 +1147,7 @@ public sealed class CombatEditTests : IDisposable
         var (store, _) = await OpenAsync();
         var workspace = await LoadAsync(store);
         var abilities = workspace.Classes.SelectMany(entry => entry.Abilities).OrderBy(ability => ability.Id).ToArray();
-        Assert.Equal(new[] { 31, 32, 33, 34, 35, 36, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48 }, abilities.Select(ability => ability.Id));
+        Assert.Equal(new[] { 31, 32, 33, 34, 35, 36, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 51, 52, 53, 54, 55, 56, 57, 58 }, abilities.Select(ability => ability.Id));
         var builder = new StringBuilder();
         foreach (var ability in abilities)
         {

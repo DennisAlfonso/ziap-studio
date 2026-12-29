@@ -159,12 +159,13 @@ public sealed partial class CombatWorkspaceTests
         Assert.Equal([1, 2, 3, 4], workspace.Classes.Select(entry => entry.Id));
         Assert.Equal([31, 32, 33, 34, 35, 36, 37, 38], workspace.Classes[0].Abilities.Select(ability => ability.Id));
         Assert.Equal([41, 42, 43, 44, 45, 46, 47, 48], workspace.Classes[1].Abilities.Select(ability => ability.Id));
-        Assert.All(workspace.Classes.Skip(2), entry =>
+        Assert.Equal([52, 51, 53, 54, 55, 56, 57, 58], workspace.Classes[2].Abilities.Select(ability => ability.Id));
+        Assert.All(workspace.Classes.Skip(3), entry =>
         {
             Assert.Empty(entry.Abilities);
             Assert.NotEmpty(entry.Placeholders);
         });
-        Assert.Equal(Enumerable.Range(101, 23), workspace.States.Select(state => state.Id));
+        Assert.Equal(Enumerable.Range(101, 23).Concat(Enumerable.Range(259, 6)), workspace.States.Select(state => state.Id));
         Assert.DoesNotContain(workspace.Diagnostics, entry => entry.Severity == "error");
         Assert.DoesNotContain(workspace.Diagnostics, entry => entry.Code.StartsWith("contract.", StringComparison.Ordinal) || entry.Code == "note.inline-tag");
         // L'unico parametro in ambito di cui non si conosce il consumatore nel combattimento.

@@ -11,6 +11,8 @@ internal sealed class CombatBindings(CombatContract? contract, IReadOnlyList<str
     Func<string, int, CombatRecord?> disk, Func<string, int, CombatRecord?> baseline)
 {
     private static readonly string[] Stats = ["ATK", "MHP", "MSH", "DEF", "MAT"];
+    /// <summary>L'elemento 0 di RPG Maker non ha nome: è un colpo senza elemento.</summary>
+    internal const string NoElement = "Nessun elemento";
 
     private sealed record Shape(string Control, decimal Factor, string Unit, decimal? Min, decimal? Max, decimal Step, IReadOnlyList<CombatOption>? Options = null);
 
@@ -20,7 +22,7 @@ internal sealed class CombatBindings(CombatContract? contract, IReadOnlyList<str
         var list = raw.Contains(',');
         return unit switch
         {
-            "multiplier" or "ratio" => new("percent", 100m / divisor, "%", 0, 100000, 1),
+            "multiplier" or "ratio" or "rate" => new(list ? "numbers" : "percent", 100m / divisor, "%", 0, 100000, 1),
             "percent" => new("percent", 1m / divisor, "%", 0, 1000, 1),
             "seconds" => new("seconds", 1m / divisor, "s", 0, 3600, 0.5m),
             "milliseconds" => new("integer", 1m / divisor, "ms", 0, 600000, 10),
@@ -50,7 +52,7 @@ internal sealed class CombatBindings(CombatContract? contract, IReadOnlyList<str
 
     public IReadOnlyList<CombatOption> ElementChoices() => ElementOptions();
 
-    private IReadOnlyList<CombatOption> ElementOptions() => elements.Select((name, index) => new CombatOption(index.ToString(), name))
+    private IReadOnlyList<CombatOption> ElementOptions() => elements.Select((name, index) => new CombatOption(index.ToString(), index == 0 && name.Length == 0 ? NoElement : name))
         .Where(option => option.Label.Length > 0).ToArray();
 
     private CombatEditBinding Make(string file, int id, string kind, string name, Shape shape, string raw, string original, string? baselineRaw = null, string reason = "") => new()

@@ -416,11 +416,16 @@ public sealed partial class CombatWorkspaceService(FileSystemService fileSystem,
                 var ids = Regex.Matches(text, @"\d+").Select(match => int.Parse(match.Value)).ToArray();
                 return ids.Length == 0 ? text : string.Join(", ", ids.Select(StateName));
             }
-            if (!TryNumber(text, out var number)) return text;
+            if (!TryNumber(text, out var number))
+            {
+                var parts = text.Split(',');
+                return unit is "multiplier" or "ratio" or "rate" && parts.Length > 1 && parts.All(part => TryNumber(part, out _))
+                    ? string.Join(" · ", parts.Select(part => Format(part, unit, scale))) : text;
+            }
             if (scale is > 0) number /= scale.Value;
             return unit switch
             {
-                "multiplier" or "ratio" => Invariant(number * 100) + "%",
+                "multiplier" or "ratio" or "rate" => Invariant(number * 100) + "%",
                 "percent" => Invariant(number) + "%",
                 "seconds" => Invariant(number) + " s",
                 "milliseconds" => Invariant(number) + " ms",
@@ -429,7 +434,7 @@ public sealed partial class CombatWorkspaceService(FileSystemService fileSystem,
                 "degrees" => Invariant(number) + "°",
                 "pixels" => Invariant(number) + " px",
                 "hexCharge" => Invariant(number) + (number == 1 ? " carica Hex" : " cariche Hex"),
-                "elementId" => number > 0 && number < Elements.Count ? Elements[(int)number] : Invariant(number),
+                "elementId" => number == 0 ? CombatBindings.NoElement : number > 0 && number < Elements.Count ? Elements[(int)number] : Invariant(number),
                 _ => Invariant(number),
             };
         }
