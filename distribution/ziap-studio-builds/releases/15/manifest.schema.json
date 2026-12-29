@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:zenkaiverse:ziap-studio:build-manifest:v1",
+  "title": "ZIAP Studio build manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "appId", "channel", "version", "build", "publishedAt",
+    "releaseNotes", "minimumWindowsBuild", "minimumUpdaterVersion", "packages"
+  ],
+  "properties": {
+    "$schema": { "const": "./manifest.schema.json" },
+    "schemaVersion": { "const": 1 },
+    "appId": { "const": "ziap-studio" },
+    "channel": { "enum": ["stable", "preview"] },
+    "version": { "$ref": "#/$defs/semver" },
+    "build": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "publishedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "releaseNotes": { "type": "string", "minLength": 1, "maxLength": 20000 },
+    "minimumWindowsBuild": { "type": "integer", "minimum": 19041 },
+    "minimumUpdaterVersion": { "$ref": "#/$defs/semver" },
+    "packages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/package" },
+      "allOf": [
+        { "contains": { "properties": { "rid": { "const": "win-x64" } } }, "minContains": 0, "maxContains": 1 },
+        { "contains": { "properties": { "rid": { "const": "win-x86" } } }, "minContains": 0, "maxContains": 1 },
+        { "contains": { "properties": { "rid": { "const": "win-arm64" } } }, "minContains": 0, "maxContains": 1 }
+      ]
+    }
+  },
+  "$defs": {
+    "semver": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"
+    },
+    "package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rid", "format", "fileName", "size", "sha256", "archiveRoot"],
+      "properties": {
+        "rid": { "enum": ["win-x64", "win-x86", "win-arm64"] },
+        "format": { "const": "zip" },
+        "fileName": {
+          "type": "string",
+          "maxLength": 180,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*\\.zip$"
+        },
+        "size": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "archiveRoot": {
+          "description": "Empty for a rootless ZIP; otherwise the single directory containing ZiapStudio.exe.",
+          "type": "string",
+          "maxLength": 180,
+          "pattern": "^([A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9_-])?)?$"
+        }
+      }
+    }
+  }
+}

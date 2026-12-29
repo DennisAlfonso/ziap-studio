@@ -1,0 +1,22 @@
+{
+  "$schema": "./manifest.schema.json",
+  "schemaVersion": 1,
+  "appId": "ziap-studio",
+  "channel": "stable",
+  "version": "0.8.1",
+  "build": 15,
+  "publishedAt": "2026-12-29T17:15:31Z",
+  "releaseNotes": "# ZIAP Studio 0.8.1 · build 15\n\n- **Classi, Edre:** le abilità 51–58 sono ora supportate per intero. Si modificano muraglie,\n  golem, cristallo, contraccolpo e rigenerazione; le forze dei colpi multipli si scrivono\n  in percentuale.\n- **Elemento:** per i colpi senza elemento si può scegliere «Nessun elemento».\n\nServe il contratto di combattimento 1.33.0 del gioco: aggiorna il progetto prima di modificare Edre.\n",
+  "minimumWindowsBuild": 19041,
+  "minimumUpdaterVersion": "1.0.0",
+  "packages": [
+    {
+      "rid": "win-x64",
+      "format": "zip",
+      "fileName": "ZIAP-Studio-0.8.1-win-x64.zip",
+      "size": 126337746,
+      "sha256": "ec8dd3aaa768d1cbc85409a9d14ab2a77ac594ceef511ba418218538a5a2db39",
+      "archiveRoot": "ZIAP-Studio-0.8.1-win-x64"
+    }
+  ]
+}

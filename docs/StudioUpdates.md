@@ -1,13 +1,14 @@
 # Manifest delle build di ZIAP Studio
 
 Il manifest v1 descrive la release disponibile di ZIAP Studio e i pacchetti da
-scaricare dopo l'autorizzazione myZenkai. La release Stabile online è la `0.8.0`,
-build `14`, per Windows x64, pubblicata il 29 dicembre 2026: pagine Classi e Quote, Eventi nel
-Disegno, Risonanza psichica (in prova), Esplora progetto a sezioni e anteprima luci sui
-formati larghi. Le abilità di Edre non sono ancora interpretate del tutto in Classi.
-Novità in [releases/0.8.0.md](releases/0.8.0.md). Pacchetto di 126337236 byte, SHA-256
-`a58eab1841e368789245e33b3ce91684d26192a1d833990983413ead5e34cab9`. Verificati i byte online di
-manifest, firma e ZIP. La `0.7.1` (build `13`) resta nel catalogo.
+scaricare dopo l'autorizzazione myZenkai. La release Stabile online è la `0.8.1`,
+build `15`, per Windows x64, pubblicata il 29 dicembre 2026: supporto completo alle abilità
+di Edre in Classi, che richiede il contratto di combattimento 1.33.0 del gioco. Novità in
+[releases/0.8.1.md](releases/0.8.1.md). Pacchetto di 126337746 byte, SHA-256
+`ec8dd3aaa768d1cbc85409a9d14ab2a77ac594ceef511ba418218538a5a2db39`. Verificati i byte online di
+manifest, firma e ZIP. La `0.8.0` (build `14`: pagine Classi e Quote, Eventi nel Disegno,
+Risonanza psichica in prova, anteprima luci sui formati larghi) e la `0.7.1` (build `13`)
+restano nel catalogo.
 La `0.7.0` (build `12`), la `0.6.0` (build `11`), che ha
 introdotto l'installazione firmata, e la `0.5.0` (build `10`) restano nel catalogo come
 release archiviate. I pacchetti delle build precedenti rimangono immutati. La sola
