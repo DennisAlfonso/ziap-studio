@@ -40,8 +40,10 @@ public sealed partial class CombatWorkspaceService(FileSystemService fileSystem,
         if (baselines is null)
         {
             var informative = new CombatBaselineService();
-            informative.Refresh(IsFusionProject(project), await DiskAsync(project, CombatContract.RelativePath, cancellationToken),
-                await DiskAsync(project, "data/Skills.json", cancellationToken), await DiskAsync(project, "data/States.json", cancellationToken));
+            var contractText = await DiskAsync(project, CombatContract.RelativePath, cancellationToken);
+            informative.Refresh(IsFusionProject(project), contractText,
+                await DiskAsync(project, "data/Skills.json", cancellationToken), await DiskAsync(project, "data/States.json", cancellationToken),
+                CombatContract.Parse(contractText).Contract?.BaselineSnapshot is { } approved ? await DiskAsync(project, approved.File, cancellationToken) : null);
             baselines = informative.Statuses([], enforced: false);
         }
         var load = CombatContract.Parse(await ReadAsync(project, CombatContract.RelativePath, cancellationToken));

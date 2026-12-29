@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
 using ZiapStudio.Core.Editing;
 using ZiapStudio.Core.Fusion.Combat;
@@ -10,7 +11,24 @@ namespace ZiapStudio.Services.Fusion.Combat;
 /// <summary>Impronta di un record: SHA-256 della sua riga in data/*.json, senza la virgola finale (come tools/build_combat_baselines.js).</summary>
 public static class RecordFingerprints
 {
-    public static Dictionary<int, string> Map(string? text)
+    /// <summary>Le righe approvate di un file nello snapshot: servono a ignorare i campi di sola presentazione.</summary>
+    public static Dictionary<int, string> ApprovedLines(string? snapshotText, string file) =>
+        (snapshotText is null ? null : JsonNode.Parse(snapshotText)?["records"] as JsonArray)?.OfType<JsonObject>()
+            .Where(entry => entry["file"]?.ToString() == file && int.TryParse(entry["id"]?.ToString(), out _))
+            .ToDictionary(entry => int.Parse(entry["id"]!.ToString()), entry => entry["line"]?.ToString() ?? string.Empty) ?? [];
+
+    /// <summary>La riga corrente con i campi ignorati riportati al valore approvato.</summary>
+    private static string Comparable(string line, string approved, IReadOnlyList<string> ignored)
+    {
+        foreach (var name in ignored)
+        {
+            var field = new Regex($"\"{Regex.Escape(name)}\":(-?\\d+(\\.\\d+)?|\"(?:[^\"\\\\]|\\\\.)*\"|true|false|null)");
+            if (field.Match(approved) is { Success: true } value) line = field.Replace(line, _ => value.Value, 1);
+        }
+        return line;
+    }
+
+    public static Dictionary<int, string> Map(string? text, IReadOnlyDictionary<int, string>? approved = null, IReadOnlyList<string>? ignored = null)
     {
         var map = new Dictionary<int, string>();
         foreach (var raw in (text ?? string.Empty).Split('\n'))
@@ -19,7 +37,9 @@ public static class RecordFingerprints
             if (!line.StartsWith("{\"id\":", StringComparison.Ordinal)) continue;
             var comma = line.IndexOf(',');
             if (comma < 0 || !int.TryParse(line.AsSpan(6, comma - 6), out var id)) continue;
-            map[id] = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(line.EndsWith(',') ? line[..^1] : line)));
+            if (line.EndsWith(',')) line = line[..^1];
+            if (ignored is { Count: > 0 } && approved?.GetValueOrDefault(id) is { } frozen) line = Comparable(line, frozen, ignored);
+            map[id] = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(line)));
         }
         return map;
     }
@@ -49,13 +69,14 @@ public sealed class CombatBaselineService : IEditGuard
     public IReadOnlyCollection<string> Protected => _protected;
 
     /// <summary>Ricalcola dai file su disco (all'apertura e dopo ogni salvataggio).</summary>
-    public void Refresh(bool fusionProject, string? contractJson, string? skillsText, string? statesText)
+    public void Refresh(bool fusionProject, string? contractJson, string? skillsText, string? statesText, string? snapshotText = null)
     {
         _fusion = fusionProject;
         var load = CombatContract.Parse(contractJson);
         _contract = load.Contract;
-        _skillPrints = RecordFingerprints.Map(skillsText);
-        _statePrints = RecordFingerprints.Map(statesText);
+        var ignored = _contract?.BaselineSnapshot?.IgnoredFields;
+        _skillPrints = RecordFingerprints.Map(skillsText, RecordFingerprints.ApprovedLines(snapshotText, "Skills"), ignored);
+        _statePrints = RecordFingerprints.Map(statesText, RecordFingerprints.ApprovedLines(snapshotText, "States"), ignored);
         _scope = !fusionProject ? BaselineScope.Unavailable("Non è un progetto Fusion.")
             : _contract is null ? BaselineScope.Unavailable(load.Message + " Senza il contratto non si sa quali record siano protetti: le modifiche alle abilità e agli stati sono rifiutate.")
             : Build(_contract, ReadRecords(skillsText), ReadRecords(statesText));

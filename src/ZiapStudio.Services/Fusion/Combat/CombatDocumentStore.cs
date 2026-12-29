@@ -113,7 +113,8 @@ public sealed class CombatDocumentStore(
         _contractText = await ReadDiskAsync(CombatContract.RelativePath, cancellationToken);
         Baselines.Refresh(_fusion, _contractText,
             await ReadDiskAsync("data/Skills.json", cancellationToken),
-            await ReadDiskAsync("data/States.json", cancellationToken));
+            await ReadDiskAsync("data/States.json", cancellationToken),
+            CombatContract.Parse(_contractText).Contract?.BaselineSnapshot is { } snapshot ? await ReadDiskAsync(snapshot.File, cancellationToken) : null);
     }
 
     private async Task<string?> ReadDiskAsync(string relative, CancellationToken cancellationToken)

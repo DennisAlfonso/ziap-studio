@@ -30,7 +30,8 @@ public sealed record CombatUnresolvedLink(int SkillId, string Note);
 public sealed record CombatBaseline(int SkillId, string Name);
 
 /// <summary>Dove sta lo snapshot del «Primo bilanciamento» (righe dei record come furono approvate) e come si chiama.</summary>
-public sealed record CombatBaselineSnapshotRef(string File, string Label);
+/// <summary><c>IgnoredFields</c>: campi di sola presentazione (l'icona) che nel confronto con la baseline non contano.</summary>
+public sealed record CombatBaselineSnapshotRef(string File, string Label, IReadOnlyList<string>? IgnoredFields = null);
 
 public sealed record CombatBaselineDependency(int SkillId, string Reason, string Consumer);
 

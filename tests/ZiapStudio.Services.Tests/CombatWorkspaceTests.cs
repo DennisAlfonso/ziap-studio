@@ -268,7 +268,8 @@ public sealed partial class CombatWorkspaceTests
         var root = FusionProjectFactAttribute.ProjectPath!;
         var service = new CombatBaselineService();
         service.Refresh(true, File.ReadAllText(Path.Combine(root, CombatContract.RelativePath)),
-            File.ReadAllText(Path.Combine(root, "data", "Skills.json")), File.ReadAllText(Path.Combine(root, "data", "States.json")));
+            File.ReadAllText(Path.Combine(root, "data", "Skills.json")), File.ReadAllText(Path.Combine(root, "data", "States.json")),
+            File.ReadAllText(Path.Combine(root, "data", "fusion", "combat-baseline-v1.json")));
 
         Assert.True(service.Scope.Available, service.Scope.Message);
         Assert.Empty(service.Scope.Unresolved);
