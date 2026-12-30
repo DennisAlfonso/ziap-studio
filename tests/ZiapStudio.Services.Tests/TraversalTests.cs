@@ -142,6 +142,21 @@ public sealed class TraversalTests
     }
 
     [Fact]
+    public void HolesAreFreeShapesInsideTheMap()
+    {
+        JsonObject With(string hole) { var entry = Entry(); entry["holes"] = JsonNode.Parse($"[{hole}]"); return entry; }
+        TraversalFile.ValidateEntry(With("{\"id\":\"buca-1\",\"points\":[[1,1],[5,1],[5,2],[2,2],[2,4],[1,4]]}"), 6, 4);
+        foreach (var bad in new[]
+        {
+            "{\"id\":\"b\",\"points\":[[1,1],[2,1]]}",
+            "{\"id\":\"b\",\"points\":[[1,1],[7,1],[2,2]]}",
+            "{\"id\":\"b\",\"points\":[[1,1],[2],[2,2]]}",
+            "{\"points\":[[1,1],[2,1],[2,2]]}",
+        })
+            Assert.Throws<InvalidOperationException>(() => TraversalFile.ValidateEntry(With(bad), 6, 4));
+    }
+
+    [Fact]
     public void PlatformNamesAreDifferentFromSurfaceNames()
     {
         var entry = JsonNode.Parse("{\"surfaces\":[{\"id\":\"chiatta\",\"x\":0,\"y\":0,\"w\":1,\"h\":1}],\"platforms\":[" + Raft + "]}")!.AsObject();

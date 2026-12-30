@@ -5,7 +5,7 @@
     const canvas = $('canvas'), ctx = canvas.getContext('2d'), viewport = $('viewport');
     const state = {maps: [], mapId: 0, map: null, picture: null, entries: {}, tool: 'select', selected: null, drag: null,
         landing: null, pick: null, parallaxes: [], view: {x: 0, y: 0, scale: 1}, dirty: false, canUndo: false, canRedo: false, saving: false, installed: true, pan: null,
-        drawing: null, preview: null};
+        drawing: null, preview: null, draft: null};
     const MOBILE = '#e07cff', SPEED = 1.25, LIFT = 1.25, WAIT = 1.5;   // piattaforme mobili: colore e valori di partenza
     // Il gioco le muove a passi di mezzo pixel per aggiornamento (0,625 caselle al secondo): con altre velocità lo schermo
     // andava a scatti. Qui si scrivono e si mostrano solo quei valori.
@@ -26,7 +26,7 @@
         refresh();
     }
     function change(mutate) { const next = clone(entry()); if (!next) return; mutate(next); commit(next); }
-    const KEYS = {surface: 'surfaces', wall: 'walls', fall: 'falls', platform: 'platforms'};
+    const KEYS = {surface: 'surfaces', wall: 'walls', fall: 'falls', platform: 'platforms', hole: 'holes'};
     const list = (data, kind) => data[KEYS[kind]] ||= [];
     const isPole = event => event.pages.some(p => p.list.some(c => c.code === 108 && String(c.parameters[0]).trim() === 'CGMZDT hookshot'));
     const mapName = id => state.maps.find(m => m.id === id)?.name || `Mappa ${id}`;
@@ -62,6 +62,35 @@
         if (!dx && !dy) return r.h >= r.w ? {axis: 'y', from: fallback, to: 0} : {axis: 'x', from: 0, to: fallback};
         return dx > dy || dx === dy && r.w > r.h ? across : along;
     }
+    // ---------------------------------------------------------------- buche di forma libera
+    // Stessa regola del gioco (pari-dispari): vale anche per forme concave.
+    function insidePolygon(points, p) {
+        let found = false;
+        for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+            const [ax, ay] = points[i], [bx, by] = points[j];
+            if (ay > p.y !== by > p.y && p.x < ax + (p.y - ay) / (by - ay) * (bx - ax)) found = !found;
+        }
+        return found;
+    }
+    const polygonArea = points => Math.abs(points.reduce((sum, [x, y], i) => { const [bx, by] = points[(i + 1) % points.length]; return sum + x * by - bx * y; }, 0)) / 2;
+    const rectPoints = r => [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]];
+    const midpoints = points => points.map(([x, y], i) => { const [bx, by] = points[(i + 1) % points.length]; return [(x + bx) / 2, (y + by) / 2]; });
+    const corner2 = (p, e) => [Math.max(0, Math.min(state.map.width, snap(p.x, e))), Math.max(0, Math.min(state.map.height, snap(p.y, e)))];
+    const near = (point, p) => Math.hypot(p.x - point[0], p.y - point[1]) < 9 / (48 * state.view.scale);
+    function addHole(points) {
+        state.draft = null;
+        if (points.length < 3 || polygonArea(points) <= 0) { notice('Una buca ha bisogno di almeno tre angoli non allineati.', true); draw(); return; }
+        change(d => { list(d, 'hole').push({id: freeName(d, 'hole', 'buca'), points}); });
+        state.selected = {kind: 'hole', index: entry().holes.length - 1}; state.tool = 'select'; refresh();
+    }
+    // Un angolo in più della forma che si sta disegnando: sul primo (o di nuovo sull'ultimo) la forma si chiude.
+    function draftClick(p, e) {
+        const points = state.draft.points, point = corner2(p, e), last = points[points.length - 1];
+        if (near(points[0], p) || last[0] === point[0] && last[1] === point[1]) return addHole(points);
+        if (points.length < 256) points.push(point);
+        draw();
+    }
+
     // ---------------------------------------------------------------- piattaforme mobili
     // Come il gioco: sosta a una tappa, poi dritto alla successiva; piano e quota arrivano insieme (decide il più lento).
     function legs(p) {
@@ -132,6 +161,7 @@
             else {
                 const wall = s.kind === 'surface' ? under(data, data.surfaces[s.index]) : -1;
                 list(data, s.kind).splice(s.index, 1); if (wall >= 0) data.walls.splice(wall, 1);
+                if (s.kind === 'hole' && !data.holes.length) delete data.holes;
             }
         });
         state.selected = null; refresh();
@@ -170,6 +200,15 @@
             if ((s.z || 0) > 0 && !s.ramp && ($('show-art').checked || on)) box(artRect(s), c, null, [5, 4], 1);
             if (on || $('show-details').checked || s.ramp || (s.z || 0) !== 0) label(s.ramp ? `rampa ${s.ramp.from}→${s.ramp.to}` : `${s.z || 0}`, s.x * t + 3, s.y * t + 3, c);
         });
+        const outline = (points, closed) => { ctx.beginPath(); points.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x * t, y * t)); if (closed) ctx.closePath(); };
+        const knob = ([x, y], size, fill) => { ctx.fillStyle = fill; ctx.fillRect(x * t - size / 2, y * t - size / 2, size, size); };
+        (data?.holes || []).forEach((hole, i) => {
+            const on = selected?.kind === 'hole' && selected.index === i;
+            outline(hole.points, true); ctx.fillStyle = '#000000b0'; ctx.fill('evenodd');
+            ctx.lineWidth = on ? 3 : 1.5; ctx.strokeStyle = on ? '#fff' : '#c99bff'; ctx.stroke();
+            if (on) { midpoints(hole.points).forEach(point => knob(point, 7, '#c99bff')); hole.points.forEach(point => knob(point, 11, '#fff')); }
+            label(`buca${hole.z ? ' · z ' + hole.z : ''}`, Math.min(...hole.points.map(q => q[0])) * t + 3, Math.min(...hole.points.map(q => q[1])) * t + 3, '#e2caff');
+        });
         (data?.walls || []).forEach((wall, i) => {
             const on = selected?.kind === 'wall' && selected.index === i;
             box(wall, wall.wallJump ? '#5ee6e6' : '#ff6f7d', on ? '#ff6f7d55' : '#ff6f7d22', [3, 2], on ? 3 : 1.5);
@@ -204,6 +243,12 @@
         }
         const corner = resizeCorner();
         if (corner) { ctx.fillStyle = '#fff'; ctx.fillRect(corner.x * t - 6, corner.y * t - 6, 12, 12); }
+        if (state.draft) {
+            const points = state.draft.points;
+            outline(state.draft.hover ? [...points, state.draft.hover] : points, false);
+            ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
+            points.forEach((point, i) => knob(point, i ? 7 : 13, i ? '#fff' : '#c99bff'));
+        }
         if (state.drag?.mode === 'create' && state.drag.rect) box(state.drag.rect, '#fff', '#ffffff22', [4, 3], 2);
     }
     // Il rettangolo che si ridimensiona dall'angolo in basso a destra (per una piattaforma mobile, la partenza).
@@ -308,6 +353,12 @@
         }
         if (data.recovery && !data.surfaces.some(s => data.recovery.x >= s.x && data.recovery.x <= s.x + s.w && data.recovery.y >= s.y && data.recovery.y <= s.y + s.h))
             out.push('Il punto sicuro non sta su una superficie: il gioco lo ignora.');
+        if (data.recovery && (data.holes || []).some(h => insidePolygon(h.points, data.recovery))) out.push('Il punto sicuro sta dentro una buca: il gioco lo ignora.');
+        for (const hole of data.holes || []) {
+            const xs = hole.points.map(q => q[0]), ys = hole.points.map(q => q[1]), z = hole.z || 0;
+            if (!data.surfaces.some(s => !s.ramp && (s.z || 0) === z && s.x < Math.max(...xs) && Math.min(...xs) < s.x + s.w && s.y < Math.max(...ys) && Math.min(...ys) < s.y + s.h))
+                out.push(`${hole.id}: a quota ${z} lì non c'è pavimento, quindi la buca non toglie niente.`);
+        }
         const found = reach(data), names = list => list.map(i => data.surfaces[i].id).join(', ');
         const lost = found.unreachable.map(i => data.surfaces[i].id).concat(found.platforms.map(i => data.platforms[i].id));
         if (lost.length) out.push(`Non ci si arriva (stima): ${lost.join(', ')}.`);
@@ -363,6 +414,15 @@
         if (s.kind === 'recovery') {
             $('selection-title').textContent = 'Punto sicuro';
             for (const key of ['x', 'y']) fields.append(field(key.toUpperCase() + ' (caselle)', current[key], v => edit(o => { o[key] = v; })));
+            actions.append(action('Elimina', remove)); return;
+        }
+        if (s.kind === 'hole') {
+            $('selection-title').textContent = 'Buca';
+            fields.append(nameField(data, current, s, edit),
+                heightField('Quota del pavimento che toglie', current.z || 0, v => edit(o => { if (v) o.z = v; else delete o.z; })),
+                Object.assign(document.createElement('p'), {className: 'hint', textContent:
+                    `${current.points.length} angoli. Trascina un angolo per spostarlo, un punto in mezzo a un lato per aggiungerne uno, Ctrl+clic su un angolo per toglierlo. ` +
+                    'La stima «Portata» non tiene conto delle buche.'}));
             actions.append(action('Elimina', remove)); return;
         }
         if (s.kind === 'platform') return platformInspector(data, current, s, fields, actions, edit);
@@ -510,6 +570,7 @@
         (data.walls || []).forEach((o, i) => add(`▮ ${o.id} · ${o.minZ || 0}–${o.maxZ}`, {kind: 'wall', index: i}, s?.kind === 'wall' && s.index === i));
         (data.platforms || []).forEach((o, i) => add(`⇆ ${o.id} · ${o.path.length} tappe`, {kind: 'platform', index: i, point: 0}, s?.kind === 'platform' && s.index === i));
         (data.falls || []).forEach((o, i) => add(`▼ ${o.id} · → mappa ${o.to.mapId}`, {kind: 'fall', index: i}, s?.kind === 'fall' && s.index === i));
+        (data.holes || []).forEach((o, i) => add(`◌ ${o.id} · ${o.points.length} angoli`, {kind: 'hole', index: i}, s?.kind === 'hole' && s.index === i));
         if (data.recovery) add(`⊕ punto sicuro · ${data.recovery.x}, ${data.recovery.y}`, {kind: 'recovery'}, s?.kind === 'recovery');
         for (const [id, plane] of Object.entries(data.events || {})) add(`● evento ${id} · z ${plane.z || 0}`, {kind: 'event', id}, s?.kind === 'event' && s.id === id);
         $('list-title').textContent = `Elementi (${box.children.length})`;
@@ -562,6 +623,7 @@
         data.surfaces.forEach((o, index) => { if (inside(o, p)) found.push({kind: 'surface', index, area: o.w * o.h}); });
         (data.walls || []).forEach((o, index) => { if (inside(o, p)) found.push({kind: 'wall', index, area: o.w * o.h - .001}); });
         (data.falls || []).forEach((o, index) => { if (inside(o, p)) found.push({kind: 'fall', index, area: o.w * o.h - .002}); });
+        (data.holes || []).forEach((o, index) => { if (insidePolygon(o.points, p)) found.push({kind: 'hole', index, area: polygonArea(o.points) - .0025}); });
         if (state.selected && found.some(f => f.kind === state.selected.kind && f.index === state.selected.index && f.point === state.selected.point)) return state.selected;
         found.sort((a, b) => a.area - b.area);
         if (!found.length) return null;
@@ -588,6 +650,11 @@
             if (!data.events?.[event.id]) change(d => { (d.events ||= {})[event.id] = {z: +$('new-z').value || 0}; }); else refresh();
             return;
         }
+        if (state.tool === 'hole') {
+            if (state.draft) return draftClick(p, e);
+            if (onMap) state.drag = {mode: 'create', from: p, at: corner2(p, e), rect: null};
+            return;
+        }
         if (state.tool !== 'select') {
             if (p.x < 0 || p.y < 0 || p.x >= state.map.width || p.y >= state.map.height) return;
             state.drag = {mode: 'create', from: p, rect: null}; return;
@@ -596,7 +663,19 @@
         const corner = resizeCorner(), grab = 9 / (48 * state.view.scale);
         const attached = () => state.selected?.kind === 'surface' ? under(entry(), element()) : -1;
         if (corner && Math.abs(p.x - corner.x) < grab && Math.abs(p.y - corner.y) < grab) { state.drag = {mode: 'resize', original: clone(element()), wall: attached()}; return; }
+        // Gli angoli della buca scelta hanno la precedenza, anche se stanno fuori dalla forma.
+        if (state.selected?.kind === 'hole') {
+            const hole = element(), index = state.selected.index;
+            const vertex = hole.points.findIndex(point => near(point, p)), middle = vertex < 0 ? midpoints(hole.points).findIndex(point => near(point, p)) : -1;
+            if (vertex >= 0 && e.ctrlKey) { if (hole.points.length > 3) change(d => { d.holes[index].points.splice(vertex, 1); }); return; }
+            if (vertex >= 0) { state.drag = {mode: 'vertex', from: p, vertex, original: clone(hole)}; return; }
+            if (middle >= 0 && hole.points.length < 256) {
+                hole.points.splice(middle + 1, 0, midpoints(hole.points)[middle]);
+                state.drag = {mode: 'vertex', from: p, vertex: middle + 1, original: clone(hole), moved: true}; draw(); return;
+            }
+        }
         state.selected = hit(p);
+        if (state.selected?.kind === 'hole') { state.drag = {mode: 'shape', from: p, original: clone(element())}; refresh(); return; }
         if (state.selected?.kind === 'platform') { state.drag = {mode: 'stop', from: p, original: clone(element()), whole: e.ctrlKey}; refresh(); return; }
         const picked = sized();
         state.drag = picked ? {mode: 'move', from: p, original: clone(picked), wall: attached()} : null;
@@ -607,6 +686,7 @@
         if (!state.map) return;
         const p = tile(e), over = p.x >= 0 && p.y >= 0 && p.x < state.map.width && p.y < state.map.height;
         $('cursor').textContent = over ? `Casella ${Math.floor(p.x)}, ${Math.floor(p.y)}` : '';
+        if (state.draft) { state.draft.hover = corner2(p, e); draw(); return; }
         const drag = state.drag; if (!drag) return;
         const limit = (v, max) => Math.max(0, Math.min(max, v));
         if (drag.mode === 'create') {
@@ -614,6 +694,18 @@
             const bx = snap(Math.max(drag.from.x, p.x), e, false), by = snap(Math.max(drag.from.y, p.y), e, false);
             const x = limit(ax, state.map.width), y = limit(ay, state.map.height);
             drag.rect = {x, y, w: limit(bx, state.map.width) - x, h: limit(by, state.map.height) - y};
+            drag.moved ||= Math.hypot(p.x - drag.from.x, p.y - drag.from.y) > .4;
+        } else if (drag.mode === 'vertex') {
+            const o = element(); if (!o) return;
+            o.points[drag.vertex] = corner2(p, e);
+            drag.moved ||= o.points[drag.vertex].join() !== drag.original.points[drag.vertex]?.join();
+        } else if (drag.mode === 'shape') {
+            const o = element(); if (!o) return;
+            const xs = drag.original.points.map(q => q[0]), ys = drag.original.points.map(q => q[1]);
+            const dx = Math.max(-Math.min(...xs), Math.min(state.map.width - Math.max(...xs), snap(p.x - drag.from.x, e)));
+            const dy = Math.max(-Math.min(...ys), Math.min(state.map.height - Math.max(...ys), snap(p.y - drag.from.y, e)));
+            o.points = drag.original.points.map(([x, y]) => [round(x + dx), round(y + dy)]);
+            drag.moved = dx !== 0 || dy !== 0;
         } else if (drag.mode === 'stop' || drag.original.path) {
             const o = element(); if (o) drag.moved = movePlatform(drag, o, p, e);
         } else {
@@ -649,6 +741,12 @@
     }
     canvas.addEventListener('pointerup', () => {
         state.pan = null; const drag = state.drag; state.drag = null; if (!drag) return;
+        if (drag.mode === 'create' && state.tool === 'hole' && !state.landing) {
+            // Trascinando nasce una buca rettangolare; con un clic si comincia una forma libera, angolo per angolo.
+            const r = drag.rect, dragged = drag.moved && r && r.w > 0 && r.h > 0;
+            if (dragged) return addHole(rectPoints(r));
+            state.draft = {points: [drag.at]}; draw(); return;
+        }
         if (drag.mode === 'create') {
             const r = drag.rect; if (!r || r.w <= 0 || r.h <= 0) { draw(); return; }
             if (state.landing) { finishLanding(r); return; }
@@ -692,7 +790,7 @@
     canvas.addEventListener('wheel', e => { e.preventDefault(); const {px, py} = local(e); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, px, py); }, {passive: false});
 
     // ---------------------------------------------------------------- comandi
-    for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => { state.tool = b.dataset.tool; refresh(); };
+    for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => { state.tool = b.dataset.tool; state.draft = null; refresh(); };
     $('undo').onclick = () => post({type: 'undo'});
     $('redo').onclick = () => post({type: 'redo'});
     $('save').onclick = () => post({type: 'save'});
@@ -710,20 +808,22 @@
     $('zoom-in').onclick = () => zoom(1.25); $('zoom-out').onclick = () => zoom(.8); $('fit').onclick = fit;
     $('map-search').oninput = mapList;
     window.addEventListener('resize', draw);
-    const TOOLS = {v: 'select', s: 'surface', r: 'ramp', p: 'wall', m: 'platform', e: 'event', c: 'fall', o: 'recovery'};
+    const TOOLS = {v: 'select', s: 'surface', r: 'ramp', p: 'wall', m: 'platform', e: 'event', c: 'fall', o: 'recovery', b: 'hole'};
     window.addEventListener('keydown', e => {
         if (e.target.matches('input,select,textarea') || document.querySelector('dialog[open]')) return;
         const key = e.key.toLowerCase();
         if (e.ctrlKey && key === 'z') { e.preventDefault(); post({type: 'undo'}); }
         else if (e.ctrlKey && key === 'y') { e.preventDefault(); post({type: 'redo'}); }
         else if (e.ctrlKey && key === 's') { e.preventDefault(); post({type: 'save'}); }
+        else if (state.draft && key === 'enter') { e.preventDefault(); addHole(state.draft.points); }
+        else if (state.draft && key === 'backspace') { e.preventDefault(); state.draft.points.pop(); if (!state.draft.points.length) state.draft = null; draw(); }
         else if (key === 'delete') remove();
         else if (key === 'escape') {
-            state.drag = null; state.selected = null; state.tool = 'select';
+            state.drag = null; state.draft = null; state.selected = null; state.tool = 'select';
             if (state.landing) { const {source, index} = state.landing; state.landing = null; state.pick = {kind: 'fall', index}; notice(''); load(source); }
             refresh();
         }
-        else if (TOOLS[key] && !e.ctrlKey) { state.tool = TOOLS[key]; refresh(); }
+        else if (TOOLS[key] && !e.ctrlKey) { state.tool = TOOLS[key]; state.draft = null; refresh(); }
     });
 
     // «Continua in…»: stessa mappa, stesso punto osservato e zoom degli altri strumenti.
@@ -763,7 +863,7 @@
         } else if (m.type === 'map') {
             if (m.mapId !== requested) return;
             const picture = await window.ZiapTraversalRender(m.map, m.drawing); if (m.mapId !== requested) return;
-            state.mapId = m.mapId; state.map = m.map; state.drawing = m.drawing; state.picture = picture.canvas; state.selected = state.pick; state.pick = null; state.drag = null;
+            state.mapId = m.mapId; state.map = m.map; state.drawing = m.drawing; state.picture = picture.canvas; state.selected = state.pick; state.pick = null; state.drag = null; state.draft = null;
             viewport.dataset.drawn = picture.drawn;
             if (picture.issues.length) notice(picture.issues.join(' · '), true);
             post({type: 'viewState', state: {mapId: m.mapId}}); refresh(); fit();

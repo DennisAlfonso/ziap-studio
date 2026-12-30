@@ -37,6 +37,20 @@ public sealed class TraversalStampTests
     }
 
     [Fact]
+    public void HolesTravelWithTheirCorners()
+    {
+        var map = Map();
+        map["holes"] = JsonNode.Parse("[{\"id\":\"buca-1\",\"points\":[[3,3],[5,3],[4,5]]}]");
+        var quotes = TraversalStamp.Extract(map, 3, 3, 5, 5)!;
+        Assert.Equal("[[0,0],[2,0],[1,2]]", quotes["holes"]![0]!["points"]!.ToJsonString());
+        var plan = TraversalStamp.Plan(map, quotes, 9, 9, 20, 20);
+        Assert.Equal("buca-2", plan.Holes[0]!["id"]!.GetValue<string>());
+        var placed = TraversalStamp.Add(map, plan, 20, 20)!;
+        Assert.Equal(2, placed["holes"]!.AsArray().Count);
+        Assert.Single(TraversalStamp.Remove(placed, plan, true, 20, 20)!["holes"]!.AsArray());
+    }
+
+    [Fact]
     public void MovingPlatformsTravelWithAllTheirStops()
     {
         var map = Map();

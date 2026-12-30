@@ -286,6 +286,35 @@ internal static class TraversalUiSmoke
                 Check(File.ReadAllBytes(flatFile).AsSpan().SequenceEqual(flatBefore), "la mappa di RPG Maker resta intatta");
                 File.Copy(quotesFile, Path.Combine(output, "raised-25.json"), true);
                 await Shot("flat-raised");
+                // ＋ Buca: una L disegnata angolo per angolo, chiusa sul primo, poi un rettangolo trascinato.
+                async Task Tap(double tileX, double tileY)
+                {
+                    var q = await Flat(tileX, tileY);
+                    await Mouse("mousePressed", q.X, q.Y, 1); await Mouse("mouseReleased", q.X, q.Y, 0);
+                }
+                string Holes() => model.Entry(25)!["holes"]?.ToJsonString() ?? "";
+                await Click("[data-tool=hole]"); await Click("#fit"); await Task.Delay(300);
+                foreach (var (x, y) in new[] { (12, 8), (20, 8), (20, 11), (15, 11), (15, 16), (12, 16) }) await Tap(x, y);
+                await Shot("hole-draft");
+                Check(Holes() == "", "finché la forma è aperta il documento non cambia");
+                await Tap(12, 8);
+                await Until(() => Task.FromResult(Holes() == "[{\"id\":\"buca-1\",\"points\":[[12,8],[20,8],[20,11],[15,11],[15,16],[12,16]]}]"), "La buca a L non è arrivata: " + Holes());
+                await Shot("hole-shape");
+                // Si trascina un angolo, poi annulla.
+                var corner = await Flat(20, 8); var moved = await Flat(23, 7);
+                await Mouse("mousePressed", corner.X, corner.Y, 1); await Mouse("mouseMoved", moved.X, moved.Y, 1); await Mouse("mouseReleased", moved.X, moved.Y, 0);
+                await Until(() => Task.FromResult(Holes().Contains("[[12,8],[23,7],")), "L'angolo non si è spostato: " + Holes());
+                await Click("#undo");
+                await Until(() => Task.FromResult(Holes().Contains("[[12,8],[20,8],")), "Annulla dell'angolo: " + Holes());
+                await Click("[data-tool=hole]"); await Click("#fit"); await Task.Delay(300);
+                var h1 = await Flat(30.2, 8.2); var h2 = await Flat(33.8, 9.8);
+                await Mouse("mousePressed", h1.X, h1.Y, 1); await Mouse("mouseMoved", h2.X, h2.Y, 1); await Mouse("mouseReleased", h2.X, h2.Y, 0);
+                await Until(() => Task.FromResult(Holes().Contains("{\"id\":\"buca-2\",\"points\":[[30,8],[34,8],[34,10],[30,10]]}")), "La buca trascinata: " + Holes());
+                await Click("#save"); await Until(() => Task.FromResult(!model.IsDirty), "Salvataggio delle buche non riuscito.");
+                Check(File.ReadAllText(quotesFile).Contains("\"buca-1\""), "le buche sono salvate");
+                await Js("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Delete',bubbles:true}))");
+                await Until(() => Task.FromResult(!Holes().Contains("buca-2")), "Canc non elimina la buca.");
+                Check(true, "buche: forma libera, angoli trascinabili, rettangolo trascinato, Canc");
                 // Tolte le quote torna terreno piano, e il file torna com'era.
                 await Click("#disable"); await Click("#disable");
                 await Until(() => Task.FromResult(model.Entry(25) is null), "«Togli tutte le quote» non arriva al documento.");

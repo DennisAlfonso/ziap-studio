@@ -131,6 +131,22 @@ public static class TraversalFile
                 throw new InvalidOperationException($"{where}: rettangolo d'arrivo non valido.");
             if (Number(to, "height", where, 420) < 0) throw new InvalidOperationException($"{where}: l'altezza di arrivo non può essere negativa.");
         }
+        ids.Clear();
+        foreach (var h in Objects(entry, "holes"))
+        {
+            var id = h["id"]?.GetValue<string>() ?? "";
+            if (id.Length == 0 || !ids.Add(id)) throw new InvalidOperationException($"Buca \"{id}\": serve un nome unico.");
+            var where = $"Buca {id}";
+            Number(h, "z", where, 0);
+            if (h["points"] is not JsonArray points || points.Count is < 3 or > 256 || points.Any(n => n is not JsonArray { Count: 2 }))
+                throw new InvalidOperationException($"{where}: servono da 3 a 256 angoli [x, y].");
+            foreach (var point in points.Cast<JsonArray>())
+            {
+                var pair = new JsonObject { ["x"] = point[0]?.DeepClone(), ["y"] = point[1]?.DeepClone() };
+                var x = Number(pair, "x", where); var y = Number(pair, "y", where);
+                if (x < 0 || y < 0 || x > width + 1e-6 || y > height + 1e-6) throw new InvalidOperationException($"{where}: la forma esce dalla mappa.");
+            }
+        }
         if (entry["events"] is null) return;
         var events = entry["events"] as JsonObject ?? throw new InvalidOperationException("\"events\" deve essere un oggetto.");
         foreach (var (key, node) in events)
