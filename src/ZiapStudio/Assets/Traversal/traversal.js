@@ -75,7 +75,9 @@
     const polygonArea = points => Math.abs(points.reduce((sum, [x, y], i) => { const [bx, by] = points[(i + 1) % points.length]; return sum + x * by - bx * y; }, 0)) / 2;
     const rectPoints = r => [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]];
     const midpoints = points => points.map(([x, y], i) => { const [bx, by] = points[(i + 1) % points.length]; return [(x + bx) / 2, (y + by) / 2]; });
-    const corner2 = (p, e) => [Math.max(0, Math.min(state.map.width, snap(p.x, e))), Math.max(0, Math.min(state.map.height, snap(p.y, e)))];
+    // Gli angoli si agganciano sempre a mezze caselle (incroci, centri, metà lato): servono per i tagli in diagonale.
+    const HALF = {shiftKey: true};
+    const corner2 = p => [Math.max(0, Math.min(state.map.width, snap(p.x, HALF))), Math.max(0, Math.min(state.map.height, snap(p.y, HALF)))];
     const near = (point, p) => Math.hypot(p.x - point[0], p.y - point[1]) < 9 / (48 * state.view.scale);
     function addHole(points) {
         state.draft = null;
@@ -84,8 +86,8 @@
         state.selected = {kind: 'hole', index: entry().holes.length - 1}; state.tool = 'select'; refresh();
     }
     // Un angolo in più della forma che si sta disegnando: sul primo (o di nuovo sull'ultimo) la forma si chiude.
-    function draftClick(p, e) {
-        const points = state.draft.points, point = corner2(p, e), last = points[points.length - 1];
+    function draftClick(p) {
+        const points = state.draft.points, point = corner2(p), last = points[points.length - 1];
         if (near(points[0], p) || last[0] === point[0] && last[1] === point[1]) return addHole(points);
         if (points.length < 256) points.push(point);
         draw();
@@ -651,8 +653,8 @@
             return;
         }
         if (state.tool === 'hole') {
-            if (state.draft) return draftClick(p, e);
-            if (onMap) state.drag = {mode: 'create', from: p, at: corner2(p, e), rect: null};
+            if (state.draft) return draftClick(p);
+            if (onMap) state.drag = {mode: 'create', from: p, at: corner2(p), rect: null};
             return;
         }
         if (state.tool !== 'select') {
@@ -686,24 +688,25 @@
         if (!state.map) return;
         const p = tile(e), over = p.x >= 0 && p.y >= 0 && p.x < state.map.width && p.y < state.map.height;
         $('cursor').textContent = over ? `Casella ${Math.floor(p.x)}, ${Math.floor(p.y)}` : '';
-        if (state.draft) { state.draft.hover = corner2(p, e); draw(); return; }
+        if (state.draft) { state.draft.hover = corner2(p); draw(); return; }
         const drag = state.drag; if (!drag) return;
         const limit = (v, max) => Math.max(0, Math.min(max, v));
         if (drag.mode === 'create') {
-            const ax = snap(Math.min(drag.from.x, p.x), e, true), ay = snap(Math.min(drag.from.y, p.y), e, true);
-            const bx = snap(Math.max(drag.from.x, p.x), e, false), by = snap(Math.max(drag.from.y, p.y), e, false);
+            const grid = state.tool === 'hole' && !state.landing ? HALF : e;
+            const ax = snap(Math.min(drag.from.x, p.x), grid, true), ay = snap(Math.min(drag.from.y, p.y), grid, true);
+            const bx = snap(Math.max(drag.from.x, p.x), grid, false), by = snap(Math.max(drag.from.y, p.y), grid, false);
             const x = limit(ax, state.map.width), y = limit(ay, state.map.height);
             drag.rect = {x, y, w: limit(bx, state.map.width) - x, h: limit(by, state.map.height) - y};
             drag.moved ||= Math.hypot(p.x - drag.from.x, p.y - drag.from.y) > .4;
         } else if (drag.mode === 'vertex') {
             const o = element(); if (!o) return;
-            o.points[drag.vertex] = corner2(p, e);
+            o.points[drag.vertex] = corner2(p);
             drag.moved ||= o.points[drag.vertex].join() !== drag.original.points[drag.vertex]?.join();
         } else if (drag.mode === 'shape') {
             const o = element(); if (!o) return;
             const xs = drag.original.points.map(q => q[0]), ys = drag.original.points.map(q => q[1]);
-            const dx = Math.max(-Math.min(...xs), Math.min(state.map.width - Math.max(...xs), snap(p.x - drag.from.x, e)));
-            const dy = Math.max(-Math.min(...ys), Math.min(state.map.height - Math.max(...ys), snap(p.y - drag.from.y, e)));
+            const dx = Math.max(-Math.min(...xs), Math.min(state.map.width - Math.max(...xs), snap(p.x - drag.from.x, HALF)));
+            const dy = Math.max(-Math.min(...ys), Math.min(state.map.height - Math.max(...ys), snap(p.y - drag.from.y, HALF)));
             o.points = drag.original.points.map(([x, y]) => [round(x + dx), round(y + dy)]);
             drag.moved = dx !== 0 || dy !== 0;
         } else if (drag.mode === 'stop' || drag.original.path) {

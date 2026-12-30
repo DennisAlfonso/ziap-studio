@@ -42,8 +42,8 @@ Le altre mappe e i campi sconosciuti sono conservati; un elemento per riga.
 
 ## Buche di forma libera
 
-«＋ Buca» (B) toglie il pavimento senza spezzare il suolo: trascinando nasce un rettangolo; con un clic si comincia una
-forma, un angolo per volta (Maiusc: mezze caselle), che si chiude sul primo angolo, con Invio o ripetendo l'ultimo;
+«＋ Buca» (B) toglie il pavimento senza spezzare il suolo (gli angoli si agganciano sempre a mezze caselle): trascinando nasce un rettangolo; con un clic si comincia una
+forma, un angolo per volta, che si chiude sul primo angolo, con Invio o ripetendo l'ultimo;
 Backspace toglie l'ultimo angolo, Esc annulla. Sulla buca scelta si trascinano forma e angoli, i punti a metà lato
 aggiungono angoli, Ctrl+clic li toglie. In `traversal.json` è `holes: [{id, z?, points}]`; il gioco la applica in
 `FHD_TraversalMaps` e toglie solo il pavimento alla quota `z` (non rampe, piani di altra quota o piattaforme mobili).

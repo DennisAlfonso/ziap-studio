@@ -300,6 +300,14 @@ internal static class TraversalUiSmoke
                 await Tap(12, 8);
                 await Until(() => Task.FromResult(Holes() == "[{\"id\":\"buca-1\",\"points\":[[12,8],[20,8],[20,11],[15,11],[15,16],[12,16]]}]"), "La buca a L non è arrivata: " + Holes());
                 await Shot("hole-shape");
+                // Un triangolo con un angolo al centro di una casella, senza Maiusc.
+                await Click("[data-tool=hole]"); await Click("#fit"); await Task.Delay(300);
+                foreach (var (x, y) in new[] { (36.0, 16.0), (40.0, 16.0), (37.6, 18.4) }) await Tap(x, y);
+                await Tap(36, 16);
+                await Until(() => Task.FromResult(Holes().Contains("\"points\":[[36,16],[40,16],[37.5,18.5]]")), "Il triangolo non si aggancia al centro: " + Holes());
+                await Click("#undo");
+                await Until(() => Task.FromResult(!Holes().Contains("37.5")), "Annulla del triangolo: " + Holes());
+                await Js("[...document.querySelectorAll('#items button')].find(b=>b.textContent.includes('buca-1')).click()");
                 // Si trascina un angolo, poi annulla.
                 var corner = await Flat(20, 8); var moved = await Flat(23, 7);
                 await Mouse("mousePressed", corner.X, corner.Y, 1); await Mouse("mouseMoved", moved.X, moved.Y, 1); await Mouse("mouseReleased", moved.X, moved.Y, 0);
