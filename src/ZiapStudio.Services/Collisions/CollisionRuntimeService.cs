@@ -24,7 +24,7 @@ public sealed class CollisionRuntimeService(FileSystemService files, ProjectWrit
                         throw new JsonException("Il bridge supporta sostituzioni del terreno solo per il movimento.");
         }
         return JsonSerializer.SerializeToUtf8Bytes(new JsonObject {
-            ["schema"] = "fusion.collisions/v1", ["bridgeVersion"] = "1.2.0", ["draftHash"] = draftHash,
+            ["schema"] = "fusion.collisions/v1", ["bridgeVersion"] = "1.2.1", ["draftHash"] = draftHash,
             ["actors"] = draft["actors"]?.DeepClone() ?? new JsonObject(),
             ["maps"] = draft["maps"]!.DeepClone()
         }, new JsonSerializerOptions { WriteIndented = true });
@@ -44,13 +44,13 @@ public sealed class CollisionRuntimeService(FileSystemService files, ProjectWrit
         var entries = array.OfType<JsonObject>().Where(p => p["name"]?.GetValue<string>() == PluginName).ToArray();
         if (entries.Length > 1) throw new JsonException("Bridge duplicato nel registry.");
         var entry = entries.SingleOrDefault();
-        if (entry is null) array.Add(new JsonObject { ["name"] = PluginName, ["status"] = true, ["description"] = "[ZIAP 1.2.0] Collisioni locali e tileset Pixel-Free", ["parameters"] = new JsonObject() });
-        else { array.Remove(entry); entry["status"] = true; entry["description"] = "[ZIAP 1.2.0] Collisioni locali e tileset Pixel-Free"; array.Add(entry); }
+        if (entry is null) array.Add(new JsonObject { ["name"] = PluginName, ["status"] = true, ["description"] = "[ZIAP 1.2.1] Collisioni locali e tileset Pixel-Free", ["parameters"] = new JsonObject() });
+        else { array.Remove(entry); entry["status"] = true; entry["description"] = "[ZIAP 1.2.1] Collisioni locali e tileset Pixel-Free"; array.Add(entry); }
         var patched = LightingJsonPatcher.Apply(originalArray, array);
         var nextRegistry = Encoding.UTF8.GetBytes(source[..start] + Encoding.UTF8.GetString(patched) + source[(end + 1)..]);
         // The data exists before the plugin can be enabled. Existing runtime content is never reset.
         var dataPath = Path.Combine(projectRoot, DataPath);
-        if (!files.FileExists(dataPath)) await Write(projectRoot, DataPath, JsonSerializer.SerializeToUtf8Bytes(new { schema = "fusion.collisions/v1", bridgeVersion = "1.2.0", maps = new { } }), null, true);
+        if (!files.FileExists(dataPath)) await Write(projectRoot, DataPath, JsonSerializer.SerializeToUtf8Bytes(new { schema = "fusion.collisions/v1", bridgeVersion = "1.2.1", maps = new { } }), null, true);
         else if (JsonNode.Parse(await files.ReadAllBytesAsync(dataPath))?["schema"]?.GetValue<string>() != "fusion.collisions/v1") throw new JsonException("Database collisioni esistente non compatibile.");
         var pixelPath=Path.Combine(projectRoot,Tilesets.TilesetWorkspaceService.RuntimePath);
         if(!files.FileExists(pixelPath))
